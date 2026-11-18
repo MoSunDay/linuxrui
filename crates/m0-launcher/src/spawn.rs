@@ -1,0 +1,166 @@
+//! Launch execution for the popup: `launch-core` plan -> real child process.
+//!
+//! This is the M1 exit-condition rehearsal: the selected desktop entry is
+//! expanded and tokenized by `launch-core`, spawned directly (never a shell),
+//! and reaped opportunistically on every tick; children still alive when the
+//! popup exits are reparented by the session's init, not zombied.
+
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+use launch_core::{plan_launch, LaunchRequest};
+
+use crate::index::AppRow;
+
+/// Result of one activation attempt, with the child when one was spawned.
+#[derive(Debug)]
+pub enum SpawnOutcome {
+    /// Child spawned; `argv[0]` recorded for the run summary.
+    Spawned { program: String, child: Child },
+    /// Spawn syscall failed (missing binary, sandbox, ...).
+    SpawnError { detail: String },
+}
+
+/// Build the launch plan for a row. Pure except for the argv it copies.
+pub fn plan_for(row: &AppRow) -> Result<launch_core::LaunchPlan, launch_core::LaunchPlanError> {
+    let request = LaunchRequest {
+        exec: &row.exec,
+        terminal: row.terminal,
+        display_name: Some(&row.name),
+        desktop_file_path: Some(&row.desktop_id),
+        ..LaunchRequest::default()
+    };
+    plan_launch(&request)
+}
+
+/// Spawn one planned launch. Never involves a shell: `argv[0]` is exec'd
+/// directly and inherits the launcher environment plus the activation token
+/// when the plan carries one.
+pub fn spawn_plan(plan: &launch_core::LaunchPlan) -> SpawnOutcome {
+    let mut command = Command::new(&plan.argv[0]);
+    command
+        .args(&plan.argv[1..])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    if let Some(dir) = &plan.working_directory {
+        command.current_dir(PathBuf::from(dir));
+    }
+    if let Some((value, var)) = &plan.activation_env {
+        command.env(var, value);
+    }
+    match command.spawn() {
+        Ok(child) => SpawnOutcome::Spawned {
+            program: plan.argv[0].clone(),
+            child,
+        },
+        Err(err) => SpawnOutcome::SpawnError {
+            detail: err.to_string(),
+        },
+    }
+}
+
+/// Children still needing a reap, plus bookkeeping for the run summary.
+#[derive(Debug, Default)]
+pub struct Reaper {
+    children: Vec<Child>,
+    spawned: usize,
+    reaped: usize,
+    /// Children that exited non-zero (reported, not fatal: launch errors of
+    /// the launched app are not launcher errors).
+    failed: Vec<String>,
+}
+
+impl Reaper {
+    pub fn track(&mut self, child: Child) {
+        self.children.push(child);
+        self.spawned += 1;
+    }
+
+    /// Non-blocking reap pass; call from the event loop tick.
+    pub fn poll(&mut self) {
+        self.children.retain_mut(|child| match child.try_wait() {
+            Ok(Some(status)) => {
+                self.reaped += 1;
+                if !status.success() {
+                    self.failed.push(status.to_string());
+                }
+                false
+            }
+            Ok(None) => true,
+            Err(_) => false,
+        });
+    }
+
+    /// Blocking final reap with a deadline; returns false on timeout.
+    pub fn drain(&mut self, timeout: Duration) -> bool {
+        let deadline = Instant::now() + timeout;
+        while !self.children.is_empty() {
+            if Instant::now() > deadline {
+                return false;
+            }
+            self.poll();
+            if !self.children.is_empty() {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+        true
+    }
+
+    pub fn summary_line(&self) -> String {
+        format!(
+            "SPAWNED={} REAPED={} FAILED={}",
+            self.spawned,
+            self.reaped,
+            self.failed.len()
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(exec: &str, terminal: bool) -> AppRow {
+        AppRow {
+            desktop_id: "test.entry".into(),
+            name: "Test".into(),
+            comment: String::new(),
+            exec: exec.into(),
+            terminal,
+        }
+    }
+
+    #[test]
+    fn terminal_rows_are_rejected_by_the_plan() {
+        let err = plan_for(&row("xterm -e vim", true)).unwrap_err();
+        assert!(matches!(
+            err,
+            launch_core::LaunchPlanError::UnsupportedTerminal { .. }
+        ));
+    }
+
+    #[test]
+    fn field_codes_expand_into_a_real_argv() {
+        let plan = plan_for(&row("touch /tmp/m0-launcher-spawn-unit-%%", false)).unwrap();
+        assert_eq!(plan.argv[0], "touch");
+        assert_eq!(plan.argv[1], "/tmp/m0-launcher-spawn-unit-%");
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn reaper_reaps_a_real_child() {
+        let mut reaper = Reaper::default();
+        let child = Command::new("/bin/sh")
+            .arg("-c")
+            .arg("exit 0")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn sh");
+        reaper.track(child);
+        assert!(reaper.drain(Duration::from_secs(5)));
+        assert_eq!(reaper.summary_line(), "SPAWNED=1 REAPED=1 FAILED=0");
+    }
+}

@@ -1,0 +1,28 @@
+[package]
+name = "m0-launcher"
+description = "M0 launcher popup probe (T2.3): Slint software rendering on a wlr-layer-shell Overlay surface, driven by a calloop event loop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+desktop-entry = { path = "../desktop-entry" }
+launch-core = { path = "../launch-core" }
+# Slint facade pinned like the rest of the workspace; the popup installs its
+# own Platform (software renderer, no winit) before any component is created.
+slint = { workspace = true }
+# Keyboard support pulls libxkbcommon bindings; the vendored offline build
+# covers xkbcommon 0.7 (see docs/adr/0004).
+smithay-client-toolkit = { version = "=0.19.2", default-features = false, features = [
+    "xkbcommon",
+] }
+wayland-client = { workspace = true, default-features = false }
+# ADR 0003 debt: the event loop is calloop, not a sleep-poll thread.
+calloop = "=0.13.0"
+calloop-wayland-source = "=0.3.0"
+# Raw keysym constants, the same crate sctk's keyboard module re-exports.
+xkeysym = "=0.2.1"
+
+[build-dependencies]
+slint-build = { workspace = true }

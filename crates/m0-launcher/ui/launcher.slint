@@ -1,0 +1,135 @@
+// T2.3 launcher popup: keyboard-driven app list rendered entirely by Slint's
+// software renderer into a wlr-layer-shell Overlay surface. The popup itself
+// only owns presentation and key routing; activation/dismissal are delegated
+// to Rust callbacks.
+
+export struct LauncherItem {
+    name: string,
+    comment: string,
+    desktop-id: string,
+    exec-preview: string,
+}
+
+export component LauncherPopup inherits Window {
+    preferred-width: 480px;
+    preferred-height: 400px;
+    background: #1d2127;
+
+    in-out property <[LauncherItem]> items;
+    in-out property <int> selected-index: 0;
+    // True only while a wl_keyboard has actually entered our surface; drives
+    // the FOCUS badge. Injection-only runs leave it false on purpose.
+    in-out property <bool> keyboard-focus: false;
+
+    callback activate(int);
+    callback dismiss();
+
+    forward-focus: key-scope;
+
+    VerticalLayout {
+        // Header with the FOCUS badge.
+        Rectangle {
+            height: 56px;
+            background: #232833;
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                alignment: space-between;
+                Text {
+                    text: "Applications";
+                    color: #e8ecf1;
+                    font-size: 16px;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    width: 76px;
+                    height: 28px;
+                    border-radius: 4px;
+                    background: root.keyboard-focus ? #2ea043 : #333a47;
+                    Text {
+                        text: "FOCUS";
+                        color: #ffffff;
+                        font-size: 12px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+        Rectangle { height: 2px; background: #36689e; }
+
+        // Application rows; the selection band is the Xfce-blue accent so the
+        // pixel audit can locate it deterministically.
+        Rectangle {
+            background: #1d2127;
+            VerticalLayout {
+                padding: 8px;
+                spacing: 4px;
+                for item[i] in root.items: Rectangle {
+                    height: 44px;
+                    border-radius: 4px;
+                    background: i == root.selected-index
+                        ? #36689e
+                        : (Math.mod(i, 2) == 0 ? #20242d : #1d2127);
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        Text {
+                            text: item.name;
+                            color: #e8ecf1;
+                            font-size: 15px;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: item.exec-preview;
+                            color: #8c919b;
+                            font-size: 11px;
+                            vertical-alignment: center;
+                            horizontal-alignment: right;
+                            overflow: elide;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Footer hint bar.
+        Rectangle {
+            height: 40px;
+            background: #16181d;
+            Text {
+                text: "Up/Down navigate   Enter launch   Esc close";
+                color: #8c919b;
+                font-size: 12px;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    // All key handling lives here: injected or real wl_keyboard events arrive
+    // as slint WindowEvent::KeyPressed and are routed to this scope.
+    key-scope := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.UpArrow) {
+                root.selected-index = Math.max(0, root.selected-index - 1);
+                accept
+            } else if (event.text == Key.DownArrow) {
+                root.selected-index = Math.min(root.items.length - 1, root.selected-index + 1);
+                accept
+            } else if (event.text == Key.Return) {
+                if (root.items.length > 0) {
+                    root.activate(root.selected-index);
+                }
+                accept
+            } else if (event.text == Key.Escape) {
+                root.dismiss();
+                accept
+            } else {
+                reject
+            }
+        }
+    }
+}

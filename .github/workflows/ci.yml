@@ -26,11 +26,13 @@ jobs:
 
       # Slint's text stack links fontconfig/freetype at build time via
       # fontique -> yeslogic-fontconfig-sys (see ldd evidence in
-      # docs/verification/). The rest of the tree is pure Rust or dlopen-based.
+      # docs/verification/). libxkbcommon covers sctk's keyboard support
+      # pulled in by m0-launcher (docs/adr/0004).
       - name: Install build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libfontconfig1-dev
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libfontconfig1-dev libxkbcommon-dev
 
       # rustup resolves and installs the toolchain pinned in rust-toolchain.toml.
       - name: Show active toolchain
@@ -68,12 +70,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            pkg-config libfontconfig1-dev sway grim fonts-dejavu-core python3-pil
+            pkg-config libfontconfig1-dev libxkbcommon-dev \
+            sway grim fonts-dejavu-core python3-pil
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Build m0-prototype and m0-panel
-        run: cargo build -p m0-prototype -p m0-panel --locked
+      - name: Build the compositor-facing binaries
+        run: cargo build -p m0-prototype -p m0-panel -p m0-launcher --locked
 
       - name: Run headless compositor smoke (window shell)
         run: |
@@ -82,6 +85,12 @@ jobs:
       - name: Run headless compositor smoke (layer-shell panel)
         run: |
           bash scripts/sway-headless-panel.sh target/debug/m0-panel evidence
+
+      # T2.3 probe: the launcher popup must navigate, spawn through
+      # launch-core, and dismiss under a real compositor (docs/adr/0004).
+      - name: Run headless compositor smoke (launcher popup)
+        run: |
+          bash scripts/sway-headless-launcher.sh target/debug/m0-launcher evidence
 
       - name: Upload evidence on failure
         if: failure()

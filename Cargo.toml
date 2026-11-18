@@ -10,6 +10,7 @@ members = [
     "crates/wayland-probe",
     "crates/m0-prototype",
     "crates/m0-panel",
+    "crates/m0-launcher",
 ]
 
 [workspace.package]
