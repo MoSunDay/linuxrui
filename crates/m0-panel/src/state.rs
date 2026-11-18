@@ -24,6 +24,13 @@ use wayland_client::{Connection, QueueHandle};
 /// Protocol-facing panel state. The main loop polls `dirty`/`closed` and
 /// redraws when the clock second flips or a configure resized the bar.
 #[derive(Debug)]
+/// One double-buffering slot: a wl_buffer plus its release flag.
+pub struct BufferSlot {
+    pub buffer: wl_buffer::WlBuffer,
+    /// Flipped by this buffer's release event; the draw pass polls it.
+    pub free: Arc<AtomicBool>,
+}
+
 #[allow(
     dead_code,
     reason = "compositor/layer are kept alive for the protocol object lifetime"
@@ -33,14 +40,18 @@ pub struct PanelState {
     pub output_state: OutputState,
     pub shm: Shm,
     pub pool: RawPool,
+    /// Two wl_shm buffers over the pool. Wlroots releases a wl_shm buffer
+    /// only when the next commit replaces it, so a single reused buffer
+    /// would deadlock repaints after the first frame; the slots alternate
+    /// and each carries its own release flag (T2.3 probe finding).
+    pub slots: Vec<BufferSlot>,
+    /// Index of the slot currently attached at the compositor.
+    pub attached: usize,
     pub surface: wl_surface::WlSurface,
     // Held (never read) on purpose: dropping LayerSurface would send
     // wl_display.sync-destroy for the zwlr_layer_surface_v1 and unmap the bar.
     pub layer: LayerSurface,
     pub compositor: CompositorState,
-    pub buffer: Option<wl_buffer::WlBuffer>,
-    /// Flipped by the WlBuffer release event; read by the main loop.
-    pub buffer_free: Arc<AtomicBool>,
     pub size: (u32, u32),
     pub pending_size: Option<(u32, u32)>,
     pub closed: bool,
@@ -101,8 +112,8 @@ impl PanelState {
             pool,
             surface,
             layer,
-            buffer: None,
-            buffer_free: Arc::new(AtomicBool::new(true)),
+            slots: Vec::new(),
+            attached: usize::MAX,
             size: (0, height),
             pending_size: None,
             closed: false,
@@ -114,9 +125,10 @@ impl PanelState {
     pub fn apply_pending(&mut self) {
         if let Some(size) = self.pending_size.take() {
             if size != self.size {
-                if let Some(buffer) = self.buffer.take() {
-                    buffer.destroy();
+                for slot in self.slots.drain(..) {
+                    slot.buffer.destroy();
                 }
+                self.attached = usize::MAX;
                 self.size = size;
             }
             self.dirty = true;

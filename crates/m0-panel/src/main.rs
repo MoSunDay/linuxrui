@@ -17,7 +17,10 @@ use wayland_client::Connection;
 mod render;
 mod state;
 
-use state::PanelState;
+use state::{BufferSlot, PanelState};
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 /// Panel height in logical pixels; the width follows the output.
 const PANEL_HEIGHT: u32 = 42;
@@ -81,16 +84,21 @@ fn run() -> Result<(), String> {
         // release the previous buffer: committing a wl_shm buffer the
         // compositor still scans out would tear the bar.
         let second_changed = now != drawn_second;
-        let buffer_free = panel.buffer_free.load(std::sync::atomic::Ordering::SeqCst);
+        let buffer_free = has_free_slot(&panel);
         if redraw_due(panel.dirty, second_changed, buffer_free) && panel.size.0 > 0 {
             draw(&conn, &qh, &mut panel, now)?;
             drawn_second = now;
             panel.dirty = false;
         }
+        // A roundtrip per tick: flush + sync + dispatch everything the
+        // server sent (configures, buffer releases). The old loop only
+        // called dispatch_pending, which never reads the socket, so events
+        // starved in the kernel buffer and the bar froze after its first
+        // frame (T2.3 probe finding). The sync makes the roundtrip return
+        // promptly; the bar's 50ms cadence is unaffected.
         event_queue
-            .dispatch_pending(&mut panel)
-            .map_err(|e| format!("dispatch failed: {e}"))?;
-        conn.flush().map_err(|e| format!("flush failed: {e}"))?;
+            .roundtrip(&mut panel)
+            .map_err(|e| format!("roundtrip failed: {e}"))?;
         thread::sleep(TICK);
     }
     Ok(())
@@ -102,6 +110,17 @@ fn redraw_due(dirty: bool, second_changed: bool, buffer_free: bool) -> bool {
     buffer_free && (dirty || second_changed)
 }
 
+/// True when some slot other than the attached one has been released: the
+/// next commit can use it, which in turn releases the attached one.
+fn has_free_slot(panel: &PanelState) -> bool {
+    // No buffer yet means the first frame is trivially free; afterwards a
+    // slot other than the attached one must have been released (committing
+    // it releases the attached one in turn).
+    panel.slots.is_empty()
+        || (0..panel.slots.len())
+            .any(|i| i != panel.attached && panel.slots[i].free.load(Ordering::SeqCst))
+}
+
 /// Render one frame into the shm pool and commit it.
 fn draw(
     conn: &Connection,
@@ -111,42 +130,43 @@ fn draw(
 ) -> Result<(), String> {
     let (w, h) = panel.size;
     let stride = w as i32 * 4;
-    let needed = (w * h * 4) as usize;
+    let frame_bytes = (w * h * 4) as usize;
+    // Two slots share the pool; the release flow needs the alternation.
     panel
         .pool
-        .resize(needed)
-        .map_err(|e| format!("pool resize failed: {e}"))?;
-
-    let clock = render::clock_text(now);
-    let pixels = render::paint(w, h, LABEL, &clock);
-
-    // The pool mmap may be larger than one frame when it outgrew the current
-    // size; copy exactly one frame worth of bytes.
-    let n = pixels.len().min(panel.pool.len());
-    panel.pool.mmap()[..n].copy_from_slice(&pixels[..n]);
-
-    // The loop only calls draw when the previous frame was released, so the
-    // single buffer can be reused directly.
-    let buffer = match panel.buffer.clone() {
-        Some(buffer) => buffer,
-        None => {
+        .resize(frame_bytes * 2)
+        .map_err(|e| format!("pool resize failed ({e})"))?;
+    if panel.slots.is_empty() {
+        for slot in 0..2 {
+            let free = Arc::new(AtomicBool::new(true));
             let buffer = panel.pool.create_buffer(
-                0,
+                (slot * frame_bytes) as i32,
                 w as i32,
                 h as i32,
                 stride,
                 wl_shm::Format::Xrgb8888,
-                panel.buffer_free.clone(),
+                free.clone(),
                 qh,
             );
-            panel.buffer = Some(buffer.clone());
-            buffer
+            panel.slots.push(BufferSlot { buffer, free });
         }
-    };
-    panel
-        .buffer_free
-        .store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+    // A released slot that is not the one still attached: committing it
+    // releases the old one and keeps the alternation going.
+    let slot = (0..panel.slots.len())
+        .find(|i| *i != panel.attached && panel.slots[*i].free.load(Ordering::SeqCst));
+    let slot = slot.ok_or("no free shm slot (all buffers busy at compositor)")?;
+    panel.slots[slot].free.store(false, Ordering::SeqCst);
 
+    let clock = render::clock_text(now);
+    let pixels = render::paint(w, h, LABEL, &clock);
+
+    // Copy exactly one frame worth of bytes into this slot's pool range.
+    let n = pixels.len().min(frame_bytes);
+    panel.pool.mmap()[slot * frame_bytes..slot * frame_bytes + n].copy_from_slice(&pixels[..n]);
+
+    let buffer = panel.slots[slot].buffer.clone();
+    panel.attached = slot;
     panel.surface.attach(Some(&buffer), 0, 0);
     panel.surface.damage_buffer(0, 0, w as i32, h as i32);
     panel.surface.commit();
