@@ -1,0 +1,7 @@
+RC_A=0
+RC_B=0
+MARKER=yes
+SPAWN_OK=1
+REAPED=1
+INJECT_PLAN=1
+PIXEL_AUDIT=pass:initial_band=True,selected_band=True,band_moved_two_rows=True,text_ink=True,popup_b_visible=True,popup_b_closed=True

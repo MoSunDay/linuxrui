@@ -1,0 +1,4 @@
+INJECT_PLAN keys=3 sleep=1.20s delay_ms=2500
+SPAWN_OK program=touch pid=1522819
+SPAWNED=1 REAPED=1 FAILED=0
+REAPED_ALL=true
