@@ -77,9 +77,12 @@ fn run() -> Result<(), String> {
     while !panel.closed {
         panel.apply_pending();
         let now = unix_now();
-        let due = panel.dirty
-            || (now != drawn_second && panel.buffer_free.load(std::sync::atomic::Ordering::SeqCst));
-        if due && panel.size.0 > 0 {
+        // Every redraw, dirty or clock-driven, waits for the compositor to
+        // release the previous buffer: committing a wl_shm buffer the
+        // compositor still scans out would tear the bar.
+        let second_changed = now != drawn_second;
+        let buffer_free = panel.buffer_free.load(std::sync::atomic::Ordering::SeqCst);
+        if redraw_due(panel.dirty, second_changed, buffer_free) && panel.size.0 > 0 {
             draw(&conn, &qh, &mut panel, now)?;
             drawn_second = now;
             panel.dirty = false;
@@ -91,6 +94,12 @@ fn run() -> Result<(), String> {
         thread::sleep(TICK);
     }
     Ok(())
+}
+
+/// Pure redraw gate: something must be due (dirty state or a clock flip)
+/// *and* the compositor must have released the previous buffer.
+fn redraw_due(dirty: bool, second_changed: bool, buffer_free: bool) -> bool {
+    buffer_free && (dirty || second_changed)
 }
 
 /// Render one frame into the shm pool and commit it.
@@ -143,4 +152,26 @@ fn draw(
     panel.surface.commit();
     conn.flush()
         .map_err(|e| format!("flush after commit failed: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::redraw_due;
+
+    #[test]
+    fn gate_requires_a_due_reason_and_a_free_buffer() {
+        assert!(!redraw_due(false, false, true));
+        assert!(redraw_due(true, false, true));
+        assert!(redraw_due(false, true, true));
+    }
+
+    #[test]
+    fn gate_blocks_dirty_redraws_while_buffer_is_busy() {
+        // T2.2 review P0: a configure-flipped dirty flag used to bypass the
+        // buffer_free gate and could re-commit a buffer still held by the
+        // compositor. The gate must hold even for dirty redraws.
+        assert!(!redraw_due(true, false, false));
+        assert!(!redraw_due(true, true, false));
+        assert!(!redraw_due(false, true, false));
+    }
 }

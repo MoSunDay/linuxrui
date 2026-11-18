@@ -47,6 +47,25 @@ pub struct PanelState {
     pub dirty: bool,
 }
 
+/// Merge an incoming layer-surface configure into the current size.
+///
+/// A zero dimension means "you choose": keep the previous width so a
+/// re-configure cannot shrink the bar, and fall back to the output width
+/// when there is no previous width yet (first configure already zero).
+fn merged_size(current: (u32, u32), incoming: (u32, u32), output_width: u32) -> (u32, u32) {
+    let width = match (incoming.0, current.0) {
+        (0, 0) => output_width,
+        (0, prev) => prev,
+        (w, _) => w,
+    };
+    let height = if incoming.1 == 0 {
+        current.1
+    } else {
+        incoming.1
+    };
+    (width, height)
+}
+
 impl PanelState {
     /// Bind every global the panel needs and create the top layer surface.
     pub fn new(globals: &GlobalList, qh: &QueueHandle<Self>, height: u32) -> Result<Self, String> {
@@ -119,10 +138,23 @@ impl LayerShellHandler for PanelState {
         _serial: u32,
     ) {
         let (w, h) = configure.new_size;
-        // Zero width means "you choose" for left+right anchored bars.
-        let width = if w == 0 { self.size.0.max(1) } else { w };
-        let height = if h == 0 { self.size.1 } else { h };
-        self.pending_size = Some((width, height));
+        // Zero width means "you choose" for left+right anchored bars: keep
+        // the previous width, or the output width when nothing was set yet.
+        let output_width = self
+            .output_state
+            .outputs()
+            .next()
+            .and_then(|output| self.output_state.info(&output))
+            .and_then(|info| {
+                info.logical_size.map(|(w, _)| w.max(0) as u32).or_else(|| {
+                    info.modes
+                        .iter()
+                        .find(|m| m.current)
+                        .map(|m| m.dimensions.0.max(0) as u32)
+                })
+            })
+            .unwrap_or(0);
+        self.pending_size = Some(merged_size(self.size, (w, h), output_width));
     }
 }
 
@@ -243,3 +275,34 @@ delegate_compositor!(PanelState);
 delegate_output!(PanelState);
 delegate_shm!(PanelState);
 delegate_layer!(PanelState);
+
+#[cfg(test)]
+mod tests {
+    use super::merged_size;
+
+    #[test]
+    fn nonzero_configure_passes_through() {
+        assert_eq!(merged_size((1280, 42), (640, 42), 1280), (640, 42));
+        assert_eq!(merged_size((0, 42), (1280, 48), 1280), (1280, 48));
+    }
+
+    #[test]
+    fn zero_width_keeps_previous_width() {
+        // T2.2 review P0: a zero-width re-configure used to collapse to a
+        // 1px bar on first configure; it must keep the previous width.
+        assert_eq!(merged_size((1280, 42), (0, 42), 640), (1280, 42));
+    }
+
+    #[test]
+    fn first_zero_configure_falls_back_to_output_width() {
+        assert_eq!(merged_size((0, 42), (0, 42), 1280), (1280, 42));
+        // Without any output knowledge the bar stays unconfigured (the
+        // draw loop guards on width > 0) instead of mapping 1px wide.
+        assert_eq!(merged_size((0, 42), (0, 42), 0), (0, 42));
+    }
+
+    #[test]
+    fn zero_height_keeps_previous_height() {
+        assert_eq!(merged_size((1280, 42), (1280, 0), 0), (1280, 42));
+    }
+}
