@@ -1,6 +1,6 @@
 # ADR 0003: layer-shell top panel (T2.2) with pixel-audited verification
 
-- Status: Accepted
+- Status: Accepted (T2.3 launcher popup since implemented; see ADR 0004)
 - Date: 2026-11-17
 - Follows: ADR 0002 (which deferred the SCTK layer-shell panel to T2.2)
 
