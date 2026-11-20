@@ -1,13 +1,17 @@
-// T2.3 launcher popup: keyboard-driven app list rendered entirely by Slint's
-// software renderer into a wlr-layer-shell Overlay surface. The popup itself
-// only owns presentation and key routing; activation/dismissal are delegated
-// to Rust callbacks.
+// T3.2 launcher: the T2.3 popup grown a query box. The query filters the
+// list through the Rust ranking core (rank.rs); Enter activates the
+// selection (recording launch frequency); Escape defuses an open IME
+// composition first (the Rust-side guard decides) and only closes when
+// nothing is composing. The popup still owns only presentation and key
+// routing; every decision is delegated to Rust callbacks.
 
 export struct LauncherItem {
     name: string,
     comment: string,
     desktop-id: string,
     exec-preview: string,
+    // Names of the entry's [Desktop Action ...] groups, for the action bar.
+    action-names: [string],
 }
 
 export component LauncherPopup inherits Window {
@@ -15,16 +19,65 @@ export component LauncherPopup inherits Window {
     preferred-height: 400px;
     background: #1d2127;
 
+    // Rows currently matching the query (Rust re-fills this on every query
+    // change; indices refer to this filtered model).
     in-out property <[LauncherItem]> items;
     in-out property <int> selected-index: 0;
     // True only while a wl_keyboard has actually entered our surface; drives
     // the FOCUS badge. Injection-only runs leave it false on purpose.
     in-out property <bool> keyboard-focus: false;
+    // The query; two-way bound to the TextInput so typed text flows back to
+    // Rust through on-query-changed.
+    in-out property <string> query-text: "";
+    // True while an IME composition is open (preedit state seam); tints the
+    // query field so the state is visible in screenshots.
+    in-out property <bool> ime-composing: false;
+    // -1 = action list closed, otherwise the highlighted action of the
+    // selected row.
+    in-out property <int> action-index: -1;
 
     callback activate(int);
+    callback activate-action(int, int);
     callback dismiss();
+    callback query-changed(string);
 
     forward-focus: key-scope;
+
+    // Shared key semantics, callable from both the TextInput interceptor
+    // and the fallback FocusScope.
+    public function move-up() {
+        if (root.action-index >= 0) {
+            root.action-index = Math.max(0, root.action-index - 1);
+        } else {
+            root.selected-index = Math.max(0, root.selected-index - 1);
+        }
+    }
+    public function move-down() {
+        if (root.action-index >= 0) {
+            root.action-index = Math.min(root.items[root.selected-index].action-names.length - 1,
+                                         root.action-index + 1);
+        } else {
+            root.selected-index = Math.min(root.items.length - 1, root.selected-index + 1);
+        }
+    }
+    public function submit() {
+        if (root.items.length == 0) {
+            return;
+        }
+        if (root.action-index >= 0) {
+            root.activate-action(root.selected-index, root.action-index);
+        } else {
+            root.activate(root.selected-index);
+        }
+    }
+    public function escape() {
+        if (root.action-index >= 0) {
+            // First Escape leaves the action list, not the popup.
+            root.action-index = -1;
+        } else {
+            root.dismiss();
+        }
+    }
 
     VerticalLayout {
         // Header with the FOCUS badge.
@@ -59,6 +112,56 @@ export component LauncherPopup inherits Window {
             }
         }
         Rectangle { height: 2px; background: #36689e; }
+
+        // Query box. The TextInput owns real text editing (insert,
+        // backspace, caret); navigation keys are intercepted here because a
+        // focused TextInput would otherwise swallow arrows and Enter for
+        // cursor movement.
+        Rectangle {
+            height: 48px;
+            background: root.ime-composing ? #2b2440 : #16181d;
+            border-width: 1px;
+            border-color: root.ime-composing ? #a371f7 : #36689e;
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                Text {
+                    text: ">";
+                    color: #8c919b;
+                    font-size: 16px;
+                    vertical-alignment: center;
+                    width: 16px;
+                }
+                query-input := TextInput {
+                    text <=> root.query-text;
+                    color: #e8ecf1;
+                    font-size: 16px;
+                    vertical-alignment: center;
+                    single-line: true;
+                    key-pressed(event) => {
+                        if (event.text == Key.UpArrow) { root.move-up(); accept }
+                        else if (event.text == Key.DownArrow) { root.move-down(); accept }
+                        else if (event.text == Key.Return) { root.submit(); accept }
+                        else if (event.text == Key.Escape) { root.escape(); accept }
+                        else if (event.text == Key.RightArrow && root.action-index < 0
+                                 && root.items.length > 0
+                                 && root.items[root.selected-index].action-names.length > 0) {
+                            root.action-index = 0;
+                            accept
+                        }
+                        else if (event.text == Key.LeftArrow && root.action-index >= 0) {
+                            root.action-index = -1;
+                            accept
+                        }
+                        else { reject }
+                    }
+                    edited => {
+                        root.action-index = -1;
+                        root.query-changed(self.text);
+                    }
+                }
+            }
+        }
 
         // Application rows; the selection band is the Xfce-blue accent so the
         // pixel audit can locate it deterministically.
@@ -95,12 +198,36 @@ export component LauncherPopup inherits Window {
             }
         }
 
+        // Action bar: only for rows that carry [Desktop Action] groups.
+        // Right opens it, Left/Escape close it, Enter activates the
+        // highlighted action. No animations (T3.2 keeps this minimal).
+        Rectangle {
+            height: root.items.length > 0
+                    && root.items[root.selected-index].action-names.length > 0 ? 36px : 0px;
+            background: #16181d;
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                alignment: start;
+                spacing: 16px;
+                if root.items.length > 0: HorizontalLayout {
+                    spacing: 16px;
+                    for name[i] in root.items[root.selected-index].action-names: Text {
+                        text: (i == root.action-index ? "[>] " : "[ ] ") + name;
+                        color: i == root.action-index ? #e8ecf1 : #8c919b;
+                        font-size: 12px;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
         // Footer hint bar.
         Rectangle {
             height: 40px;
             background: #16181d;
             Text {
-                text: "Up/Down navigate   Enter launch   Esc close";
+                text: "type to filter   Up/Down navigate   Right actions   Enter launch   Esc close";
                 color: #8c919b;
                 font-size: 12px;
                 horizontal-alignment: center;
@@ -109,23 +236,30 @@ export component LauncherPopup inherits Window {
         }
     }
 
-    // All key handling lives here: injected or real wl_keyboard events arrive
-    // as slint WindowEvent::KeyPressed and are routed to this scope.
+    // Fallback for the case where focus never reached the TextInput: same
+    // semantics as the interceptor above.
     key-scope := FocusScope {
+        forward-focus: query-input;
         key-pressed(event) => {
             if (event.text == Key.UpArrow) {
-                root.selected-index = Math.max(0, root.selected-index - 1);
+                root.move-up();
                 accept
             } else if (event.text == Key.DownArrow) {
-                root.selected-index = Math.min(root.items.length - 1, root.selected-index + 1);
+                root.move-down();
                 accept
             } else if (event.text == Key.Return) {
-                if (root.items.length > 0) {
-                    root.activate(root.selected-index);
-                }
+                root.submit();
                 accept
             } else if (event.text == Key.Escape) {
-                root.dismiss();
+                root.escape();
+                accept
+            } else if (event.text == Key.RightArrow && root.action-index < 0
+                       && root.items.length > 0
+                       && root.items[root.selected-index].action-names.length > 0) {
+                root.action-index = 0;
+                accept
+            } else if (event.text == Key.LeftArrow && root.action-index >= 0) {
+                root.action-index = -1;
                 accept
             } else {
                 reject

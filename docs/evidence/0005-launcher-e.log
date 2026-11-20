@@ -1,0 +1,4 @@
+SURFACE_MODE=overlay
+INJECT_TEXT_PLAN steps=6 sleep=2.00s delay_ms=2000
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true

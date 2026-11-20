@@ -1,0 +1,6 @@
+SURFACE_MODE=overlay
+INJECT_PLAN keys=3 sleep=1.20s delay_ms=2500
+FREQ_RECORDED M3Marker.desktop=1
+SPAWN_OK program=touch pid=1753162
+SPAWNED=1 REAPED=1 FAILED=0
+REAPED_ALL=true

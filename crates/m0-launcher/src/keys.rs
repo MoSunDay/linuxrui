@@ -8,13 +8,17 @@
 
 use slint::SharedString;
 
-/// The keys the popup cares about.
+/// The keys the popup cares about. Left/Right steer the action list
+/// (T3.2); everything else stays as the T2.3 probe defined it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KeyAction {
     Up,
     Down,
     Enter,
     Escape,
+    Left,
+    Right,
+    Backspace,
 }
 
 /// One step of an `--inject-keys` script: a key press or a pause.
@@ -33,6 +37,9 @@ pub fn action_from_keysym(keysym: u32) -> Option<KeyAction> {
         k::Down => Some(KeyAction::Down),
         k::Return | k::KP_Enter => Some(KeyAction::Enter),
         k::Escape => Some(KeyAction::Escape),
+        k::Left => Some(KeyAction::Left),
+        k::Right => Some(KeyAction::Right),
+        k::BackSpace => Some(KeyAction::Backspace),
         _ => None,
     }
 }
@@ -45,11 +52,15 @@ pub fn slint_text(action: KeyAction) -> SharedString {
         KeyAction::Down => Key::DownArrow.into(),
         KeyAction::Enter => Key::Return.into(),
         KeyAction::Escape => Key::Escape.into(),
+        KeyAction::Left => Key::LeftArrow.into(),
+        KeyAction::Right => Key::RightArrow.into(),
+        KeyAction::Backspace => Key::Backspace.into(),
     }
 }
 
 /// Parse an `--inject-keys` script: comma separated key names
-/// ("Up"/"Down"/"Enter"/"Escape", case-insensitive) and `sleep<seconds>`
+/// ("Up"/"Down"/"Enter"/"Escape"/"Left"/"Right", case-insensitive) and
+/// `sleep<seconds>`
 /// pauses such as `sleep1.5`. Empty input yields no steps.
 pub fn parse_inject_spec(spec: &str) -> Result<Vec<InjectStep>, String> {
     let mut steps = Vec::new();
@@ -59,6 +70,9 @@ pub fn parse_inject_spec(spec: &str) -> Result<Vec<InjectStep>, String> {
             "down" => InjectStep::Key(KeyAction::Down),
             "enter" | "return" => InjectStep::Key(KeyAction::Enter),
             "escape" | "esc" => InjectStep::Key(KeyAction::Escape),
+            "left" => InjectStep::Key(KeyAction::Left),
+            "right" => InjectStep::Key(KeyAction::Right),
+            "backspace" | "bs" => InjectStep::Key(KeyAction::Backspace),
             other => {
                 let secs = other
                     .strip_prefix("sleep")
@@ -99,7 +113,10 @@ mod tests {
         assert_eq!(action_from_keysym(0xff0d), Some(KeyAction::Enter));
         assert_eq!(action_from_keysym(0xff8d), Some(KeyAction::Enter)); // keypad
         assert_eq!(action_from_keysym(0xff1b), Some(KeyAction::Escape));
-        assert_eq!(action_from_keysym(0x0061), None); // 'a'
+        assert_eq!(action_from_keysym(0xff51), Some(KeyAction::Left));
+        assert_eq!(action_from_keysym(0xff53), Some(KeyAction::Right));
+        assert_eq!(action_from_keysym(0xff08), Some(KeyAction::Backspace));
+        assert_eq!(action_from_keysym(0x0061), None); // 'a''
     }
 
     #[test]
@@ -117,6 +134,25 @@ mod tests {
         assert_eq!(
             slint_text(KeyAction::Escape),
             SharedString::from(Key::Escape)
+        );
+        assert_eq!(
+            slint_text(KeyAction::Left),
+            SharedString::from(Key::LeftArrow)
+        );
+        assert_eq!(
+            slint_text(KeyAction::Right),
+            SharedString::from(Key::RightArrow)
+        );
+    }
+
+    #[test]
+    fn inject_spec_accepts_left_and_right_names() {
+        assert_eq!(
+            parse_inject_spec("Left,Right").unwrap(),
+            vec![
+                InjectStep::Key(KeyAction::Left),
+                InjectStep::Key(KeyAction::Right),
+            ]
         );
     }
 

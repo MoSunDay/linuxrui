@@ -1,0 +1,17 @@
+RC_A=0
+RC_B=0
+MARKER=yes
+SPAWN_OK=1
+REAPED=1
+INJECT_PLAN=1
+RC_C=0
+MARKER_C=yes
+FREQ_RECORDED=1
+TEXT_PLAN_C=1
+SPAWN_OK_C=1
+TE_PLAIN=Terminal.desktop	Terminal TextEditor.desktop	TextEditor 
+TE_BOOST=TextEditor.desktop	TextEditor Terminal.desktop	Terminal 
+FLIP=1
+RC_E=0
+TEXT_PLAN_E=1
+PIXEL_AUDIT=pass:initial_band=True,selected_band=True,band_moved_two_rows=True,text_ink=True,popup_b_visible=True,popup_b_closed=True,c_filtered_band=True,c_text_ink=True,e_first_esc_open=True,e_after_exit_closed=True

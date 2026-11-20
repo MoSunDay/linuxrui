@@ -7,13 +7,31 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
+use crate::ime::ImeGuard;
+use crate::rank::FrequencyTable;
+
 /// What the popup asked the runtime to do.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UiAction {
-    /// Enter: launch the row at this index.
+    /// Enter: launch the (filtered) row at this index.
     Activate(i32),
-    /// Escape: close the popup.
+    /// Enter while the action list is open: launch `action` of the
+    /// (filtered) row at `row`.
+    ActivateAction { row: i32, action: i32 },
+    /// Escape (or window close): the IME guard decides commit vs close.
     Dismiss,
+    /// The query text changed; re-rank the item model.
+    QueryChanged(String),
+}
+
+/// Per-run UI session state owned by the wayland `App`: the IME guard,
+/// the filtered view over `rows` (indices, in rank order) and the
+/// in-memory launch frequencies (never persisted, ADR 0005).
+#[derive(Debug, Default)]
+pub struct SessionState {
+    pub ime: ImeGuard,
+    pub filtered: Vec<usize>,
+    pub freq: FrequencyTable,
 }
 
 /// Shared cell; cloned into slint callback closures.
