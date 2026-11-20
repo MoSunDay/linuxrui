@@ -128,6 +128,9 @@ pub struct App {
     /// Singleton owner role (§5.3, `singleton.rs`): the listening socket
     /// and its path, unlinked on clean exit.
     pub singleton_owner: Option<singleton::Owner>,
+    /// Session-bus name registration (T3.4, ADR 0007): owned for the run,
+    /// released best-effort on clean exit; `None` while not yet attempted.
+    pub dbus_name: Option<crate::dbus_name::Registration>,
 }
 
 impl App {
@@ -200,6 +203,7 @@ impl App {
             seat: None,
             last_input_serial: None,
             singleton_owner: None,
+            dbus_name: None,
         })
     }
 

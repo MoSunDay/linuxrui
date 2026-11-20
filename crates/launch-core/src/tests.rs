@@ -206,3 +206,50 @@ fn working_directory_is_carried_into_the_plan() {
         Some(std::path::Path::new("/tmp"))
     );
 }
+
+#[test]
+fn terminal_adapter_prefix_wraps_the_entry_argv() {
+    let adapter = ["foot".to_string(), "-e".to_string()];
+    let mut req = plan("harness-child --flag");
+    req.terminal = true;
+    req.terminal_adapter = Some(&adapter);
+    assert_eq!(
+        plan_launch(&req).unwrap().argv,
+        ["foot", "-e", "harness-child", "--flag"]
+    );
+}
+
+#[test]
+fn terminal_adapter_none_or_empty_keeps_the_rejection() {
+    let mut req = plan("harness-child");
+    req.terminal = true;
+    assert!(matches!(
+        plan_launch(&req).unwrap_err(),
+        LaunchPlanError::UnsupportedTerminal { .. }
+    ));
+    let empty: [String; 0] = [];
+    req.terminal_adapter = Some(&empty);
+    assert!(matches!(
+        plan_launch(&req).unwrap_err(),
+        LaunchPlanError::UnsupportedTerminal { .. }
+    ));
+}
+
+#[test]
+fn terminal_adapter_expands_entry_field_codes_inside_the_wrap() {
+    let adapter = ["term".to_string()];
+    let mut req = plan("child %f");
+    req.terminal = true;
+    req.terminal_adapter = Some(&adapter);
+    req.files = vec![LaunchFile::Path("/tmp/x".into())];
+    assert_eq!(plan_launch(&req).unwrap().argv, ["term", "child", "/tmp/x"]);
+}
+
+#[test]
+fn terminal_adapter_with_empty_exec_still_reports_empty_exec() {
+    let adapter = ["term".to_string()];
+    let mut req = plan("   ");
+    req.terminal = true;
+    req.terminal_adapter = Some(&adapter);
+    assert_eq!(plan_launch(&req).unwrap_err(), LaunchPlanError::EmptyExec);
+}

@@ -19,6 +19,7 @@ use smithay_client_toolkit::reexports::client::protocol::wl_shm;
 use smithay_client_toolkit::reexports::client::Connection;
 
 use crate::activation::{self, TokenDecision};
+use crate::dbus_name;
 use crate::ime;
 use crate::index::AppRow;
 use crate::inject::Injector;
@@ -151,6 +152,13 @@ pub fn run(options: RunOptions) -> Result<i32, String> {
         });
     }
 
+    // Bus name wrapper (T3.4, ADR 0007 #1–#2): the socket stays the
+    // channel; the name is a discovery layer that must never block
+    // startup — every failure degrades to socket-only with one line.
+    let dbus_registration = dbus_name::register();
+    println!("{}", dbus_registration.log_line());
+    app.dbus_name = Some(dbus_registration);
+
     let mut event_loop: EventLoop<App> =
         EventLoop::try_new().map_err(|e| format!("calloop: {e}"))?;
     install_sources(
@@ -176,6 +184,11 @@ pub fn run(options: RunOptions) -> Result<i32, String> {
     // crashed owner is detected by the next invocation's connect probe.
     if let Some(owner) = &app.singleton_owner {
         let _ = std::fs::remove_file(&owner.path);
+    }
+    // The bus daemon reclaims the name when the connection drops; the
+    // explicit release is the polite, best-effort path (ADR 0007 #2).
+    if let Some(registration) = &app.dbus_name {
+        dbus_name::release(registration);
     }
     let reaped = app.reaper.drain(REAP_TIMEOUT);
     println!("{}", app.reaper.summary_line());

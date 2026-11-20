@@ -2400,6 +2400,7 @@ dependencies = [
  "wayland-client",
  "wayland-protocols",
  "xkeysym",
+ "zbus",
 ]
 
 [[package]]

@@ -1,0 +1,9 @@
+SINGLETON_OWNER_BOUND path=/tmp/m0-launcher-run-999504/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_TEXT_PLAN steps=3 sleep=1.20s delay_ms=800
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+FREQ_RECORDED zwrap.desktop=1
+TOKEN_ABSENT reason=no-input-serial
+SPAWN_OK program=/tmp/m0-launcher-run-999504/fake-term pid=1001065
+SPAWNED=1 REAPED=1 FAILED=0
+REAPED_ALL=true

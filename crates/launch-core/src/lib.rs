@@ -3,8 +3,9 @@
 //! M0/M1 scope: Desktop Entry `Exec` tokenization (double quoting, backslash
 //! escaping — never a shell), field-code expansion (`%f %u %F %U %i %c %k %%`,
 //! deprecated codes removed, unknown codes rejected), and producing an argv
-//! plan plus activation-token metadata. `Terminal=true` currently yields the
-//! explicit [`LaunchPlanError::UnsupportedTerminal`] — no terminal adapter is
+//! plan plus activation-token metadata. `Terminal=true` yields the
+//! explicit [`LaunchPlanError::UnsupportedTerminal`] unless the caller
+//! supplies a terminal adapter argv prefix (T3.4, ADR 0007) — no adapter is
 //! invented here.
 //!
 //! Out of scope: spawning processes, D-Bus activation, zombie reaping and the
@@ -72,6 +73,11 @@ pub struct LaunchRequest<'a> {
     pub activation: Option<(&'a str, TokenKind)>,
     /// `Path` key; the future spawner must chdir here successfully.
     pub working_directory: Option<&'a std::path::Path>,
+    /// argv prefix wrapping `Terminal=true` entries (T3.4, ADR 0007):
+    /// the caller-configured terminal command, e.g. `["foot", "-e"]`.
+    /// The plan becomes `adapter ++ entry_argv`. `None` (or empty) keeps
+    /// the diagnosable [`LaunchPlanError::UnsupportedTerminal`] rejection.
+    pub terminal_adapter: Option<&'a [String]>,
 }
 
 /// Resulting process plan: argv created directly (execve), never a shell.
@@ -92,7 +98,7 @@ pub enum LaunchPlanError {
     Tokenize { detail: String },
     /// A `%x` that is neither supported nor deprecated (rejected per spec).
     UnknownFieldCode { code: String },
-    /// `Terminal=true`: no terminal adapter exists in this milestone; do not
+    /// `Terminal=true` and the caller configured no terminal adapter; do not
     /// fabricate one. The error names the entry so callers can surface it.
     UnsupportedTerminal { entry_hint: String },
 }
@@ -107,7 +113,7 @@ impl fmt::Display for LaunchPlanError {
             }
             LaunchPlanError::UnsupportedTerminal { entry_hint } => write!(
                 f,
-                "Terminal=true is not supported yet (no terminal adapter in M1): {entry_hint}"
+                "Terminal=true needs a terminal adapter and none is configured: {entry_hint}"
             ),
         }
     }

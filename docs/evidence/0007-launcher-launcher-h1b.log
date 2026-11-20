@@ -1,0 +1,9 @@
+SINGLETON_OWNER_BOUND path=/tmp/m0-launcher-run-999504/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_TEXT_PLAN steps=3 sleep=1.20s delay_ms=800
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+FREQ_RECORDED zwrap.desktop=1
+TERMINAL_ADAPTER_ABSENT env=M0_TERMINAL entry=zwrap.desktop
+SPAWN_PLAN_REJECTED Terminal=true needs a terminal adapter and none is configured: ZWrap
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true

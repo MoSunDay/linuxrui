@@ -26,6 +26,13 @@ serde_json = "1.0"
 toml = "0.9"
 # Direct Wayland client stack for wayland-probe (client-only, Rust backend).
 wayland-client = { version = "0.31", default-features = false }
+# Session-bus name wrapper for the launcher singleton (T3.4, ADR 0007).
+# Optional + default-off in m0-launcher; exact pin, offline vendor snapshot
+# covers the full closure. M2 re-runs the budget review before flipping it.
+zbus = { version = "=5.19.0", default-features = false, features = [
+    "async-io",
+    "blocking-api",
+] }
 wayland-protocols = { version = "0.32", default-features = false }
 wayland-protocols-wlr = { version = "0.3", default-features = false }
 

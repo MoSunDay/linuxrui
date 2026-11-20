@@ -29,6 +29,14 @@ calloop = "=0.13.0"
 calloop-wayland-source = "=0.3.0"
 # Raw keysym constants, the same crate sctk's keyboard module re-exports.
 xkeysym = "=0.2.1"
+# Session-bus name wrapper (T3.4, ADR 0007 #3): optional and OFF by default;
+# M1 release closure stays unchanged. `--features dbus` builds the bus
+# discovery layer (harness run H exercises it under dbus-run-session).
+zbus = { workspace = true, optional = true }
+
+[features]
+default = []
+dbus = ["dep:zbus"]
 
 [build-dependencies]
 slint-build = { workspace = true }

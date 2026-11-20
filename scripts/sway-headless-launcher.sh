@@ -26,13 +26,25 @@
 #      launch then logs TOKEN_INJECTED (with the target env carrying
 #      XDG_ACTIVATION_TOKEN) or a diagnosable TOKEN_ABSENT reason, and
 #      the target's recorded env must match the logged path.
+#   H) terminal adapter + D-Bus name wrapper (T3.4, ADR 0007): a
+#      Terminal=true entry launches through the configured M0_TERMINAL
+#      fake terminal (recorded argv must be exactly the entry argv; the
+#      token env must match the logged token path both ways), without
+#      the adapter the plan is rejected with TERMINAL_ADAPTER_ABSENT and
+#      exit 1; the --features dbus build registers org.m0.Launcher under
+#      dbus-run-session (probed via NameHasOwner) and degrades cleanly
+#      both without a bus (no-session-bus) and with the feature off
+#      (feature-disabled). H bus branches need the dbus binary as arg 3.
 #
-# Usage: scripts/sway-headless-launcher.sh <binary> <outdir>
-# Requires sway, swaymsg, grim, python3 with PIL, and libxkbcommon.
+# Usage: scripts/sway-headless-launcher.sh <binary> <outdir> [dbus-binary]
+# Requires sway, swaymsg, grim, python3 with PIL, and libxkbcommon. The
+# optional third binary (a --features dbus build) enables the run H bus
+# branches; without it they report NA and the degraded branches only.
 set -euo pipefail
 
 BIN=${1:?usage: sway-headless-launcher.sh <binary> <outdir>}
 OUTDIR=${2:?usage: sway-headless-launcher.sh <binary> <outdir>}
+DBUS_BIN=${3:-}
 BIN=$(readlink -f "$BIN")
 mkdir -p "$OUTDIR"
 
@@ -74,6 +86,26 @@ fixture Zed "zedit"
 # Run G target: a real child whose full environment lands in a file, so
 # the token injection (or its diagnosable absence) is provable.
 fixture TokenProbe "sh -c \"env > $RUN/token-env.txt\""
+# Run H target: Terminal=true, launched through the fake terminal below.
+# The name avoids the substrings other runs type ("te", "m3", "tok", "fi")
+# and sorts after every existing row, so run A's row index and runs C/E/G
+# filters are untouched.
+cat > "$RUN/apps/zwrap.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=ZWrap
+Exec=wrap-child --flag one
+Terminal=true
+EOF
+# The configured terminal (M0_TERMINAL): records its own argv (which must
+# be exactly the wrapped entry argv — the adapter prefix is argv[0]) and
+# its full environment, then exits 0.
+cat > "$RUN/fake-term" <<EOF
+#!/bin/sh
+printf '%s\n' "\$@" > "$RUN/term-argv.txt"
+env > "$RUN/term-env.txt"
+EOF
+chmod 755 "$RUN/fake-term"
 
 echo "output HEADLESS-1 mode ${OUT_W}x${OUT_H}" > "$RUN/config"
 
@@ -264,6 +296,88 @@ as_user "$RUN/launcher" --apps-dir "$RUN/apps" \
 G3_PID=$!
 RC_G3=0; wait "$G3_PID" || RC_G3=$?
 
+# ---- Run H: terminal adapter + D-Bus name wrapper (T3.4, ADR 0007) --------
+# H1: Terminal=true through the configured adapter; the wrap must be
+# adapter_argv ++ entry_argv (fake-term's "$@" == the entry argv) and the
+# recorded environment must match the logged token path in both directions.
+as_user env M0_TERMINAL="$RUN/fake-term" \
+  "$RUN/launcher" --apps-dir "$RUN/apps" \
+  --inject-text "zwrap,sleep1.2,Enter" --inject-delay-ms 800 \
+  >"$OUTDIR/launcher-h1.log" 2>&1 &
+H1_PID=$!
+RC_H1=0; wait "$H1_PID" || RC_H1=$?
+# H1b: without an adapter the same entry keeps the diagnosable rejection
+# (SPAWN_PLAN_REJECTED + TERMINAL_ADAPTER_ABSENT naming the env var) and
+# exits 1.
+as_user env -u M0_TERMINAL \
+  "$RUN/launcher" --apps-dir "$RUN/apps" \
+  --inject-text "zwrap,sleep1.2,Enter" --inject-delay-ms 800 \
+  >"$OUTDIR/launcher-h1b.log" 2>&1 &
+H1B_PID=$!
+RC_H1B=0; wait "$H1B_PID" || RC_H1B=$?
+
+# H2 (needs the dbus binary): under a real session bus the owner registers
+# org.m0.Launcher — probed live through the bus itself; H3b: the same
+# binary with no bus address degrades with reason=no-session-bus and still
+# runs its UI lifecycle. Payload files keep the nested env quoting sane.
+H_BUS_NAME=NA
+H_BUS_NOADDR=NA
+if [ -n "$DBUS_BIN" ] && [ -x "$DBUS_BIN" ]; then
+  cp "$DBUS_BIN" "$RUN/launcher-dbus"
+  chmod 755 "$RUN/launcher-dbus"
+  cat > "$RUN/h2-payload.sh" <<EOF
+#!/bin/sh
+"$RUN/launcher-dbus" --apps-dir "$RUN/apps" \
+  --inject-keys "sleep4,Escape" --inject-delay-ms 500 \
+  >"$OUTDIR/launcher-h2.log" 2>&1 &
+LP=\$!
+sleep 2.5
+busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s org.m0.Launcher >"$OUTDIR/h2-name.txt" 2>&1 || true
+wait \$LP
+EOF
+  chmod 755 "$RUN/h2-payload.sh"
+  RC_H2=0
+  as_user dbus-run-session -- sh "$RUN/h2-payload.sh" || RC_H2=$?
+  H_BUS_NAME=0
+  if [ "$RC_H2" = 0 ] \
+    && grep -q '^DBUS_NAME_OK name=org.m0.Launcher$' "$OUTDIR/launcher-h2.log" \
+    && grep -q 'true' "$OUTDIR/h2-name.txt"; then
+    H_BUS_NAME=1
+  fi
+  cat > "$RUN/h3b-payload.sh" <<EOF
+#!/bin/sh
+unset DBUS_SESSION_BUS_ADDRESS
+exec "$RUN/launcher-dbus" --apps-dir "$RUN/apps" \
+  --inject-keys "sleep1.5,Escape" --inject-delay-ms 500
+EOF
+  chmod 755 "$RUN/h3b-payload.sh"
+  RC_H3B=0
+  as_user sh "$RUN/h3b-payload.sh" >"$OUTDIR/launcher-h3b.log" 2>&1 || RC_H3B=$?
+  H_BUS_NOADDR=0
+  if [ "$RC_H3B" = 0 ] \
+    && grep -q '^DBUS_NAME_DEGRADED name=org.m0.Launcher reason=no-session-bus$' "$OUTDIR/launcher-h3b.log"; then
+    H_BUS_NOADDR=1
+  fi
+fi
+# H3a (always, needs only dbus-run-session): the default feature-off build
+# under a bus degrades with reason=feature-disabled and still opens/closes.
+H_BUS_FEATURE_DEGRADED=NA
+if command -v dbus-run-session >/dev/null 2>&1; then
+  cat > "$RUN/h3a-payload.sh" <<EOF
+#!/bin/sh
+exec "$RUN/launcher" --apps-dir "$RUN/apps" \
+  --inject-keys "sleep1.5,Escape" --inject-delay-ms 500
+EOF
+  chmod 755 "$RUN/h3a-payload.sh"
+  RC_H3A=0
+  as_user dbus-run-session -- sh "$RUN/h3a-payload.sh" >"$OUTDIR/launcher-h3a.log" 2>&1 || RC_H3A=$?
+  H_BUS_FEATURE_DEGRADED=0
+  if [ "$RC_H3A" = 0 ] \
+    && grep -q '^DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled$' "$OUTDIR/launcher-h3a.log"; then
+    H_BUS_FEATURE_DEGRADED=1
+  fi
+fi
+
 # ---- Evidence collection ---------------------------------------------------
 SPAWN_OK=$(grep -c '^SPAWN_OK program=touch' "$OUTDIR/launcher-a.log" || true)
 REAP=$(grep -c '^SPAWNED=1 REAPED=1' "$OUTDIR/launcher-a.log" || true)
@@ -288,6 +402,35 @@ if [ "$TOKEN_INJECTED_G3" = 1 ] && [ "$TOKEN_ENV_HIT" = 1 ]; then TOKEN_CONSISTE
 if [ "$TOKEN_ABSENT_G3" = 1 ] && [ "$TOKEN_ENV_HIT" = 0 ]; then TOKEN_CONSISTENT=1; fi
 BINDINGS_DOC=no
 if [ -f "$(dirname "$0")/../docs/bindings/compositor-keybindings.md" ]; then BINDINGS_DOC=yes; fi
+# Run H evidence: wrap argv, token-env consistency in both directions,
+# diagnosable adapter absence, and the three bus branches.
+H_TERM_ARGV=0
+if [ -f "$RUN/term-argv.txt" ] \
+  && [ "$(cat "$RUN/term-argv.txt")" = "wrap-child
+--flag
+one" ]; then
+  H_TERM_ARGV=1
+fi
+H1_INJECTED=$(grep -c '^TOKEN_INJECTED' "$OUTDIR/launcher-h1.log" || true)
+H1_ABSENT=$(grep -c '^TOKEN_ABSENT reason=' "$OUTDIR/launcher-h1.log" || true)
+H1_SID_LOG=$(grep -c '^STARTUP_ID_EXPORTED len=' "$OUTDIR/launcher-h1.log" || true)
+H1_ENV_TOKEN=0
+H1_ENV_SID=0
+if [ -f "$RUN/term-env.txt" ]; then
+  grep -q '^XDG_ACTIVATION_TOKEN=' "$RUN/term-env.txt" && H1_ENV_TOKEN=1
+  grep -q '^DESKTOP_STARTUP_ID=' "$RUN/term-env.txt" && H1_ENV_SID=1
+fi
+H_TERM_ENV_CONSISTENT=0
+if [ "$H1_INJECTED" = 1 ] && [ "$H1_ENV_TOKEN" = 1 ] && [ "$H1_ENV_SID" = 1 ] \
+  && [ "$H1_SID_LOG" = 1 ]; then H_TERM_ENV_CONSISTENT=1; fi
+if [ "$H1_ABSENT" = 1 ] && [ "$H1_ENV_TOKEN" = 0 ] && [ "$H1_ENV_SID" = 0 ] \
+  && [ "$H1_SID_LOG" = 0 ]; then H_TERM_ENV_CONSISTENT=1; fi
+H_TERM_ABSENT_LOG=0
+if [ "$RC_H1B" = 1 ] \
+  && grep -q '^SPAWN_PLAN_REJECTED' "$OUTDIR/launcher-h1b.log" \
+  && grep -q '^TERMINAL_ADAPTER_ABSENT env=M0_TERMINAL entry=zwrap.desktop$' "$OUTDIR/launcher-h1b.log"; then
+  H_TERM_ABSENT_LOG=1
+fi
 
 AUDIT=unknown
 if [ -f "$OUTDIR/a-initial.png" ] && [ -f "$OUTDIR/a-selected.png" ]; then
@@ -399,6 +542,14 @@ fi
   echo "TOKEN_ENV_HIT=$TOKEN_ENV_HIT"
   echo "TOKEN_CONSISTENT=$TOKEN_CONSISTENT"
   echo "BINDINGS_DOC=$BINDINGS_DOC"
+  echo "RC_H1=$RC_H1"
+  echo "H_TERM_ARGV=$H_TERM_ARGV"
+  echo "H_TERM_ENV_CONSISTENT=$H_TERM_ENV_CONSISTENT"
+  echo "RC_H1B=$RC_H1B"
+  echo "H_TERM_ABSENT_LOG=$H_TERM_ABSENT_LOG"
+  echo "H_BUS_NAME=$H_BUS_NAME"
+  echo "H_BUS_FEATURE_DEGRADED=$H_BUS_FEATURE_DEGRADED"
+  echo "H_BUS_NOADDR=$H_BUS_NOADDR"
   echo "PIXEL_AUDIT=$AUDIT"
 } | tee "$OUTDIR/summary.txt"
 
@@ -423,4 +574,11 @@ esac
 [ "$G_STALE_RECOVERED" = 1 ] && [ "$RC_G2" = 0 ] && [ "$RC_G3" = 0 ] \
   && [ "$TOKEN_CONSISTENT" = 1 ] \
   || { echo "FAIL: T3.3 crash self-heal / token evidence run did not pass" >&2; exit 8; }
+[ "$RC_H1" = 0 ] && [ "$H_TERM_ARGV" = 1 ] && [ "$H_TERM_ENV_CONSISTENT" = 1 ] \
+  && [ "$H_TERM_ABSENT_LOG" = 1 ] \
+  || { echo "FAIL: T3.4 terminal adapter run did not pass" >&2; exit 9; }
+{ [ "$H_BUS_NAME" = 1 ] || [ "$H_BUS_NAME" = NA ]; } \
+  && { [ "$H_BUS_FEATURE_DEGRADED" = 1 ] || [ "$H_BUS_FEATURE_DEGRADED" = NA ]; } \
+  && { [ "$H_BUS_NOADDR" = 1 ] || [ "$H_BUS_NOADDR" = NA ]; } \
+  || { echo "FAIL: T3.4 D-Bus name wrapper branches did not pass" >&2; exit 10; }
 echo "PASS"

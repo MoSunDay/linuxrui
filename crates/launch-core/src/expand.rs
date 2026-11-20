@@ -124,7 +124,14 @@ fn expand_token(
 /// PATH resolution, spawning, chdir and reaping belong to the future runtime
 /// launcher, which must exec this argv directly — never via a shell.
 pub fn plan_launch(req: &LaunchRequest<'_>) -> Result<LaunchPlan, LaunchPlanError> {
-    if req.terminal {
+    // T3.4 (ADR 0007): a configured adapter wraps the entry argv; without
+    // one, Terminal=true stays the diagnosable rejection, not a guess.
+    let adapter = req
+        .terminal
+        .then_some(req.terminal_adapter)
+        .flatten()
+        .filter(|a| !a.is_empty());
+    if req.terminal && adapter.is_none() {
         let hint = req.display_name.map(str::to_string).unwrap_or_else(|| {
             req.exec
                 .split_whitespace()
@@ -141,6 +148,9 @@ pub fn plan_launch(req: &LaunchRequest<'_>) -> Result<LaunchPlan, LaunchPlanErro
         return Err(LaunchPlanError::EmptyExec);
     }
     let mut argv = Vec::new();
+    if let Some(adapter) = adapter {
+        argv.extend(adapter.iter().cloned());
+    }
     for token in &tokens {
         argv.extend(expand_token(token, req)?);
     }

@@ -180,7 +180,7 @@ fn app_tile(located: &LocatedEntry) -> AppEntry {
 
 /// Human-readable preview of the launch plan (argv after field-code
 /// expansion). Terminal-only entries keep the raw `Exec` plus a hint because
-/// launch-core deliberately has no terminal adapter in M0.
+/// launch-core deliberately has no terminal adapter in the M0 demo.
 fn exec_preview(entry: &DesktopEntry, source: &Path) -> String {
     let Some(exec) = entry.exec.as_deref() else {
         return "(no Exec)".to_string();
@@ -194,6 +194,7 @@ fn exec_preview(entry: &DesktopEntry, source: &Path) -> String {
         desktop_file_path: source.to_str(),
         activation: None,
         working_directory: entry.path.as_deref().map(Path::new),
+        terminal_adapter: None,
     };
     match plan_launch(&request) {
         Ok(plan) => quote_join(&plan.argv),

@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 mod activation;
+mod dbus_name;
 mod ime;
 mod index;
 mod inject;
@@ -28,6 +29,7 @@ mod script;
 mod seat;
 mod singleton;
 mod spawn;
+mod terminal;
 mod ui_state;
 mod view;
 mod wayland;

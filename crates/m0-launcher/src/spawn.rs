@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use launch_core::{plan_launch, LaunchRequest, TokenKind};
 
 use crate::index::AppRow;
+use crate::terminal;
 
 /// Result of one activation attempt, with the child when one was spawned.
 #[derive(Debug)]
@@ -22,19 +23,47 @@ pub enum SpawnOutcome {
     SpawnError { detail: String },
 }
 
+/// Resolve the configured terminal adapter for a `Terminal=true` entry,
+/// logging the diagnosable absence/misconfiguration (ADR 0007 #4) so the
+/// remedy is one grep away. `Ok(None)` = no adapter configured.
+fn terminal_adapter_for(entry_hint: &str) -> Option<Vec<String>> {
+    match terminal::adapter_from_env() {
+        Ok(Some(adapter)) => Some(adapter),
+        Ok(None) => {
+            println!(
+                "TERMINAL_ADAPTER_ABSENT env={} entry={entry_hint}",
+                terminal::TERMINAL_ENV
+            );
+            None
+        }
+        Err(err) => {
+            println!(
+                "TERMINAL_ADAPTER_INVALID env={} entry={entry_hint} error={err}",
+                terminal::TERMINAL_ENV
+            );
+            None
+        }
+    }
+}
+
 /// Build the launch plan for a row, optionally carrying the one-shot
 /// activation token resolved by the caller (`runner::begin_launch`).
-/// Pure except for the argv it copies.
+/// Pure except for the argv it copies and the adapter diagnosis above.
 pub fn plan_for(
     row: &AppRow,
     token: Option<&str>,
 ) -> Result<launch_core::LaunchPlan, launch_core::LaunchPlanError> {
+    let adapter = row
+        .terminal
+        .then(|| terminal_adapter_for(&row.desktop_id))
+        .flatten();
     let request = LaunchRequest {
         exec: &row.exec,
         terminal: row.terminal,
         display_name: Some(&row.name),
         desktop_file_path: Some(&row.desktop_id),
         activation: token.map(|t| (t, TokenKind::XdgActivationToken)),
+        terminal_adapter: adapter.as_deref(),
         ..LaunchRequest::default()
     };
     plan_launch(&request)
@@ -47,12 +76,17 @@ pub fn plan_for_action(
     action: &crate::index::RowAction,
     token: Option<&str>,
 ) -> Result<launch_core::LaunchPlan, launch_core::LaunchPlanError> {
+    let adapter = row
+        .terminal
+        .then(|| terminal_adapter_for(&row.desktop_id))
+        .flatten();
     let request = LaunchRequest {
         exec: &action.exec,
         terminal: row.terminal,
         display_name: Some(&action.name),
         desktop_file_path: None,
         activation: token.map(|t| (t, TokenKind::XdgActivationToken)),
+        terminal_adapter: adapter.as_deref(),
         ..LaunchRequest::default()
     };
     plan_launch(&request)
@@ -73,6 +107,15 @@ pub fn spawn_plan(plan: &launch_core::LaunchPlan) -> SpawnOutcome {
     }
     if let Some((value, var)) = &plan.activation_env {
         command.env(var, value);
+        // Startup-notification compatibility (ADR 0007 #5): readers that
+        // predate xdg-activation (GLib/GTK) look at DESKTOP_STARTUP_ID.
+        // Same value, second env var; the value itself is never logged.
+        command.env(TokenKind::DesktopStartupId.env_var(), value);
+        println!(
+            "STARTUP_ID_EXPORTED len={} var={}",
+            value.len(),
+            TokenKind::DesktopStartupId.env_var()
+        );
     }
     match command.spawn() {
         Ok(child) => SpawnOutcome::Spawned {
@@ -173,6 +216,38 @@ mod tests {
         let plan = plan_for(&row("touch /tmp/m0-launcher-spawn-unit-%%", false), None).unwrap();
         assert_eq!(plan.argv[0], "touch");
         assert_eq!(plan.argv[1], "/tmp/m0-launcher-spawn-unit-%");
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn activation_token_is_exported_to_both_env_vars() {
+        // ADR 0007 #5: one token, two env vars — XDG_ACTIVATION_TOKEN and
+        // the startup-notification compat DESKTOP_STARTUP_ID.
+        let env_file = std::env::temp_dir().join(format!(
+            "m0-launcher-startup-id-unit-{}",
+            std::process::id()
+        ));
+        let plan = launch_core::LaunchPlan {
+            argv: vec![
+                "/bin/sh".into(),
+                "-c".into(),
+                format!("env > {}", env_file.display()),
+            ],
+            working_directory: None,
+            activation_env: Some(("unit-h-token".into(), "XDG_ACTIVATION_TOKEN")),
+        };
+        match spawn_plan(&plan) {
+            SpawnOutcome::Spawned { child, .. } => {
+                let _ = child.wait_with_output();
+            }
+            SpawnOutcome::SpawnError { detail } => panic!("spawn sh: {detail}"),
+        }
+        let env = std::fs::read_to_string(&env_file).expect("recorded env");
+        let _ = std::fs::remove_file(&env_file);
+        assert!(env
+            .lines()
+            .any(|l| l == "XDG_ACTIVATION_TOKEN=unit-h-token"));
+        assert!(env.lines().any(|l| l == "DESKTOP_STARTUP_ID=unit-h-token"));
     }
 
     #[test]
