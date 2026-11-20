@@ -1,13 +1,31 @@
 #!/usr/bin/env bash
-# T2.3 verification: run m0-launcher (Slint software-rendered popup on a
-# wlr-layer-shell Overlay surface) inside a real sway headless session.
+# T2.3 + T3.2 verification: run m0-launcher (Slint software-rendered
+# launcher on a wlr-layer-shell Overlay surface) inside a real sway
+# headless session.
 #
-# Two runs against a fixture app dir:
+# Five runs against a fixture app dir:
 #   A) --inject-keys "Down,Down,sleep1.2,Enter": proves the popup renders,
 #      the selection band follows the Down keys (pixel bands move), Enter
 #      launches the selection through launch-core (marker file + SPAWN_OK),
 #      and the child is reaped before exit.
 #   B) --inject-keys "Escape": proves dismissal closes the popup.
+#   C) --inject-text "m3,sleep1.2,Enter": typing filters the list through
+#      the T3.1 rank core (unique match), Enter launches it and records
+#      frequency (FREQ_RECORDED, in-memory only).
+#   D) two --query runs ("te" plain vs boosted): same-tier frequency
+#      tie-break flips the order — the ranking semantics end to end.
+#   E) --inject-text "preedit,fi,sleep1.0,Escape,sleep1.0,Escape": with a
+#      composition open, the first Escape commits (popup stays visible)
+#      and only the second closes it — the IME-safe dismissal contract.
+#   F) singleton toggle cycle (T3.3, 5.3): a resident owner, a second
+#      --toggle invocation that forwards (with a simulated compositor
+#      token) and exits without stacking a surface, the owner closing via
+#      the IME-safe path, and a third --toggle reopening the popup.
+#   G) owner crash self-heal + token evidence (T3.3): kill -9 the owner,
+#      the next --toggle recovers the stale socket and opens; a real
+#      launch then logs TOKEN_INJECTED (with the target env carrying
+#      XDG_ACTIVATION_TOKEN) or a diagnosable TOKEN_ABSENT reason, and
+#      the target's recorded env must match the logged path.
 #
 # Usage: scripts/sway-headless-launcher.sh <binary> <outdir>
 # Requires sway, swaymsg, grim, python3 with PIL, and libxkbcommon.
@@ -51,7 +69,11 @@ fixture Alacritty "alacritty"
 fixture Calculator "gnome-calculator"
 fixture M3Marker "touch $RUN/marker-hit"
 fixture Terminal "xterm"
+fixture TextEditor "kwrite"
 fixture Zed "zedit"
+# Run G target: a real child whose full environment lands in a file, so
+# the token injection (or its diagnosable absence) is provable.
+fixture TokenProbe "sh -c \"env > $RUN/token-env.txt\""
 
 echo "output HEADLESS-1 mode ${OUT_W}x${OUT_H}" > "$RUN/config"
 
@@ -137,10 +159,135 @@ wait "$LAUNCHER_PID" || true
 RC_B=$?
 shot "$OUTDIR/b-after-exit.png" || true
 
+# ---- Run C: type to filter, Enter launches the match ----------------------
+rm -f "$RUN/marker-hit"
+as_user "$RUN/launcher" --apps-dir "$RUN/apps" \
+  --inject-text "m3,sleep1.2,Enter" --inject-delay-ms 2500 \
+  >"$OUTDIR/launcher-c.log" 2>&1 &
+LAUNCHER_PID=$!
+C0=$(date +%s.%N)
+sleep_until_c() { # sleep_until_c <offset-seconds-from-C0>
+  local d
+  d=$(echo "$C0 + $1 - $(date +%s.%N)" | bc)
+  if [ "$(echo "$d > 0" | bc)" -eq 1 ]; then sleep "$d"; fi
+}
+sleep_until_c 1.5 && shot "$OUTDIR/c-initial.png"
+sleep_until_c 3.6 && shot "$OUTDIR/c-filtered.png"
+RC_C=0; wait "$LAUNCHER_PID" || RC_C=$?
+MARKER_C=no; [ -f "$RUN/marker-hit" ] && MARKER_C=yes
+
+# ---- Run D: same-tier frequency flip (headless --query seam) --------------
+TE_PLAIN=$("$RUN/launcher" --apps-dir "$RUN/apps" --query te | head -2 | tr '\n' ' ')
+TE_BOOST=$("$RUN/launcher" --apps-dir "$RUN/apps" --query te --boost TextEditor.desktop | head -2 | tr '\n' ' ')
+FLIP=0
+case "$TE_PLAIN" in
+  "Terminal.desktop"*) case "$TE_BOOST" in
+    "TextEditor.desktop"*) FLIP=1 ;;
+  esac ;;
+esac
+
+# ---- Run E: IME guard, first Escape commits, second closes ----------------
+# The gap after the FIRST Escape is 1.5s so the e-after-first-esc shot at
+# E0+4.2 sits safely inside the "committed but still open" interval
+# (first frame + 3.0s .. + 4.5s) even when the first frame lands fast.
+as_user "$RUN/launcher" --apps-dir "$RUN/apps" \
+  --inject-text "preedit,fi,sleep1.0,Escape,sleep1.5,Escape" --inject-delay-ms 2000 \
+  >"$OUTDIR/launcher-e.log" 2>&1 &
+LAUNCHER_PID=$!
+E0=$(date +%s.%N)
+sleep_until_e() { # sleep_until_e <offset-seconds-from-E0>
+  local d
+  d=$(echo "$E0 + $1 - $(date +%s.%N)" | bc)
+  if [ "$(echo "$d > 0" | bc)" -eq 1 ]; then sleep "$d"; fi
+}
+sleep_until_e 3.0 && shot "$OUTDIR/e-composing.png"
+sleep_until_e 4.2 && shot "$OUTDIR/e-after-first-esc.png"
+RC_E=0; wait "$LAUNCHER_PID" || RC_E=$?
+shot "$OUTDIR/e-after-exit.png" || true
+
+# ---- Run F: singleton toggle cycle (T3.3, §5.3) ----------------------------
+# F1: a resident owner (kept alive by one long sleep step).
+as_user "$RUN/launcher" --apps-dir "$RUN/apps" \
+  --inject-keys "sleep14" --inject-delay-ms 500 \
+  >"$OUTDIR/launcher-f1.log" 2>&1 &
+F1_PID=$!
+sleep 2.0
+shot "$OUTDIR/f-open.png" || true
+# F2: a second --toggle invocation forwards the toggle intent plus a
+# simulated compositor-injected token to the owner and exits 0, without
+# stacking a second surface.
+as_user env XDG_ACTIVATION_TOKEN=fwd-harness-token \
+  "$RUN/launcher" --apps-dir "$RUN/apps" --toggle \
+  >"$OUTDIR/launcher-f2.log" 2>&1 &
+F2_PID=$!
+RC_F2=0; wait "$F2_PID" || RC_F2=$?
+# The owner must close through the IME-safe dismissal path and exit 0.
+RC_F1=0; wait "$F1_PID" || RC_F1=$?
+shot "$OUTDIR/f-closed.png" || true
+# F3: with the owner gone, the next --toggle opens the popup again.
+# sleep3 keeps the popup open for the screenshot, then Escape closes it
+# through the normal dismissal path so the owner exits on its own.
+as_user "$RUN/launcher" --apps-dir "$RUN/apps" --toggle \
+  --inject-keys "sleep3,Escape" --inject-delay-ms 500 \
+  >"$OUTDIR/launcher-f3.log" 2>&1 &
+F3_PID=$!
+sleep 2.0
+shot "$OUTDIR/f-reopened.png" || true
+RC_F3=0; wait "$F3_PID" || RC_F3=$?
+
+# ---- Run G: owner crash self-heal + token evidence (T3.3) ------------------
+# G1: owner killed with SIGKILL — no socket unlink. The next invocation
+# must probe the dead socket, recover it and open.
+as_user "$RUN/launcher" --apps-dir "$RUN/apps" \
+  --inject-keys "sleep10" --inject-delay-ms 500 \
+  >"$OUTDIR/launcher-g1.log" 2>&1 &
+G1_PID=$!
+sleep 2.0
+pkill -9 -u m0run -f "$RUN/launcher" 2>/dev/null || true
+wait "$G1_PID" 2>/dev/null || true
+sleep 0.5
+as_user "$RUN/launcher" --apps-dir "$RUN/apps" --toggle \
+  --inject-keys "sleep2,Escape" --inject-delay-ms 500 \
+  >"$OUTDIR/launcher-g2.log" 2>&1 &
+G2_PID=$!
+sleep 1.8
+shot "$OUTDIR/g-stale-reopened.png" || true
+RC_G2=0; wait "$G2_PID" || RC_G2=$?
+# G3: a real launch through the token path. Headless seats carry no input
+# serial, so the expected evidence is TOKEN_ABSENT reason=no-input-serial
+# (a compositor with a real keyboard would show TOKEN_REQUESTED +
+# TOKEN_INJECTED and the env file would carry XDG_ACTIVATION_TOKEN).
+rm -f "$RUN/token-env.txt"
+as_user "$RUN/launcher" --apps-dir "$RUN/apps" \
+  --inject-text "tok,sleep1.2,Enter" --inject-delay-ms 2000 \
+  >"$OUTDIR/launcher-g3.log" 2>&1 &
+G3_PID=$!
+RC_G3=0; wait "$G3_PID" || RC_G3=$?
+
 # ---- Evidence collection ---------------------------------------------------
 SPAWN_OK=$(grep -c '^SPAWN_OK program=touch' "$OUTDIR/launcher-a.log" || true)
 REAP=$(grep -c '^SPAWNED=1 REAPED=1' "$OUTDIR/launcher-a.log" || true)
 INJECT_PLAN=$(grep -c '^INJECT_PLAN keys=3' "$OUTDIR/launcher-a.log" || true)
+FREQ_RECORDED=$(grep -c '^FREQ_RECORDED M3Marker.desktop=1$' "$OUTDIR/launcher-c.log" || true)
+TEXT_PLAN_C=$(grep -c '^INJECT_TEXT_PLAN steps=3' "$OUTDIR/launcher-c.log" || true)
+SPAWN_OK_C=$(grep -c '^SPAWN_OK program=touch' "$OUTDIR/launcher-c.log" || true)
+TEXT_PLAN_E=$(grep -c '^INJECT_TEXT_PLAN steps=6' "$OUTDIR/launcher-e.log" || true)
+F_FORWARD_LINE=$(grep -c '^SINGLETON_FORWARDED intent=toggle' "$OUTDIR/launcher-f2.log" || true)
+F_TOGGLE_RECEIVED=$(grep -c '^SINGLETON_TOGGLE_RECEIVED' "$OUTDIR/launcher-f1.log" || true)
+F_TOKEN_FORWARD=$(grep -c '^TOKEN_FORWARD_RECEIVED len=17' "$OUTDIR/launcher-f1.log" || true)
+G_STALE_RECOVERED=$(grep -c '^SINGLETON_STALE_RECOVERED=1' "$OUTDIR/launcher-g2.log" || true)
+TOKEN_INJECTED_G3=$(grep -c '^TOKEN_INJECTED' "$OUTDIR/launcher-g3.log" || true)
+TOKEN_ABSENT_G3=$(grep -c '^TOKEN_ABSENT reason=' "$OUTDIR/launcher-g3.log" || true)
+TOKEN_ENV_HIT=0
+if [ -f "$RUN/token-env.txt" ] && grep -q '^XDG_ACTIVATION_TOKEN=' "$RUN/token-env.txt"; then
+  TOKEN_ENV_HIT=1
+fi
+# The logged token path and the target environment must agree either way.
+TOKEN_CONSISTENT=0
+if [ "$TOKEN_INJECTED_G3" = 1 ] && [ "$TOKEN_ENV_HIT" = 1 ]; then TOKEN_CONSISTENT=1; fi
+if [ "$TOKEN_ABSENT_G3" = 1 ] && [ "$TOKEN_ENV_HIT" = 0 ]; then TOKEN_CONSISTENT=1; fi
+BINDINGS_DOC=no
+if [ -f "$(dirname "$0")/../docs/bindings/compositor-keybindings.md" ]; then BINDINGS_DOC=yes; fi
 
 AUDIT=unknown
 if [ -f "$OUTDIR/a-initial.png" ] && [ -f "$OUTDIR/a-selected.png" ]; then
@@ -202,6 +349,19 @@ checks = {
     "popup_b_visible": popup_visible(os.path.join(outdir, "b-visible.png")),
     "popup_b_closed": not popup_visible(os.path.join(outdir, "b-after-exit.png")),
 }
+# T3.2 runs: filtered popup still renders a single selection band; during
+# run E the popup must still be open right after the FIRST Escape (the
+# composition was committed, not discarded) and gone after the second.
+c_band = accent_band(os.path.join(outdir, "c-filtered.png"))
+checks["c_filtered_band"] = c_band is not None
+checks["c_text_ink"] = has_text_ink(os.path.join(outdir, "c-filtered.png"))
+checks["e_first_esc_open"] = popup_visible(os.path.join(outdir, "e-after-first-esc.png"))
+checks["e_after_exit_closed"] = not popup_visible(os.path.join(outdir, "e-after-exit.png"))
+# T3.3 runs: the toggle closes the owner (no surface), the third call
+# reopens it, and the stale-socket recovery run maps a popup again.
+checks["f_closed"] = not popup_visible(os.path.join(outdir, "f-closed.png"))
+checks["f_reopened"] = popup_visible(os.path.join(outdir, "f-reopened.png"))
+checks["g_stale_reopened"] = popup_visible(os.path.join(outdir, "g-stale-reopened.png"))
 verdict = "pass" if all(checks.values()) else "fail"
 print(verdict + ":" + ",".join(f"{k}={v}" for k, v in checks.items()))
 PY
@@ -215,6 +375,30 @@ fi
   echo "SPAWN_OK=$SPAWN_OK"
   echo "REAPED=$REAP"
   echo "INJECT_PLAN=$INJECT_PLAN"
+  echo "RC_C=$RC_C"
+  echo "MARKER_C=$MARKER_C"
+  echo "FREQ_RECORDED=$FREQ_RECORDED"
+  echo "TEXT_PLAN_C=$TEXT_PLAN_C"
+  echo "SPAWN_OK_C=$SPAWN_OK_C"
+  echo "TE_PLAIN=$TE_PLAIN"
+  echo "TE_BOOST=$TE_BOOST"
+  echo "FLIP=$FLIP"
+  echo "RC_E=$RC_E"
+  echo "TEXT_PLAN_E=$TEXT_PLAN_E"
+  echo "RC_F1=$RC_F1"
+  echo "RC_F2=$RC_F2"
+  echo "F_FORWARD=$F_FORWARD_LINE"
+  echo "F_TOGGLE_RECEIVED=$F_TOGGLE_RECEIVED"
+  echo "F_TOKEN_FORWARD=$F_TOKEN_FORWARD"
+  echo "RC_F3=$RC_F3"
+  echo "G_STALE_RECOVERED=$G_STALE_RECOVERED"
+  echo "RC_G2=$RC_G2"
+  echo "RC_G3=$RC_G3"
+  echo "TOKEN_INJECTED_G3=$TOKEN_INJECTED_G3"
+  echo "TOKEN_ABSENT_G3=$TOKEN_ABSENT_G3"
+  echo "TOKEN_ENV_HIT=$TOKEN_ENV_HIT"
+  echo "TOKEN_CONSISTENT=$TOKEN_CONSISTENT"
+  echo "BINDINGS_DOC=$BINDINGS_DOC"
   echo "PIXEL_AUDIT=$AUDIT"
 } | tee "$OUTDIR/summary.txt"
 
@@ -224,5 +408,19 @@ case "$AUDIT" in
 esac
 [ "$RC_A" = 0 ] && [ "$RC_B" = 0 ] && [ "$MARKER" = yes ] \
   && [ "$SPAWN_OK" = 1 ] && [ "$REAP" = 1 ] && [ "$INJECT_PLAN" = 1 ] \
-  || { echo "FAIL: launcher behavior checks did not pass" >&2; exit 3; }
+  || { echo "FAIL: T2.3 behavior checks did not pass" >&2; exit 3; }
+[ "$RC_C" = 0 ] && [ "$MARKER_C" = yes ] && [ "$FREQ_RECORDED" = 1 ] \
+  && [ "$TEXT_PLAN_C" = 1 ] && [ "$SPAWN_OK_C" = 1 ] \
+  || { echo "FAIL: T3.2 query filter checks did not pass" >&2; exit 4; }
+[ "$FLIP" = 1 ] \
+  || { echo "FAIL: frequency flip check did not pass" >&2; exit 5; }
+[ "$RC_E" = 0 ] && [ "$TEXT_PLAN_E" = 1 ] \
+  || { echo "FAIL: IME guard run did not pass" >&2; exit 6; }
+[ "$RC_F1" = 0 ] && [ "$RC_F2" = 0 ] && [ "$F_FORWARD_LINE" = 1 ] \
+  && [ "$F_TOGGLE_RECEIVED" = 1 ] && [ "$F_TOKEN_FORWARD" = 1 ] \
+  && [ "$RC_F3" = 0 ] && [ "$BINDINGS_DOC" = yes ] \
+  || { echo "FAIL: T3.3 singleton toggle run did not pass" >&2; exit 7; }
+[ "$G_STALE_RECOVERED" = 1 ] && [ "$RC_G2" = 0 ] && [ "$RC_G3" = 0 ] \
+  && [ "$TOKEN_CONSISTENT" = 1 ] \
+  || { echo "FAIL: T3.3 crash self-heal / token evidence run did not pass" >&2; exit 8; }
 echo "PASS"

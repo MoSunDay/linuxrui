@@ -27,7 +27,12 @@ impl SeatHandler for App {
     ) {
         if capability == Capability::Keyboard && self.keyboard.is_none() {
             match self.seat_state.get_keyboard(qh, &seat, None) {
-                Ok(keyboard) => self.keyboard = Some(keyboard),
+                Ok(keyboard) => {
+                    self.keyboard = Some(keyboard);
+                    // Kept for xdg-activation set_serial (the token binds
+                    // to input from this exact seat).
+                    self.seat = Some(seat);
+                }
                 Err(err) => eprintln!("m0-launcher: seat has no usable keyboard ({err})"),
             }
         }
@@ -43,6 +48,7 @@ impl SeatHandler for App {
         if capability == Capability::Keyboard {
             self.keyboard = None;
             self.keyboard_focus = false;
+            self.seat = None;
         }
     }
 
@@ -57,11 +63,12 @@ impl KeyboardHandler for App {
         _qh: &QueueHandle<Self>,
         _keyboard: &wl_keyboard::WlKeyboard,
         _surface: &wl_surface::WlSurface,
-        _serial: u32,
+        serial: u32,
         _raw: &[u32],
         _keysyms: &[Keysym],
     ) {
         self.keyboard_focus = true;
+        self.last_input_serial = Some(serial);
     }
 
     fn leave(
@@ -80,11 +87,14 @@ impl KeyboardHandler for App {
         _conn: &Connection,
         _qh: &QueueHandle<Self>,
         _keyboard: &wl_keyboard::WlKeyboard,
-        _serial: u32,
+        serial: u32,
         event: smithay_client_toolkit::seat::keyboard::KeyEvent,
     ) {
         // sctk + libxkbcommon already translated the raw keycode; we map the
         // keysym from here on. This is the seam `--inject-keys` bypasses.
+        // The serial backs the activation-token request of the launch this
+        // key may trigger (§5.2: bind the token to the triggering input).
+        self.last_input_serial = Some(serial);
         if let Some(action) = crate::keys::action_from_keysym(u32::from(event.keysym)) {
             self.key_queue.push(action);
         }

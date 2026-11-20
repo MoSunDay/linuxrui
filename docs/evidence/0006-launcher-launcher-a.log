@@ -1,0 +1,8 @@
+SINGLETON_OWNER_BOUND path=/tmp/m0-launcher-run-860354/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=3 sleep=1.20s delay_ms=2500
+FREQ_RECORDED M3Marker.desktop=1
+TOKEN_ABSENT reason=no-input-serial
+SPAWN_OK program=touch pid=860563
+SPAWNED=1 REAPED=1 FAILED=0
+REAPED_ALL=true

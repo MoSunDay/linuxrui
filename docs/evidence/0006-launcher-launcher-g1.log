@@ -1,0 +1,4 @@
+SINGLETON_OWNER_BOUND path=/tmp/m0-launcher-run-860354/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=0 sleep=10.00s delay_ms=500
+已杀死

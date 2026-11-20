@@ -1,0 +1,7 @@
+SINGLETON_OWNER_BOUND path=/tmp/m0-launcher-run-860354/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=0 sleep=14.00s delay_ms=500
+TOKEN_FORWARD_RECEIVED len=17
+SINGLETON_TOGGLE_RECEIVED
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true

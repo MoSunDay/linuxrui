@@ -2398,6 +2398,7 @@ dependencies = [
  "slint-build",
  "smithay-client-toolkit",
  "wayland-client",
+ "wayland-protocols",
  "xkeysym",
 ]
 

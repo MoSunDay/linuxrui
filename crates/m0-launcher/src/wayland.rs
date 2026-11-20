@@ -1,5 +1,6 @@
-//! Wayland protocol state for the launcher popup: an Overlay layer-shell
-//! surface, its wl_shm pool, and the wl_keyboard that drives navigation.
+//! Wayland protocol state for the launcher popup: its shell surface
+//! (Overlay layer-shell by default, xdg-shell toplevel via --mode window,
+//! see ADR 0005), the wl_shm pool, and the wl_keyboard that drives input.
 //!
 //! This is the sctk state type (`EventQueue::dispatch_pending(&mut App)`);
 //! slint-side effects (key queue, focus badge) are recorded here and applied
@@ -19,20 +20,28 @@ use smithay_client_toolkit::shell::wlr_layer::{
     Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface,
     LayerSurfaceConfigure,
 };
+use smithay_client_toolkit::shell::xdg::window::{
+    Window as XdgWindow, WindowConfigure, WindowDecorations, WindowHandler,
+};
+use smithay_client_toolkit::shell::xdg::XdgShell;
+use smithay_client_toolkit::shell::WaylandSurface;
 use smithay_client_toolkit::shm::raw::RawPool;
 use smithay_client_toolkit::shm::{Shm, ShmHandler};
 use smithay_client_toolkit::{
     delegate_compositor, delegate_keyboard, delegate_layer, delegate_output, delegate_registry,
-    delegate_seat, delegate_shm, registry_handlers,
+    delegate_seat, delegate_shm, delegate_xdg_shell, delegate_xdg_window, registry_handlers,
 };
 use wayland_client::globals::GlobalList;
-use wayland_client::protocol::{wl_buffer, wl_keyboard, wl_output, wl_surface};
+use wayland_client::protocol::{wl_buffer, wl_keyboard, wl_output, wl_seat, wl_surface};
 use wayland_client::{Connection, QueueHandle};
 
+use crate::activation::ActivationState;
 use crate::keys::KeyAction;
+use crate::mode::SurfaceMode;
 use crate::platform::PopupWindow;
+use crate::singleton;
 use crate::spawn::Reaper;
-use crate::ui_state::UiHub;
+use crate::ui_state::{SessionState as UiSession, UiHub};
 
 /// Distance from the top of the output to the popup, logical px.
 pub const POPUP_MARGIN_TOP: i32 = 96;
@@ -42,6 +51,16 @@ pub struct BufferSlot {
     pub buffer: wl_buffer::WlBuffer,
     /// Flipped by this buffer's release event; the render tick polls it.
     pub free: Arc<AtomicBool>,
+}
+
+/// The role object carrying the popup surface. Both variants share the
+/// surface + wl_shm render path in the runner; only configure/close events
+/// differ.
+pub enum ShellSurface {
+    /// wlr-layer-shell Overlay, top-anchored, exclusive keyboard focus.
+    Layer(LayerSurface),
+    /// Plain xdg-shell toplevel without decorations (ADR 0005).
+    Window(XdgWindow),
 }
 
 /// Actions requested by the UI callbacks, executed on the next tick.
@@ -61,7 +80,7 @@ pub struct App {
     pub shm: Shm,
     pub compositor: CompositorState,
     pub surface: wl_surface::WlSurface,
-    pub layer: LayerSurface,
+    pub shell: ShellSurface,
     pub pool: RawPool,
     /// Two wl_shm buffers over one pool. Wlroots releases a wl_shm buffer
     /// only when the next commit replaces it, so a single reused buffer
@@ -79,6 +98,11 @@ pub struct App {
     pub keyboard: Option<wl_keyboard::WlKeyboard>,
     /// True while a wl_keyboard has entered our surface (drives FOCUS badge).
     pub keyboard_focus: bool,
+    /// Previous tick's focus state; detects the true->false transition that
+    /// commits an open IME composition (headless runs never focus).
+    pub had_keyboard_focus: bool,
+    /// Query/UI session state: IME guard, filtered rows, frequencies.
+    pub session: UiSession,
     /// Keys translated by sctk/xkb, waiting for the next slint dispatch.
     pub key_queue: Vec<KeyAction>,
     /// Shared with the slint callbacks (activate / dismiss).
@@ -93,6 +117,17 @@ pub struct App {
     pub ui: slint::Weak<crate::LauncherPopup>,
     /// Timestamp of the first committed frame (inject timer origin).
     pub first_frame: Option<Instant>,
+    /// xdg-activation state: manager, one-shot token vault, parked
+    /// launch awaiting its token (T3.3, `activation.rs`).
+    pub activation: ActivationState,
+    /// The seat that owns `keyboard`, for token serial attribution.
+    pub seat: Option<wl_seat::WlSeat>,
+    /// Serial of the last wl_keyboard event (enter/key); the activation
+    /// token request binds to it (§5.2 "valid serial").
+    pub last_input_serial: Option<u32>,
+    /// Singleton owner role (§5.3, `singleton.rs`): the listening socket
+    /// and its path, unlinked on clean exit.
+    pub singleton_owner: Option<singleton::Owner>,
 }
 
 impl App {
@@ -104,6 +139,7 @@ impl App {
         conn: Connection,
         globals: &GlobalList,
         qh: &QueueHandle<Self>,
+        mode: SurfaceMode,
         width: u32,
         height: u32,
         window: PopupWindow,
@@ -116,25 +152,21 @@ impl App {
         let compositor =
             CompositorState::bind(globals, qh).map_err(|e| format!("no wl_compositor: {e}"))?;
         let shm_state = Shm::bind(globals, qh).map_err(|e| format!("no wl_shm: {e}"))?;
-        let layer_shell =
-            LayerShell::bind(globals, qh).map_err(|e| format!("no zwlr_layer_shell_v1: {e}"))?;
 
-        let surface = compositor.create_surface(qh);
-        let layer = layer_shell.create_layer_surface(
-            qh,
-            surface.clone(),
-            Layer::Overlay,
-            Some("m0-launcher"),
-            None,
-        );
-        layer.set_anchor(Anchor::TOP);
-        layer.set_margin(POPUP_MARGIN_TOP, 0, 0, 0);
-        layer.set_exclusive_zone(-1);
-        layer.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
-        layer.set_size(width, height);
-        surface.commit();
+        let created = compositor.create_surface(qh);
+        let shell = match mode {
+            SurfaceMode::Overlay => {
+                Self::create_layer_surface(globals, qh, &created, width, height)?
+            }
+            SurfaceMode::Window => Self::create_toplevel(globals, qh, &created, width, height)?,
+        };
+        let surface = match &shell {
+            ShellSurface::Layer(layer) => layer.wl_surface().clone(),
+            ShellSurface::Window(window) => window.wl_surface().clone(),
+        };
 
         let pool = RawPool::new(64 * 1024, &shm_state).map_err(|e| format!("wl_shm pool: {e}"))?;
+        let activation = ActivationState::bind(globals, qh);
 
         Ok(Self {
             conn,
@@ -144,7 +176,7 @@ impl App {
             shm: shm_state,
             compositor,
             surface,
-            layer,
+            shell,
             pool,
             slots: Vec::new(),
             attached: usize::MAX,
@@ -154,6 +186,8 @@ impl App {
             quit: None,
             keyboard: None,
             keyboard_focus: false,
+            had_keyboard_focus: false,
+            session: UiSession::default(),
             key_queue: Vec::new(),
             ui_hub,
             rows,
@@ -162,6 +196,10 @@ impl App {
             qh: qh.clone(),
             ui: slint::Weak::default(),
             first_frame: None,
+            activation,
+            seat: None,
+            last_input_serial: None,
+            singleton_owner: None,
         })
     }
 
@@ -191,6 +229,55 @@ impl App {
         if self.quit.is_none() {
             self.quit = Some(code);
         }
+    }
+
+    /// The Overlay popup surface: top-anchored with a margin, centered
+    /// horizontally by the compositor, exclusive keyboard interactivity,
+    /// no reserved zone. The output stays compositor-chosen (sway maps it
+    /// on the seat-focused output; ADR 0005 records the multi-output rule).
+    fn create_layer_surface(
+        globals: &GlobalList,
+        qh: &QueueHandle<Self>,
+        surface: &wl_surface::WlSurface,
+        width: u32,
+        height: u32,
+    ) -> Result<ShellSurface, String> {
+        let layer_shell =
+            LayerShell::bind(globals, qh).map_err(|e| format!("no zwlr_layer_shell_v1: {e}"))?;
+        let layer = layer_shell.create_layer_surface(
+            qh,
+            surface.clone(),
+            Layer::Overlay,
+            Some("m0-launcher"),
+            None,
+        );
+        layer.set_anchor(Anchor::TOP);
+        layer.set_margin(POPUP_MARGIN_TOP, 0, 0, 0);
+        layer.set_exclusive_zone(-1);
+        layer.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
+        layer.set_size(width, height);
+        surface.commit();
+        Ok(ShellSurface::Layer(layer))
+    }
+
+    /// The --mode window surface: an xdg-shell toplevel without
+    /// decorations (no server-side title bar requested, none drawn --
+    /// ADR 0005). The min size keeps the compositor from shrinking the
+    /// popup below the design size.
+    fn create_toplevel(
+        globals: &GlobalList,
+        qh: &QueueHandle<Self>,
+        surface: &wl_surface::WlSurface,
+        width: u32,
+        height: u32,
+    ) -> Result<ShellSurface, String> {
+        let xdg_shell = XdgShell::bind(globals, qh).map_err(|e| format!("no xdg_wm_base: {e}"))?;
+        let window = xdg_shell.create_window(surface.clone(), WindowDecorations::ClientOnly, qh);
+        window.set_title("Applications");
+        window.set_app_id("m0-launcher");
+        window.set_min_size(Some((width, height)));
+        window.commit();
+        Ok(ShellSurface::Window(window))
     }
 }
 
@@ -325,6 +412,28 @@ impl ProvidesRegistryState for App {
     registry_handlers![OutputState, SeatState];
 }
 
+impl WindowHandler for App {
+    fn request_close(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, _window: &XdgWindow) {
+        self.closed = true;
+        self.request_quit(0);
+    }
+
+    fn configure(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _window: &XdgWindow,
+        configure: WindowConfigure,
+        _serial: u32,
+    ) {
+        // Floating toplevels are told to pick their own size (a None axis);
+        // keep the design size in that case, like the layer configure.
+        let width = configure.new_size.0.map(|w| w.get()).unwrap_or(self.size.0);
+        let height = configure.new_size.1.map(|h| h.get()).unwrap_or(self.size.1);
+        self.pending_size = Some((width, height));
+    }
+}
+
 delegate_registry!(App);
 delegate_compositor!(App);
 delegate_output!(App);
@@ -332,3 +441,5 @@ delegate_shm!(App);
 delegate_layer!(App);
 delegate_seat!(App);
 delegate_keyboard!(App);
+delegate_xdg_shell!(App);
+delegate_xdg_window!(App);

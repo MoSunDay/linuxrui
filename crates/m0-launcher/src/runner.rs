@@ -1,9 +1,10 @@
 //! The calloop event loop: wayland source + tick timer, one render path.
 //!
-//! Repays the ADR 0003 debt: instead of a sleep-poll thread, every wakeup
-//! comes from calloop — either wayland events (configures, buffer releases,
-//! keyboard) or the 20 Hz tick that drains key queues, executes UI actions,
-//! reaps children and renders the next frame under the `buffer_free` gate.
+//! Every wakeup comes from calloop — either wayland events (configures,
+//! buffer releases, keyboard) or the 20 Hz tick that drains key and text
+//! queues, applies UI actions (query re-rank, activation, IME-safe
+//! dismissal), reaps children and renders the next frame under the
+//! `buffer_free` gate.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -17,14 +18,20 @@ use smithay_client_toolkit::reexports::client::globals::registry_queue_init;
 use smithay_client_toolkit::reexports::client::protocol::wl_shm;
 use smithay_client_toolkit::reexports::client::Connection;
 
+use crate::activation::{self, TokenDecision};
+use crate::ime;
 use crate::index::AppRow;
 use crate::inject::Injector;
 use crate::keys;
+use crate::mode::SurfaceMode;
 use crate::pixels;
+use crate::rank;
+use crate::script::{self, Step};
+use crate::singleton;
 use crate::spawn::{self, SpawnOutcome};
 use crate::ui_state::{self, UiAction};
+use crate::view;
 use crate::wayland::App;
-use crate::{LauncherItem, LauncherPopup};
 
 /// Popup size, logical px (mirrored by the audit harness).
 pub const POPUP_W: u32 = 480;
@@ -37,8 +44,23 @@ const REAP_TIMEOUT: Duration = Duration::from_secs(3);
 /// Options collected from the CLI.
 pub struct RunOptions {
     pub rows: Vec<AppRow>,
+    pub mode: SurfaceMode,
     pub inject_spec: String,
+    pub inject_text: String,
     pub inject_delay_ms: u64,
+    /// Singleton owner role taken over in `main` (§5.3): the listening
+    /// socket for forwarded toggles; None disables the singleton.
+    pub singleton: Option<singleton::Owner>,
+    /// §6.1 configurable close-on-focus-loss; default off (conservative).
+    pub close_on_focus_loss: bool,
+}
+
+/// Both injection seams (`--inject-keys`, `--inject-text`) share one delay
+/// and start once the first frame is committed; schedules are built lazily
+/// at that point, exactly like the T2.3 probe did for keys.
+struct Injection {
+    keys: Option<Injector>,
+    text: Option<script::Scheduler>,
 }
 
 /// Connect, map the popup, run the loop, return the process exit code.
@@ -57,6 +79,7 @@ pub fn run(options: RunOptions) -> Result<i32, String> {
         conn.clone(),
         &globals,
         &event_queue.handle(),
+        options.mode,
         POPUP_W,
         POPUP_H,
         window.clone(),
@@ -64,19 +87,28 @@ pub fn run(options: RunOptions) -> Result<i32, String> {
         options.rows.clone(),
     )?;
 
+    // Enter before any typing must activate the first row, so the
+    // filtered view starts as the identity mapping (the empty query).
+    app.session.filtered = view::filter_indices(&options.rows, "", &app.session.freq);
+
     // The component stays alive for the whole run (also reachable through
     // App for property syncs such as the FOCUS badge).
-    let ui = build_ui(&options.rows, &ui_hub)?;
+    let ui = view::build_ui(&options.rows, &ui_hub)?;
     app.ui = ui.as_weak();
     app.window
         .set_size(slint::WindowSize::Physical(slint::PhysicalSize::new(
             POPUP_W, POPUP_H,
         )));
     ui.show().map_err(|e| e.to_string())?;
+    println!("SURFACE_MODE={}", options.mode.name());
 
-    // Fail fast on a bad --inject-keys spec and log the plan for the
-    // harness; the real schedule starts inside tick() at the first frame.
-    let mut injector = None;
+    // Fail fast on bad --inject-keys / --inject-text specs and log both
+    // plans for the harness; the real schedule starts inside tick() at the
+    // first frame.
+    let mut injection = Injection {
+        keys: None,
+        text: None,
+    };
     if !options.inject_spec.is_empty() {
         let steps = keys::parse_inject_spec(&options.inject_spec)
             .map_err(|e| format!("--inject-keys: {e}"))?;
@@ -91,25 +123,60 @@ pub fn run(options: RunOptions) -> Result<i32, String> {
             options.inject_delay_ms
         );
     }
+    if !options.inject_text.is_empty() {
+        let steps = script::parse_script(&options.inject_text)
+            .map_err(|e| format!("--inject-text: {e}"))?;
+        println!(
+            "INJECT_TEXT_PLAN steps={} sleep={:.2}s delay_ms={}",
+            steps.len(),
+            script::total_sleep(&steps),
+            options.inject_delay_ms
+        );
+    }
+
+    // Take the singleton owner role before the loop starts listening for
+    // forwarded toggles (§5.3). A duplicate fd feeds the calloop source.
+    if let Some(owner) = &options.singleton {
+        let listener = owner
+            .listener
+            .try_clone()
+            .map_err(|e| format!("singleton socket clone: {e}"))?;
+        listener
+            .set_nonblocking(true)
+            .map_err(|e| format!("singleton socket nonblocking: {e}"))?;
+        app.singleton_owner = Some(singleton::Owner {
+            listener,
+            path: owner.path.clone(),
+            recovered: owner.recovered,
+        });
+    }
 
     let mut event_loop: EventLoop<App> =
         EventLoop::try_new().map_err(|e| format!("calloop: {e}"))?;
-    install_sources(&event_loop.handle(), &conn, event_queue)?;
+    install_sources(
+        &event_loop.handle(),
+        &conn,
+        event_queue,
+        app.singleton_owner
+            .as_ref()
+            .map(|o| o.listener.try_clone())
+            .transpose()
+            .map_err(|e| format!("singleton fd: {e}"))?,
+    )?;
 
     let mut quit: Option<i32> = None;
     while quit.is_none() {
         event_loop
             .dispatch(Some(Duration::from_millis(250)), &mut app)
             .map_err(|e| format!("event loop: {e}"))?;
-        tick(
-            &mut app,
-            options.inject_spec.as_str(),
-            options.inject_delay_ms,
-            &mut injector,
-        );
+        tick(&mut app, &options, &mut injection);
         quit = app.quit;
     }
-
+    // Owner cleanup (§5.3): release the singleton key on clean exit; a
+    // crashed owner is detected by the next invocation's connect probe.
+    if let Some(owner) = &app.singleton_owner {
+        let _ = std::fs::remove_file(&owner.path);
+    }
     let reaped = app.reaper.drain(REAP_TIMEOUT);
     println!("{}", app.reaper.summary_line());
     println!("REAPED_ALL={}", reaped);
@@ -120,6 +187,7 @@ fn install_sources(
     handle: &LoopHandle<'_, App>,
     conn: &Connection,
     event_queue: wayland_client::EventQueue<App>,
+    singleton_listener: Option<std::os::unix::net::UnixListener>,
 ) -> Result<(), String> {
     // Wayland first: configures, buffer releases and keyboard events all
     // arrive through this source, auto-dispatched into `App`.
@@ -134,28 +202,67 @@ fn install_sources(
             TimeoutAction::ToDuration(TICK)
         })
         .map_err(|e| format!("tick timer: {e}"))?;
+
+    // Forwarded toggles from second invocations arrive here (§5.3): the
+    // listen socket is readable exactly when a request waits.
+    if let Some(listener) = singleton_listener {
+        let source =
+            calloop::generic::Generic::new(listener, calloop::Interest::READ, calloop::Mode::Level);
+        handle
+            .insert_source(source, |_, _, app: &mut App| {
+                singleton::on_readable(app);
+                Ok(calloop::PostAction::Continue)
+            })
+            .map_err(|e| format!("singleton source: {e}"))?;
+    }
     Ok(())
 }
 
 /// One housekeeping pass: state sync, slint input dispatch, UI actions,
 /// reaping, focus badge sync, injection, and (under the buffer gate) render.
-fn tick(app: &mut App, inject_spec: &str, inject_delay_ms: u64, injector: &mut Option<Injector>) {
+fn tick(app: &mut App, options: &RunOptions, injection: &mut Injection) {
     app.apply_pending();
     slint::platform::update_timers_and_animations();
 
-    // Build the injection schedule once the popup actually mapped; keys then
-    // flow through the exact path real wl_keyboard keys take.
-    if app.first_frame.is_some() && injector.is_none() && !inject_spec.is_empty() {
-        match Injector::from_spec(inject_spec, inject_delay_ms, app.first_frame.unwrap()) {
-            Ok(scheduled) => *injector = Some(scheduled),
-            Err(detail) => {
-                eprintln!("m0-launcher: {detail}");
-                app.request_quit(1);
+    // Build the injection schedules once the popup actually mapped; input
+    // then flows through the exact path real wl_keyboard keys take.
+    if app.first_frame.is_some() {
+        if injection.keys.is_none() && !options.inject_spec.is_empty() {
+            match Injector::from_spec(
+                &options.inject_spec,
+                options.inject_delay_ms,
+                app.first_frame.unwrap(),
+            ) {
+                Ok(scheduled) => injection.keys = Some(scheduled),
+                Err(detail) => {
+                    eprintln!("m0-launcher: {detail}");
+                    app.request_quit(1);
+                }
+            }
+        }
+        if injection.text.is_none() && !options.inject_text.is_empty() {
+            match script::parse_script(&options.inject_text) {
+                Ok(steps) => {
+                    injection.text = Some(script::Scheduler::from_steps(
+                        &steps,
+                        options.inject_delay_ms,
+                        app.first_frame.unwrap(),
+                    ))
+                }
+                Err(detail) => {
+                    eprintln!("m0-launcher: {detail}");
+                    app.request_quit(1);
+                }
             }
         }
     }
-    if let Some(injector) = injector.as_mut() {
+    if let Some(injector) = injection.keys.as_mut() {
         app.key_queue.extend(injector.poll(Instant::now()));
+    }
+    if let Some(scheduler) = injection.text.as_mut() {
+        for step in scheduler.poll(Instant::now()) {
+            dispatch_script_step(app, step);
+        }
     }
 
     for action in app.take_keys() {
@@ -165,9 +272,53 @@ fn tick(app: &mut App, inject_spec: &str, inject_delay_ms: u64, injector: &mut O
     }
 
     match ui_state::take(&app.ui_hub) {
-        Some(UiAction::Dismiss) => app.request_quit(0),
-        Some(UiAction::Activate(index)) => activate(app, index),
+        Some(UiAction::Dismiss) => match app.session.ime.on_dismiss() {
+            ime::DismissOutcome::CommitPreedit => sync_ime(app),
+            ime::DismissOutcome::ClosePopup => app.request_quit(0),
+        },
+        Some(UiAction::Activate(index)) => match app.session.ime.on_submit() {
+            ime::SubmitOutcome::CommitPreedit => sync_ime(app),
+            ime::SubmitOutcome::LaunchSelection => activate(app, index),
+        },
+        Some(UiAction::ActivateAction { row, action }) => activate_action(app, row, action),
+        Some(UiAction::QueryChanged(query)) => apply_query(app, &query),
         None => {}
+    }
+
+    // Focus loss (§6.1): only an actual true->false transition counts
+    // (headless seats never focus, and that must not auto-commit scripted
+    // preedits). A composition commits and survives the transition; a
+    // clean loss closes only with --close-on-focus-loss.
+    match ime::focus_loss(
+        app.had_keyboard_focus,
+        app.keyboard_focus,
+        app.session.ime.is_composing(),
+        options.close_on_focus_loss,
+    ) {
+        ime::FocusLossOutcome::Commit => {
+            app.session.ime.commit_preedit();
+            sync_ime(app);
+        }
+        ime::FocusLossOutcome::Close => {
+            println!("FOCUS_LOSS_CLOSE");
+            app.request_quit(0);
+        }
+        ime::FocusLossOutcome::None => {}
+    }
+    app.had_keyboard_focus = app.keyboard_focus;
+
+    // A token request past its deadline launches tokenless rather than
+    // hanging the launch on activation (§5.2: no token still launches).
+    if let Some(plan) = app.activation.poll_expired() {
+        println!("TOKEN_ABSENT reason=token-deadline");
+        complete_deferred_launch(app, plan);
+    }
+    // The compositor granted the requested token: unpark and launch with
+    // it (the vault consumes the token exactly once).
+    if let Some(token) = app.activation.take_granted() {
+        if let Some(plan) = app.activation.on_done(token) {
+            complete_deferred_launch(app, plan);
+        }
     }
 
     app.reaper.poll();
@@ -178,25 +329,171 @@ fn tick(app: &mut App, inject_spec: &str, inject_delay_ms: u64, injector: &mut O
     render_if_due(app);
 }
 
+/// One `--inject-text` step: keys and characters go through the slint key
+/// input path (the same `KeyPressed` dispatch real keys use), the IME seam
+/// steps toggle the composing guard.
+fn dispatch_script_step(app: &mut App, step: Step) {
+    match step {
+        Step::Key(action) => dispatch_key_text(app, keys::slint_text(action)),
+        Step::Text(text) => {
+            for ch in text.chars() {
+                dispatch_key_text(app, slint::SharedString::from(ch));
+            }
+        }
+        Step::Preedit => {
+            app.session.ime.begin_preedit();
+            sync_ime(app);
+        }
+        Step::Commit => {
+            app.session.ime.commit_preedit();
+            sync_ime(app);
+        }
+        Step::Sleep(_) => {}
+    }
+}
+
+fn dispatch_key_text(app: &App, text: slint::SharedString) {
+    app.window
+        .dispatch_event(slint::platform::WindowEvent::KeyPressed { text });
+}
+
+/// Re-rank on query change and push the filtered model to the UI.
+fn apply_query(app: &mut App, query: &str) {
+    app.session.filtered = view::filter_indices(&app.rows, query, &app.session.freq);
+    if let Some(ui) = app.ui.upgrade() {
+        view::apply_query(&ui, &app.rows, &app.session.filtered);
+    }
+}
+
+/// Activate the (filtered) row: record the launch frequency (in-memory
+/// only, ADR 0005), then spawn through launch-core like T2.3 did.
 fn activate(app: &mut App, index: i32) {
-    let Some(row) = app.rows.get(index.max(0) as usize) else {
+    let Some(row_index) = app
+        .session
+        .filtered
+        .get(index.max(0) as usize)
+        .copied()
+        .filter(|i| *i < app.rows.len())
+    else {
         return;
     };
-    match spawn::plan_for(row) {
-        Ok(plan) => match spawn::spawn_plan(&plan) {
-            SpawnOutcome::Spawned { program, child } => {
-                println!("SPAWN_OK program={} pid={}", program, child.id());
-                app.reaper.track(child);
-                app.request_quit(0);
-            }
-            SpawnOutcome::SpawnError { detail } => {
-                println!("SPAWN_FAIL {detail}");
-                app.request_quit(1);
-            }
-        },
+    let row = &app.rows[row_index];
+    rank::record_launch(&mut app.session.freq, &row.desktop_id);
+    println!(
+        "FREQ_RECORDED {}={}",
+        row.desktop_id,
+        rank::launches(&app.session.freq, &row.desktop_id)
+    );
+    begin_launch(app, spawn::plan_for(row, None));
+}
+
+/// Activate one [Desktop Action] of the selected row. Actions do not bump
+/// the app's launch frequency (that ranks app selection, not sub-commands).
+fn activate_action(app: &mut App, row_index: i32, action_index: i32) {
+    // Enter during an open composition commits it first, like `activate`.
+    if app.session.ime.is_composing() {
+        app.session.ime.commit_preedit();
+        sync_ime(app);
+        return;
+    }
+    let Some(row_index) = app
+        .session
+        .filtered
+        .get(row_index.max(0) as usize)
+        .copied()
+        .filter(|i| *i < app.rows.len())
+    else {
+        return;
+    };
+    let row = &app.rows[row_index];
+    let Some(action) = row.actions.get(action_index.max(0) as usize) else {
+        return;
+    };
+    begin_launch(app, spawn::plan_for_action(row, action, None));
+}
+
+/// Resolve the token path for a planned launch (§5.2): request a fresh
+/// xdg-activation token bound to the triggering input serial and park the
+/// launch for the round trip; otherwise fall back to a forwarded token
+/// from the one-shot vault or start tokenless with a diagnosable reason.
+fn begin_launch(
+    app: &mut App,
+    plan: Result<launch_core::LaunchPlan, launch_core::LaunchPlanError>,
+) {
+    let plan = match plan {
+        Ok(plan) => plan,
         Err(err) => {
             println!("SPAWN_PLAN_REJECTED {err}");
             app.request_quit(1);
+            return;
+        }
+    };
+    match activation::decide(
+        app.activation.manager.is_some(),
+        app.activation.request_in_flight(),
+        app.last_input_serial,
+    ) {
+        TokenDecision::RequestFresh { serial } => {
+            // Disjoint-field borrows: clone the two protocol handles the
+            // request needs, then mutate the activation state.
+            let surface = app.surface.clone();
+            let seat = app.seat.clone();
+            app.activation
+                .begin_request(serial, plan, &surface, seat.as_ref(), &app.qh);
+            println!("TOKEN_REQUESTED serial={serial}");
+        }
+        TokenDecision::Omit { reason } => {
+            let token = app.activation.vault.take();
+            if token.is_some() {
+                println!("TOKEN_INJECTED source=forwarded");
+            } else {
+                println!("TOKEN_ABSENT reason={reason}");
+            }
+            spawn_now(app, plan, token);
+        }
+    }
+}
+
+/// The token round trip finished (done event or deadline): consume the
+/// vault token — fresh first, forwarded as fallback, at most once — and
+/// spawn the parked plan.
+pub(crate) fn complete_deferred_launch(app: &mut App, plan: launch_core::LaunchPlan) {
+    let token = app.activation.vault.take();
+    if token.is_some() {
+        println!("TOKEN_INJECTED source=fresh");
+    } else {
+        println!("TOKEN_ABSENT reason=vault-empty");
+    }
+    spawn_now(app, plan, token);
+}
+
+/// Spawn one planned launch with its (optional) one-shot token injected
+/// into exactly this child's environment, then close the popup.
+fn spawn_now(app: &mut App, mut plan: launch_core::LaunchPlan, token: Option<String>) {
+    if let Some(token) = token {
+        // launch-core maps the token into the child env (and nothing
+        // else inherits it: spawn builds a fresh Command env overlay).
+        plan.activation_env = Some((token, launch_core::TokenKind::XdgActivationToken.env_var()));
+    }
+    match spawn::spawn_plan(&plan) {
+        SpawnOutcome::Spawned { program, child } => {
+            println!("SPAWN_OK program={} pid={}", program, child.id());
+            app.reaper.track(child);
+            app.request_quit(0);
+        }
+        SpawnOutcome::SpawnError { detail } => {
+            println!("SPAWN_FAIL {detail}");
+            app.request_quit(1);
+        }
+    }
+}
+
+/// Push the composing state into the query field's visual property when it
+/// moved; the property change dirties the window for the next render.
+fn sync_ime(app: &App) {
+    if let Some(ui) = app.ui.upgrade() {
+        if ui.get_ime_composing() != app.session.ime.is_composing() {
+            ui.set_ime_composing(app.session.ime.is_composing());
         }
     }
 }
@@ -275,25 +572,4 @@ fn render_if_due(app: &mut App) {
         // is still ours.
         app.slots[slot].free.store(true, Ordering::SeqCst);
     }
-}
-
-fn build_ui(rows: &[AppRow], hub: &crate::ui_state::SharedUiHub) -> Result<LauncherPopup, String> {
-    let ui = LauncherPopup::new().map_err(|e| format!("slint: {e}"))?;
-    let items: Vec<LauncherItem> = rows
-        .iter()
-        .map(|row| LauncherItem {
-            name: row.name.clone().into(),
-            comment: row.comment.clone().into(),
-            desktop_id: row.desktop_id.clone().into(),
-            exec_preview: row.exec.clone().into(),
-        })
-        .collect();
-    ui.set_items(slint::ModelRc::new(slint::VecModel::from(items)));
-    ui.set_selected_index(0);
-
-    let hub_activate = hub.clone();
-    ui.on_activate(move |index| ui_state::post(&hub_activate, UiAction::Activate(index)));
-    let hub_dismiss = hub.clone();
-    ui.on_dismiss(move || ui_state::post(&hub_dismiss, UiAction::Dismiss));
-    Ok(ui)
 }

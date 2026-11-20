@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use launch_core::{plan_launch, LaunchRequest};
+use launch_core::{plan_launch, LaunchRequest, TokenKind};
 
 use crate::index::AppRow;
 
@@ -22,13 +22,37 @@ pub enum SpawnOutcome {
     SpawnError { detail: String },
 }
 
-/// Build the launch plan for a row. Pure except for the argv it copies.
-pub fn plan_for(row: &AppRow) -> Result<launch_core::LaunchPlan, launch_core::LaunchPlanError> {
+/// Build the launch plan for a row, optionally carrying the one-shot
+/// activation token resolved by the caller (`runner::begin_launch`).
+/// Pure except for the argv it copies.
+pub fn plan_for(
+    row: &AppRow,
+    token: Option<&str>,
+) -> Result<launch_core::LaunchPlan, launch_core::LaunchPlanError> {
     let request = LaunchRequest {
         exec: &row.exec,
         terminal: row.terminal,
         display_name: Some(&row.name),
         desktop_file_path: Some(&row.desktop_id),
+        activation: token.map(|t| (t, TokenKind::XdgActivationToken)),
+        ..LaunchRequest::default()
+    };
+    plan_launch(&request)
+}
+
+/// Build a launch plan for one [Desktop Action] of a row. Actions inherit
+/// the entry's Terminal flag; they do not carry their own desktop file.
+pub fn plan_for_action(
+    row: &AppRow,
+    action: &crate::index::RowAction,
+    token: Option<&str>,
+) -> Result<launch_core::LaunchPlan, launch_core::LaunchPlanError> {
+    let request = LaunchRequest {
+        exec: &action.exec,
+        terminal: row.terminal,
+        display_name: Some(&action.name),
+        desktop_file_path: None,
+        activation: token.map(|t| (t, TokenKind::XdgActivationToken)),
         ..LaunchRequest::default()
     };
     plan_launch(&request)
@@ -127,14 +151,17 @@ mod tests {
             desktop_id: "test.entry".into(),
             name: "Test".into(),
             comment: String::new(),
+            generic_name: String::new(),
+            keywords: Vec::new(),
             exec: exec.into(),
             terminal,
+            actions: Vec::new(),
         }
     }
 
     #[test]
     fn terminal_rows_are_rejected_by_the_plan() {
-        let err = plan_for(&row("xterm -e vim", true)).unwrap_err();
+        let err = plan_for(&row("xterm -e vim", true), None).unwrap_err();
         assert!(matches!(
             err,
             launch_core::LaunchPlanError::UnsupportedTerminal { .. }
@@ -143,7 +170,7 @@ mod tests {
 
     #[test]
     fn field_codes_expand_into_a_real_argv() {
-        let plan = plan_for(&row("touch /tmp/m0-launcher-spawn-unit-%%", false)).unwrap();
+        let plan = plan_for(&row("touch /tmp/m0-launcher-spawn-unit-%%", false), None).unwrap();
         assert_eq!(plan.argv[0], "touch");
         assert_eq!(plan.argv[1], "/tmp/m0-launcher-spawn-unit-%");
     }
