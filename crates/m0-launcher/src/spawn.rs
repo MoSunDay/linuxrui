@@ -64,6 +64,11 @@ pub fn plan_for(
         desktop_file_path: Some(&row.desktop_id),
         activation: token.map(|t| (t, TokenKind::XdgActivationToken)),
         terminal_adapter: adapter.as_deref(),
+        // T3.6 (ADR 0008): DBusActivatable rows plan a bus activation; for
+        // plain rows these fields are inert.
+        dbus_activatable: row.d_bus_activatable,
+        desktop_id: Some(&row.desktop_id),
+        action: None,
         ..LaunchRequest::default()
     };
     plan_launch(&request)
@@ -87,6 +92,11 @@ pub fn plan_for_action(
         desktop_file_path: None,
         activation: token.map(|t| (t, TokenKind::XdgActivationToken)),
         terminal_adapter: adapter.as_deref(),
+        // A [Desktop Action] of an activatable entry goes over the bus as
+        // ActivateAction(action, av, platform_data) (ADR 0008 #3).
+        dbus_activatable: row.d_bus_activatable,
+        desktop_id: Some(&row.desktop_id),
+        action: Some(&action.id),
         ..LaunchRequest::default()
     };
     plan_launch(&request)
@@ -198,6 +208,7 @@ mod tests {
             keywords: Vec::new(),
             exec: exec.into(),
             terminal,
+            d_bus_activatable: false,
             actions: Vec::new(),
         }
     }
@@ -235,6 +246,7 @@ mod tests {
             ],
             working_directory: None,
             activation_env: Some(("unit-h-token".into(), "XDG_ACTIVATION_TOKEN")),
+            dbus: None,
         };
         match spawn_plan(&plan) {
             SpawnOutcome::Spawned { child, .. } => {

@@ -19,6 +19,7 @@ use smithay_client_toolkit::reexports::client::protocol::wl_shm;
 use smithay_client_toolkit::reexports::client::Connection;
 
 use crate::activation::{self, TokenDecision};
+use crate::dbus_activation::{self, Poll as DbusPoll, Start as DbusStart};
 use crate::dbus_name;
 use crate::ime;
 use crate::index::AppRow;
@@ -334,6 +335,31 @@ fn tick(app: &mut App, options: &RunOptions, injection: &mut Injection) {
         }
     }
 
+    // Application-side D-Bus activation (T3.6, ADR 0008 #6): the one
+    // parked call, polled to OK / visible failure / timeout.
+    if let Some(verdict) = app.dbus_activation.as_mut().map(dbus_activation::Job::poll) {
+        let bus = app
+            .dbus_activation
+            .as_ref()
+            .map(|job| job.bus_name().to_string())
+            .unwrap_or_default();
+        match verdict {
+            DbusPoll::Pending => {}
+            DbusPoll::TimedOut => {
+                println!("DBUS_ACTIVATE_FAILED bus={bus} reason=timeout");
+                app.request_quit(1);
+            }
+            DbusPoll::Finished(Ok(())) => {
+                println!("DBUS_ACTIVATE_OK bus={bus}");
+                app.request_quit(0);
+            }
+            DbusPoll::Finished(Err(reason)) => {
+                println!("DBUS_ACTIVATE_FAILED bus={bus} reason={}", reason.token());
+                app.request_quit(1);
+            }
+        }
+    }
+
     app.reaper.poll();
     if app.closed {
         app.request_quit(0);
@@ -481,8 +507,33 @@ pub(crate) fn complete_deferred_launch(app: &mut App, plan: launch_core::LaunchP
 }
 
 /// Spawn one planned launch with its (optional) one-shot token injected
-/// into exactly this child's environment, then close the popup.
+/// into exactly this child's environment, then close the popup. A D-Bus
+/// plan (ADR 0008) never spawns: the token becomes platform_data and the
+/// one bus call is parked and polled to its verdict.
 fn spawn_now(app: &mut App, mut plan: launch_core::LaunchPlan, token: Option<String>) {
+    if let Some(dbus) = plan.dbus.as_mut() {
+        // Late token resolution (fresh grant or forwarded vault token):
+        // the launch-core plan already recorded a plan-time token, if any.
+        if let Some(token) = &token {
+            dbus.platform_data.get_or_insert_with(|| token.clone());
+        }
+        match dbus_activation::start(dbus) {
+            DbusStart::Started(job) => {
+                println!("{}", job.request_log_line());
+                app.dbus_activation = Some(job);
+            }
+            // Feature-off is a visible failure: no silent Exec fallback
+            // (§6.1, ADR 0008 #5).
+            DbusStart::SkippedFeatureDisabled => {
+                println!(
+                    "DBUS_ACTIVATE_SKIPPED bus={} reason=feature-disabled",
+                    dbus.bus_name
+                );
+                app.request_quit(1);
+            }
+        }
+        return;
+    }
     if let Some(token) = token {
         // launch-core maps the token into the child env (and nothing
         // else inherits it: spawn builds a fresh Command env overlay).

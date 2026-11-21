@@ -84,6 +84,7 @@ mod tests {
             keywords: Vec::new(),
             exec: String::new(),
             terminal: false,
+            d_bus_activatable: false,
             actions: Vec::new(),
         }
     }

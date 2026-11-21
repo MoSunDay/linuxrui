@@ -35,6 +35,15 @@
 #      dbus-run-session (probed via NameHasOwner) and degrades cleanly
 #      both without a bus (no-session-bus) and with the feature off
 #      (feature-disabled). H bus branches need the dbus binary as arg 3.
+#   I) application-side D-Bus activation (T3.6, ADR 0008): a
+#      DBusActivatable entry with no Exec activates over the session bus —
+#      I1 without a token (platform-data omits desktop-startup-id), I2 with
+#      a forwarded singleton token (key present, length matches), I3 against
+#      a hanging service (exactly one received call, FAILED reason=timeout
+#      after the 5 s budget, no retry), I4 the default feature-off binary
+#      visibly skipping (reason=feature-disabled, exit 1, no Exec fallback).
+#      I1–I3 need the dbus binary as arg 3 plus its sibling mock-dbus-app.
+#
 #
 # Usage: scripts/sway-headless-launcher.sh <binary> <outdir> [dbus-binary]
 # Requires sway, swaymsg, grim, python3 with PIL, and libxkbcommon. The
@@ -97,6 +106,16 @@ Name=ZWrap
 Exec=wrap-child --flag one
 Terminal=true
 EOF
+# Run I target: DBusActivatable with no Exec (spec-legal). The desktop ID
+# maps to the bus name org.m0.MockApp; the Name sorts after ZWrap so run
+# A's row indices and every typed filter above are untouched.
+cat > "$RUN/apps/org.m0.MockApp.desktop" <<'FIXEOF'
+[Desktop Entry]
+Type=Application
+Name=ZzDbus
+Exec=
+DBusActivatable=true
+FIXEOF
 # The configured terminal (M0_TERMINAL): records its own argv (which must
 # be exactly the wrapped entry argv — the adapter prefix is argv[0]) and
 # its full environment, then exits 0.
@@ -328,11 +347,22 @@ if [ -n "$DBUS_BIN" ] && [ -x "$DBUS_BIN" ]; then
   cat > "$RUN/h2-payload.sh" <<EOF
 #!/bin/sh
 "$RUN/launcher-dbus" --apps-dir "$RUN/apps" \
-  --inject-keys "sleep4,Escape" --inject-delay-ms 500 \
+  --inject-keys "sleep8,Escape" --inject-delay-ms 500 \
   >"$OUTDIR/launcher-h2.log" 2>&1 &
 LP=\$!
-sleep 2.5
-busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s org.m0.Launcher >"$OUTDIR/h2-name.txt" 2>&1 || true
+# Probe NameHasOwner with retries: registration follows window setup, so a
+# single sample can race it on a loaded host. Poll up to ~6 s while the
+# owner lives (probe evidence, not the assertion itself).
+i=0
+while [ \$i -lt 12 ]; do
+  sleep 0.5
+  if busctl --user call org.freedesktop.DBus /org/freedesktop/DBus \
+      org.freedesktop.DBus NameHasOwner s org.m0.Launcher \
+      >"$OUTDIR/h2-name.txt" 2>&1; then
+    grep -q 'b true' "$OUTDIR/h2-name.txt" && break
+  fi
+  i=\$((i+1))
+done
 wait \$LP
 EOF
   chmod 755 "$RUN/h2-payload.sh"
@@ -377,6 +407,124 @@ EOF
     H_BUS_FEATURE_DEGRADED=1
   fi
 fi
+
+# ---- Run I: application-side D-Bus activation (T3.6, ADR 0008) ------------
+# I1–I3 run the --features dbus binary (and the mock-dbus-app sibling of
+# arg 3) under dbus-run-session, so launcher + mock share one session bus
+# while the popup still lives on the headless sway session.
+MOCK_BIN="$(dirname "$DBUS_BIN")/mock-dbus-app"
+I_ACTIVATE_NOTOKEN=NA
+I_ACTIVATE_TOKEN=NA
+I_ACTIVATE_TIMEOUT=NA
+if [ -n "$DBUS_BIN" ] && [ -x "$DBUS_BIN" ] && [ -x "$MOCK_BIN" ]; then
+  cp "$MOCK_BIN" "$RUN/mock-dbus-app"
+  chmod 755 "$RUN/mock-dbus-app"
+
+  # I1: no token anywhere (headless seats have no input serial), so the
+  # activation platform-data must omit desktop-startup-id.
+  cat > "$RUN/i1-payload.sh" <<I1EOF
+#!/bin/sh
+"$RUN/mock-dbus-app" --calls "$RUN/i1-calls.txt" &
+MOCK=\$!
+sleep 0.5
+"$RUN/launcher-dbus" --apps-dir "$RUN/apps" \
+  --inject-text "zzdbus,sleep1.2,Enter" --inject-delay-ms 800 \
+  >"$OUTDIR/launcher-i1.log" 2>&1
+RC=\$?
+kill \$MOCK 2>/dev/null || true
+exit \$RC
+I1EOF
+  chmod 755 "$RUN/i1-payload.sh"
+  RC_I1=0
+  as_user dbus-run-session -- sh "$RUN/i1-payload.sh" || RC_I1=$?
+  I_ACTIVATE_NOTOKEN=0
+  if [ "$RC_I1" = 0 ] \
+    && grep -q '^DBUS_ACTIVATE_REQUESTED bus=org.m0.MockApp method=Activate startup-id=absent$' "$OUTDIR/launcher-i1.log" \
+    && grep -q '^DBUS_ACTIVATE_OK bus=org.m0.MockApp$' "$OUTDIR/launcher-i1.log" \
+    && [ "$(grep -c '^Activate startup-id=absent$' "$RUN/i1-calls.txt" || true)" = 1 ]; then
+    I_ACTIVATE_NOTOKEN=1
+  fi
+
+  # I2: a forwarded singleton token (the vault consumes it once) must ride
+  # platform-data as desktop-startup-id; the mock records its length.
+  cat > "$RUN/i2-payload.sh" <<I2EOF
+#!/bin/sh
+"$RUN/mock-dbus-app" --calls "$RUN/i2-calls.txt" &
+MOCK=\$!
+sleep 0.5
+"$RUN/launcher-dbus" --apps-dir "$RUN/apps" \
+  --inject-text "sleep4,zzdbus,sleep1.2,Enter" --inject-delay-ms 500 \
+  >"$OUTDIR/launcher-i2.log" 2>&1 &
+LP=\$!
+sleep 2
+XDG_ACTIVATION_TOKEN=fwd-i2-harness-token \
+  "$RUN/launcher-dbus" --apps-dir "$RUN/apps" \
+  >"$OUTDIR/launcher-i2-fwd.log" 2>&1
+wait \$LP
+RC=\$?
+kill \$MOCK 2>/dev/null || true
+exit \$RC
+I2EOF
+  chmod 755 "$RUN/i2-payload.sh"
+  RC_I2=0
+  as_user dbus-run-session -- sh "$RUN/i2-payload.sh" || RC_I2=$?
+  I_ACTIVATE_TOKEN=0
+  if [ "$RC_I2" = 0 ] \
+    && grep -q '^TOKEN_FORWARD_RECEIVED len=20$' "$OUTDIR/launcher-i2.log" \
+    && grep -q '^SINGLETON_SHOW_DEDUP$' "$OUTDIR/launcher-i2.log" \
+    && grep -q '^TOKEN_INJECTED source=forwarded$' "$OUTDIR/launcher-i2.log" \
+    && grep -q '^DBUS_ACTIVATE_REQUESTED bus=org.m0.MockApp method=Activate startup-id=len:20$' "$OUTDIR/launcher-i2.log" \
+    && grep -q '^DBUS_ACTIVATE_OK bus=org.m0.MockApp$' "$OUTDIR/launcher-i2.log" \
+    && [ "$(grep -c '^Activate startup-id=len:20$' "$RUN/i2-calls.txt" || true)" = 1 ]; then
+    I_ACTIVATE_TOKEN=1
+  fi
+
+  # I3: the service receives the call but never replies (--hang): exactly
+  # one recorded call, the launcher fails visibly at its 5 s budget with
+  # reason=timeout and exits 1. The single call line is the no-retry proof.
+  cat > "$RUN/i3-payload.sh" <<I3EOF
+#!/bin/sh
+"$RUN/mock-dbus-app" --calls "$RUN/i3-calls.txt" --hang &
+MOCK=\$!
+sleep 0.5
+"$RUN/launcher-dbus" --apps-dir "$RUN/apps" \
+  --inject-text "zzdbus,sleep1.2,Enter" --inject-delay-ms 800 \
+  >"$OUTDIR/launcher-i3.log" 2>&1
+RC=\$?
+kill -9 \$MOCK 2>/dev/null || true
+exit \$RC
+I3EOF
+  chmod 755 "$RUN/i3-payload.sh"
+  RC_I3=0
+  as_user dbus-run-session -- sh "$RUN/i3-payload.sh" || RC_I3=$?
+  MOCK_CALLS=$(grep -c '^Activate ' "$RUN/i3-calls.txt" || true)
+  I_ACTIVATE_TIMEOUT=0
+  if [ "$RC_I3" = 1 ] \
+    && [ "$MOCK_CALLS" = 1 ] \
+    && grep -q '^DBUS_ACTIVATE_FAILED bus=org.m0.MockApp reason=timeout$' "$OUTDIR/launcher-i3.log"; then
+    I_ACTIVATE_TIMEOUT=1
+  fi
+fi
+
+# I4 (always, needs only the default binary): a feature-off build meeting
+# a DBusActivatable entry skips with reason=feature-disabled and exits 1 —
+# the visible-failure, no-Exec-fallback clause (§6.1, ADR 0008 #5).
+as_user "$RUN/launcher" --apps-dir "$RUN/apps" \
+  --inject-text "zzdbus,sleep1.2,Enter" --inject-delay-ms 800 \
+  >"$OUTDIR/launcher-i4.log" 2>&1 &
+I4_PID=$!
+RC_I4=0; wait "$I4_PID" || RC_I4=$?
+I_FEATURE_SKIPPED=0
+if [ "$RC_I4" = 1 ] \
+  && grep -q '^DBUS_ACTIVATE_SKIPPED bus=org.m0.MockApp reason=feature-disabled$' "$OUTDIR/launcher-i4.log"; then
+  I_FEATURE_SKIPPED=1
+fi
+
+# Raw I-section evidence (the mock's call records live in the wiped $RUN);
+# copy them into OUTDIR next to the launcher logs.
+for f in "$RUN"/i1-calls.txt "$RUN"/i2-calls.txt "$RUN"/i3-calls.txt; do
+  [ -f "$f" ] && cp "$f" "$OUTDIR/"
+done
 
 # ---- Evidence collection ---------------------------------------------------
 SPAWN_OK=$(grep -c '^SPAWN_OK program=touch' "$OUTDIR/launcher-a.log" || true)
@@ -550,6 +698,10 @@ fi
   echo "H_BUS_NAME=$H_BUS_NAME"
   echo "H_BUS_FEATURE_DEGRADED=$H_BUS_FEATURE_DEGRADED"
   echo "H_BUS_NOADDR=$H_BUS_NOADDR"
+  echo "I_ACTIVATE_NOTOKEN=$I_ACTIVATE_NOTOKEN"
+  echo "I_ACTIVATE_TOKEN=$I_ACTIVATE_TOKEN"
+  echo "I_ACTIVATE_TIMEOUT=$I_ACTIVATE_TIMEOUT"
+  echo "I_FEATURE_SKIPPED=$I_FEATURE_SKIPPED"
   echo "PIXEL_AUDIT=$AUDIT"
 } | tee "$OUTDIR/summary.txt"
 
@@ -581,4 +733,5 @@ esac
   && { [ "$H_BUS_FEATURE_DEGRADED" = 1 ] || [ "$H_BUS_FEATURE_DEGRADED" = NA ]; } \
   && { [ "$H_BUS_NOADDR" = 1 ] || [ "$H_BUS_NOADDR" = NA ]; } \
   || { echo "FAIL: T3.4 D-Bus name wrapper branches did not pass" >&2; exit 10; }
+{ [ "$I_ACTIVATE_NOTOKEN" = 1 ] || [ "$I_ACTIVATE_NOTOKEN" = NA ]; }   && { [ "$I_ACTIVATE_TOKEN" = 1 ] || [ "$I_ACTIVATE_TOKEN" = NA ]; }   && { [ "$I_ACTIVATE_TIMEOUT" = 1 ] || [ "$I_ACTIVATE_TIMEOUT" = NA ]; }   && [ "$I_FEATURE_SKIPPED" = 1 ]   || { echo "FAIL: T3.6 D-Bus activation branches did not pass" >&2; exit 11; }
 echo "PASS"

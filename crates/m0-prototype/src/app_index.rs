@@ -195,6 +195,9 @@ fn exec_preview(entry: &DesktopEntry, source: &Path) -> String {
         activation: None,
         working_directory: entry.path.as_deref().map(Path::new),
         terminal_adapter: None,
+        dbus_activatable: false,
+        desktop_id: None,
+        action: None,
     };
     match plan_launch(&request) {
         Ok(plan) => quote_join(&plan.argv),

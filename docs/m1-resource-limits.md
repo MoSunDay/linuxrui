@@ -69,8 +69,11 @@
 
 ## 5. 依赖闭包（观测项，§9.2 末行）
 
-- 二进制：default 16,262,040 B；`--features dbus` 16,658,840 B（+2.44%，
-  ADR 0007 §9.2 评审过，dbus 默认关闭）。
+- 二进制（T3.6 后刷新，2026-11-21）：default 16,276,120 B；
+  `--features dbus` 16,752,536 B（+2.93%）。T3.6 复用 0007 已评审的
+  zbus 闭包，仅新增调用胶水（+476 KB 中大半为 zbus 链路重排），低于
+  10% 审查线，维持 ADR 0007 §9.2 结论：dbus 默认关闭；mock-dbus-app
+  2,160,896 B 仅 harness 用（required-features，不入发布件）。
 - 动态库（`0008-m1-deps.txt`）：仅 `libxkbcommon`/`libfontconfig`/
   `libgcc_s`/`libm`/`libc` —— 无 GPU/EGL、无 X11 client、无 WebView。
   `cargo tree --locked` 归档同文件。增长超 10% 触发审查的基线即此。

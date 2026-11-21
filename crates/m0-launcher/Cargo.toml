@@ -40,3 +40,11 @@ dbus = ["dep:zbus"]
 
 [build-dependencies]
 slint-build = { workspace = true }
+
+# T3.6 harness mock (ADR 0008): an org.freedesktop.Application service the
+# launcher activates over a private session bus. Gated behind the feature
+# because it is zbus glue; `--features dbus` builds it.
+[[bin]]
+name = "mock-dbus-app"
+path = "src/bin/mock-dbus-app.rs"
+required-features = ["dbus"]

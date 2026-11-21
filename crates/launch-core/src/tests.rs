@@ -2,7 +2,9 @@
 //! `plan_launch`: quoting, escaping, file-list spreading, icon/name codes,
 //! deprecated and unknown codes, and the explicit terminal refusal.
 
-use crate::{plan_launch, LaunchFile, LaunchPlanError, LaunchRequest, TokenKind};
+use crate::{
+    bus_name_from_desktop_id, plan_launch, LaunchFile, LaunchPlanError, LaunchRequest, TokenKind,
+};
 
 fn plan(exec: &str) -> LaunchRequest<'_> {
     LaunchRequest {
@@ -252,4 +254,101 @@ fn terminal_adapter_with_empty_exec_still_reports_empty_exec() {
     req.terminal = true;
     req.terminal_adapter = Some(&adapter);
     assert_eq!(plan_launch(&req).unwrap_err(), LaunchPlanError::EmptyExec);
+}
+
+// ---- T3.6 (ADR 0008): pure D-Bus activation planning -----------------------
+
+fn dbus_plan() -> LaunchRequest<'static> {
+    LaunchRequest {
+        exec: "",
+        dbus_activatable: true,
+        desktop_id: Some("org.m0.MockApp.desktop"),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn dbus_activation_omits_platform_data_without_a_token() {
+    // §6.1: platform_data carries desktop-startup-id only when the launch
+    // has a token; no token means the key is omitted entirely.
+    let planned = plan_launch(&dbus_plan()).unwrap();
+    let dbus = planned.dbus.as_ref().expect("dbus plan");
+    assert_eq!(dbus.bus_name, "org.m0.MockApp");
+    assert_eq!(dbus.platform_data, None);
+    assert!(dbus.action.is_none());
+    assert!(planned.argv.is_empty());
+    assert!(planned.activation_env.is_none());
+}
+
+#[test]
+fn dbus_activation_carries_the_token_as_platform_data() {
+    let mut req = dbus_plan();
+    req.activation = Some(("tok-abc123", TokenKind::XdgActivationToken));
+    let planned = plan_launch(&req).unwrap();
+    let dbus = planned.dbus.as_ref().expect("dbus plan");
+    assert_eq!(dbus.platform_data.as_deref(), Some("tok-abc123"));
+}
+
+#[test]
+fn bus_names_derive_from_desktop_ids_or_fail_visibly() {
+    assert_eq!(
+        bus_name_from_desktop_id("org.m0.MockApp.desktop"),
+        Some("org.m0.MockApp".to_string())
+    );
+    assert_eq!(
+        bus_name_from_desktop_id("org/m0/Mock.desktop"),
+        Some("org.m0.Mock".to_string())
+    );
+    // A single element is not a well-known bus name; unknown ids are worse.
+    assert_eq!(bus_name_from_desktop_id("zzdbus.desktop"), None);
+    assert_eq!(bus_name_from_desktop_id(""), None);
+    let mut req = dbus_plan();
+    req.desktop_id = Some("zzdbus.desktop");
+    assert!(matches!(
+        plan_launch(&req).unwrap_err(),
+        LaunchPlanError::InvalidBusName { .. }
+    ));
+    let mut req = dbus_plan();
+    req.desktop_id = None;
+    assert!(matches!(
+        plan_launch(&req).unwrap_err(),
+        LaunchPlanError::InvalidBusName { .. }
+    ));
+}
+
+#[test]
+fn exec_less_activatable_entries_plan_without_argv() {
+    // The spec allows Type=Application with DBusActivatable=true and no
+    // Exec; the dbus branch must plan even though argv stays empty.
+    let planned = plan_launch(&dbus_plan()).unwrap();
+    assert!(planned.argv.is_empty());
+    assert!(planned.dbus.is_some());
+}
+
+#[test]
+fn dbus_action_av_carries_the_launch_files() {
+    // §6.1: ActivateAction(action, av, platform_data); actions define no
+    // parameters of their own, so av is exactly the launch's files.
+    let mut req = dbus_plan();
+    req.action = Some("new");
+    req.files = vec![
+        LaunchFile::Path("/tmp/a.txt".into()),
+        LaunchFile::Uri("https://example.com/b".into()),
+    ];
+    let dbus = plan_launch(&req).unwrap().dbus.expect("dbus plan");
+    assert_eq!(dbus.action.as_deref(), Some("new"));
+    assert_eq!(dbus.av, ["/tmp/a.txt", "https://example.com/b"]);
+    // Without files av is empty (the "no extra arguments" case).
+    let mut req = dbus_plan();
+    req.action = Some("new");
+    let dbus = plan_launch(&req).unwrap().dbus.expect("dbus plan");
+    assert!(dbus.av.is_empty());
+}
+
+#[test]
+fn non_activatable_entries_stay_process_plans() {
+    // Plain Exec entries keep the exact pre-T3.6 shape: dbus=None.
+    let planned = plan_launch(&plan("prog")).unwrap();
+    assert!(planned.dbus.is_none());
+    assert_eq!(planned.argv, ["prog"]);
 }

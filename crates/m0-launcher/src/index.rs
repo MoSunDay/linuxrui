@@ -32,6 +32,9 @@ pub struct AppRow {
     pub keywords: Vec<String>,
     pub exec: String,
     pub terminal: bool,
+    /// `DBusActivatable` (T3.6, ADR 0008): the row is launchable over the
+    /// session bus even with an empty Exec.
+    pub d_bus_activatable: bool,
     pub actions: Vec<RowAction>,
 }
 
@@ -120,7 +123,9 @@ where
     let mut rows: Vec<AppRow> = visible_entries(scanned, env)
         .into_iter()
         .map(|located| row_of(located, locale))
-        .filter(|row| !row.name.is_empty() && !row.exec.is_empty())
+        // Launchable = a process plan (Exec) or a D-Bus activation plan
+        // (T3.6: exec-less DBusActivatable entries are rows too).
+        .filter(|row| !row.name.is_empty() && (!row.exec.is_empty() || row.d_bus_activatable))
         .collect();
     rows.sort_by(|a, b| {
         a.name
@@ -155,6 +160,7 @@ fn row_of(located: &LocatedEntry, locale: Option<&str>) -> AppRow {
         keywords: entry.keywords.get(locale).to_vec(),
         exec: entry.exec.clone().unwrap_or_default(),
         terminal: entry.terminal,
+        d_bus_activatable: entry.d_bus_activatable,
         actions,
     }
 }
@@ -472,6 +478,28 @@ mod tests {
         assert_eq!(localized[0].actions[0].exec, "app --new");
         let unlocalized = rows(&dir, &[], None);
         assert_eq!(unlocalized[0].actions[0].name, "New Window");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn exec_less_dbus_activatable_rows_are_launchable() {
+        // T3.6 (ADR 0008): DBusActivatable=true without Exec is a row; a
+        // plain entry with an empty Exec stays filtered out.
+        let dir = fixture("dbus-activatable");
+        write_entry(
+            &dir,
+            "org.m0.MockApp.desktop",
+            "[Desktop Entry]\nType=Application\nName=ZzDbus\nExec=\nDBusActivatable=true\n",
+        );
+        write_entry(
+            &dir,
+            "broken.desktop",
+            "[Desktop Entry]\nType=Application\nName=Broken\nExec=\n",
+        );
+        let rows = rows(&dir, &[], None);
+        assert_eq!(names(&rows), vec!["ZzDbus"]);
+        assert!(rows[0].exec.is_empty());
+        assert!(rows[0].d_bus_activatable);
         fs::remove_dir_all(&dir).unwrap();
     }
 

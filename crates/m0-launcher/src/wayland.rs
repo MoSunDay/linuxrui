@@ -131,6 +131,9 @@ pub struct App {
     /// Session-bus name registration (T3.4, ADR 0007): owned for the run,
     /// released best-effort on clean exit; `None` while not yet attempted.
     pub dbus_name: Option<crate::dbus_name::Registration>,
+    /// Application-side D-Bus activation in flight (T3.6, ADR 0008): one
+    /// worker-thread call polled each tick, parked ActivationState-style.
+    pub dbus_activation: Option<crate::dbus_activation::Job>,
 }
 
 impl App {
@@ -204,6 +207,7 @@ impl App {
             last_input_serial: None,
             singleton_owner: None,
             dbus_name: None,
+            dbus_activation: None,
         })
     }
 

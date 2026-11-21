@@ -115,6 +115,7 @@ mod tests {
             keywords: Vec::new(),
             exec: "/bin/true".to_string(),
             terminal: false,
+            d_bus_activatable: false,
             actions: Vec::<RowAction>::new(),
         }
     }

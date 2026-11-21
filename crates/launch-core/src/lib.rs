@@ -8,8 +8,10 @@
 //! supplies a terminal adapter argv prefix (T3.4, ADR 0007) — no adapter is
 //! invented here.
 //!
-//! Out of scope: spawning processes, D-Bus activation, zombie reaping and the
-//! foot adapter (later milestones build the runtime launcher on this plan).
+//! Spawning processes, zombie reaping and the foot adapter stay out (the
+//! runtime launcher builds on this plan). D-Bus activation is planned here
+//! as pure data since T3.6 (ADR 0008): `DBusActivatable=true` entries plan a
+//! [`DbusActivation`] (empty argv) instead of an Exec process launch.
 
 mod exec;
 mod expand;
@@ -54,6 +56,27 @@ impl TokenKind {
     }
 }
 
+/// Pure D-Bus activation plan (ADR 0008): `org.freedesktop.Application` on
+/// the session bus. The plan carries only data — the bus client, timeout and
+/// single-call rule live in the runtime launcher (`m0-launcher`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DbusActivation {
+    /// Destination well-known bus name, derived from the desktop ID
+    /// ([`bus_name_from_desktop_id`]: strip `.desktop`, `/` -> `.`).
+    pub bus_name: String,
+    /// `[Desktop Action]` id: `ActivateAction(action, av, platform_data)`.
+    /// `None` plans the plain `Activate(platform_data)` call.
+    pub action: Option<String>,
+    /// `av` argument of `ActivateAction`: the launch's files. Desktop Entry
+    /// actions define no parameters of their own, so no files means `av` is
+    /// empty (§6.1).
+    pub av: Vec<String>,
+    /// `platform_data["desktop-startup-id"]` value (string variant). `None`
+    /// omits the key entirely — the startup id is written only when the
+    /// launch actually carries a token (§6.1). The value is never logged.
+    pub platform_data: Option<String>,
+}
+
 /// Everything needed to expand one Exec line into a plan.
 #[derive(Debug, Clone, Default)]
 pub struct LaunchRequest<'a> {
@@ -78,6 +101,13 @@ pub struct LaunchRequest<'a> {
     /// The plan becomes `adapter ++ entry_argv`. `None` (or empty) keeps
     /// the diagnosable [`LaunchPlanError::UnsupportedTerminal`] rejection.
     pub terminal_adapter: Option<&'a [String]>,
+    /// `DBusActivatable` key (T3.6, ADR 0008): when true the plan is a pure
+    /// D-Bus activation — argv stays empty and `Exec` is never a fallback.
+    pub dbus_activatable: bool,
+    /// Desktop ID (e.g. `org.m0.MockApp.desktop`) the bus name derives from.
+    pub desktop_id: Option<&'a str>,
+    /// `[Desktop Action]` id when an action (not the main entry) is launched.
+    pub action: Option<&'a str>,
 }
 
 /// Resulting process plan: argv created directly (execve), never a shell.
@@ -87,6 +117,9 @@ pub struct LaunchPlan {
     pub working_directory: Option<PathBuf>,
     /// Token to export in the child environment (see [`TokenKind::env_var`]).
     pub activation_env: Option<(String, &'static str)>,
+    /// D-Bus activation instead of a process launch (ADR 0008). When set,
+    /// `argv` is empty by design: no Exec fallback, ever.
+    pub dbus: Option<DbusActivation>,
 }
 
 /// Diagnosable planning failures.
@@ -101,6 +134,10 @@ pub enum LaunchPlanError {
     /// `Terminal=true` and the caller configured no terminal adapter; do not
     /// fabricate one. The error names the entry so callers can surface it.
     UnsupportedTerminal { entry_hint: String },
+    /// `DBusActivatable=true` but the desktop ID does not map to a valid
+    /// well-known bus name (missing desktop ID, single-element or otherwise
+    /// invalid derived name). Visible failure, not a guess (ADR 0008 #2).
+    InvalidBusName { detail: String },
 }
 
 impl fmt::Display for LaunchPlanError {
@@ -115,11 +152,42 @@ impl fmt::Display for LaunchPlanError {
                 f,
                 "Terminal=true needs a terminal adapter and none is configured: {entry_hint}"
             ),
+            LaunchPlanError::InvalidBusName { detail } => {
+                write!(f, "DBusActivatable entry has no valid bus name: {detail}")
+            }
         }
     }
 }
 
 impl std::error::Error for LaunchPlanError {}
+
+/// Derive the `org.freedesktop.Application` bus name from a desktop ID:
+/// strip the `.desktop` suffix, replace `/` with `.`, then apply the D-Bus
+/// well-known-name rules (>= 2 dot-separated elements, elements start with
+/// `[A-Za-z_-]` then `[A-Za-z0-9_-]`, total <= 255). A desktop ID that does
+/// not map (e.g. a single-element name) is a visible planning failure.
+pub fn bus_name_from_desktop_id(desktop_id: &str) -> Option<String> {
+    let trimmed = desktop_id.strip_suffix(".desktop").unwrap_or(desktop_id);
+    let candidate = trimmed.replace('/', ".");
+    let valid_element = |e: &str| {
+        let mut chars = e.chars();
+        chars
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || c == '_' || c == '-')
+            && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    };
+    let elements: Vec<&str> = candidate.split('.').collect();
+    if candidate.len() <= 255
+        && elements.len() >= 2
+        && !candidate.starts_with('.')
+        && !candidate.ends_with('.')
+        && elements.iter().all(|e| valid_element(e))
+    {
+        Some(candidate)
+    } else {
+        None
+    }
+}
 
 pub use expand::plan_launch;
 

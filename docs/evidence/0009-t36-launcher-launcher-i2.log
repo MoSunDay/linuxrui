@@ -1,0 +1,12 @@
+SINGLETON_OWNER_BOUND path=/tmp/m0-launcher-run-3132033/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_TEXT_PLAN steps=4 sleep=5.20s delay_ms=500
+DBUS_NAME_OK name=org.m0.Launcher
+TOKEN_FORWARD_RECEIVED len=20
+SINGLETON_SHOW_DEDUP
+FREQ_RECORDED org.m0.MockApp.desktop=1
+TOKEN_INJECTED source=forwarded
+DBUS_ACTIVATE_REQUESTED bus=org.m0.MockApp method=Activate startup-id=len:20
+DBUS_ACTIVATE_OK bus=org.m0.MockApp
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true

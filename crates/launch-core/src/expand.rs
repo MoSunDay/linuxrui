@@ -14,7 +14,10 @@
 //! - Anything else is rejected with [`LaunchPlanError::UnknownFieldCode`].
 
 use crate::exec::{tokenize, ExecToken, Piece};
-use crate::{LaunchFile, LaunchPlan, LaunchPlanError, LaunchRequest};
+use crate::{
+    bus_name_from_desktop_id, DbusActivation, LaunchFile, LaunchPlan, LaunchPlanError,
+    LaunchRequest,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CodeKind {
@@ -124,6 +127,39 @@ fn expand_token(
 /// PATH resolution, spawning, chdir and reaping belong to the future runtime
 /// launcher, which must exec this argv directly — never via a shell.
 pub fn plan_launch(req: &LaunchRequest<'_>) -> Result<LaunchPlan, LaunchPlanError> {
+    // T3.6 (ADR 0008): DBusActivatable plans a pure D-Bus activation. The
+    // branch returns before any Exec handling — argv stays empty and an
+    // exec-less entry plans fine (Exec is never a fallback).
+    if req.dbus_activatable {
+        let desktop_id = req.desktop_id.unwrap_or_default();
+        let bus_name = bus_name_from_desktop_id(desktop_id).ok_or_else(|| {
+            LaunchPlanError::InvalidBusName {
+                detail: if desktop_id.is_empty() {
+                    "no desktop id".to_string()
+                } else {
+                    format!("desktop id {desktop_id:?} does not map to a well-known name")
+                },
+            }
+        })?;
+        return Ok(LaunchPlan {
+            argv: Vec::new(),
+            working_directory: req.working_directory.map(std::path::Path::to_path_buf),
+            activation_env: None,
+            dbus: Some(DbusActivation {
+                bus_name,
+                action: req.action.map(str::to_string),
+                av: req
+                    .files
+                    .iter()
+                    .map(LaunchFile::as_str)
+                    .map(str::to_string)
+                    .collect(),
+                // The startup id rides platform_data, not a child env: write
+                // it only when the launch carries a token (§6.1, ADR 0008 #4).
+                platform_data: req.activation.map(|(value, _)| value.to_string()),
+            }),
+        });
+    }
     // T3.4 (ADR 0007): a configured adapter wraps the entry argv; without
     // one, Terminal=true stays the diagnosable rejection, not a guess.
     let adapter = req
@@ -163,5 +199,6 @@ pub fn plan_launch(req: &LaunchRequest<'_>) -> Result<LaunchPlan, LaunchPlanErro
         activation_env: req
             .activation
             .map(|(value, kind)| (value.to_string(), kind.env_var())),
+        dbus: None,
     })
 }
