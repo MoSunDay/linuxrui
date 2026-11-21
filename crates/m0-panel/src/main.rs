@@ -20,6 +20,8 @@ mod state;
 // Notifications service in T4.5 (ADR 0009). Unit-tested standalone.
 #[allow(dead_code, reason = "wired into the loop by T4.5 notifications")]
 mod lifecycle;
+// T4.2: wlr-foreign-toplevel tasklist (model + protocol adapter).
+mod tasklist;
 
 use state::{BufferSlot, PanelState};
 
@@ -82,6 +84,11 @@ fn run() -> Result<(), String> {
 
     let mut drawn_second = u64::MAX;
     while !panel.closed {
+        // Tasklist diagnostics are log-stable tokens (TASKLIST_*); drained
+        // once per tick so bursts collapse into ordered lines.
+        for line in panel.tasklist.take_log() {
+            eprintln!("m0-panel: {line}");
+        }
         panel.apply_pending();
         let now = unix_now();
         // Every redraw, dirty or clock-driven, waits for the compositor to
@@ -163,7 +170,8 @@ fn draw(
     panel.slots[slot].free.store(false, Ordering::SeqCst);
 
     let clock = render::clock_text(now);
-    let pixels = render::paint(w, h, LABEL, &clock);
+    let chips = panel.tasklist.chips();
+    let pixels = render::paint(w, h, LABEL, &clock, &chips);
 
     // Copy exactly one frame worth of bytes into this slot's pool range.
     let n = pixels.len().min(frame_bytes);

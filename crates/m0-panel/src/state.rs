@@ -21,6 +21,8 @@ use wayland_client::globals::GlobalList;
 use wayland_client::protocol::{wl_buffer, wl_output, wl_surface};
 use wayland_client::{Connection, QueueHandle};
 
+use crate::tasklist::TasklistState;
+
 /// Protocol-facing panel state. The main loop polls `dirty`/`closed` and
 /// redraws when the clock second flips or a configure resized the bar.
 #[derive(Debug)]
@@ -56,6 +58,9 @@ pub struct PanelState {
     pub pending_size: Option<(u32, u32)>,
     pub closed: bool,
     pub dirty: bool,
+    /// T4.2: wlr-foreign-toplevel tasklist (hidden+diagnosed when the
+    /// compositor lacks the protocol; see tasklist.rs).
+    pub tasklist: TasklistState,
 }
 
 /// Merge an incoming layer-surface configure into the current size.
@@ -118,6 +123,7 @@ impl PanelState {
             pending_size: None,
             closed: false,
             dirty: true,
+            tasklist: TasklistState::bind(globals, qh),
         })
     }
 

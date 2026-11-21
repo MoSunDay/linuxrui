@@ -1,0 +1,6 @@
+m0-panel: TASKLIST_OK n=0
+m0-panel: TASKLIST_CHANGED n=1
+m0-panel: TASKLIST_CHANGED n=2
+m0-panel: TASKLIST_CHANGED n=1
+Io error: Broken pipe (os error 32)
+m0-panel: roundtrip failed: Backend error: Io error: Broken pipe (os error 32)

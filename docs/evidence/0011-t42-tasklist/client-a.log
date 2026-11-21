@@ -1,0 +1,6 @@
+TOPLEVEL_CLIENT_MAPPED title=M2 WIN ALPHA app_id=org.m0.alpha
+Io error: Broken pipe (os error 32)
+
+thread 'main' (3702830) panicked at crates/m0-panel/src/bin/m2-toplevel-client.rs:201:46:
+event dispatch: Backend(Io(Os { code: 32, kind: BrokenPipe, message: "Broken pipe" }))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
