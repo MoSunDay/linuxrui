@@ -1,0 +1,4 @@
+stage: s2-panel-cold (n=30)
+P50=110.363 ms  P95=128.546 ms
+readiness: first of TASKLIST_OK|SNI_WATCHER_OK log token (proxy lower bound)
+wrapper baseline P50=14.046 ms (not subtracted)

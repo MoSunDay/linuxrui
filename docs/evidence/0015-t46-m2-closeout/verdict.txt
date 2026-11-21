@@ -1,0 +1,29 @@
+# T4.6 M2 closeout harness reruns (2026-11-21, commit 3309afa, debug bins)
+# tasklist segment (sway-headless-m2.sh tasklist)
+PASS
+# sni segment (sway-headless-m2.sh sni)
+PASS
+# menu segment (sway-headless-m2.sh menu)
+PASS
+# notify segment (sway-headless-m2.sh notify)
+#   first attempt: FAIL S3 (ink=0 popup already gone — client-script sleep
+#   gap vs shot window race under shared-host load; S1/S2 and later steps
+#   were passing before the abort). immediate rerun: PASS, full S1-S11.
+PASS
+# T2.2 bar regression (sway-headless-panel.sh)
+PASS
+# numbers stages (scripts/m2-measure.sh, release m0-panel 3363936 B)
+#   s1 panel warm  P50=20.209  P95=24.381   (budget 250/400) PASS
+#   s2 panel cold  P50=110.363 P95=128.546  (budget 600/900) PASS
+#   s3 notify warm P50=70.120  P95=73.149   (no budget row, warm observed)
+#   s4 notify cold P50=164.517 P95=5430.651 (budget 600/900) P50 PASS,
+#     P95 FAIL(host): 28/30 <=455ms; 2 outliers 5431/6093ms = whole-machine
+#     drop_caches I/O contention on shared host; fixed-VM retest = M4 gate
+#     (same deviation class as M1 launcher cold, docs/m1-resource-limits.md)
+#   s5 resident PSS 4282 kB -> 4301 kB after 100-Notify flood (net +19 kB,
+#     budget <=5 MiB) PASS; threads=10; added=12 rate_drop=96 evicted=4
+#   s6 idle 2390 ctxt/60s (~39.8/s, x10 -> 23900/600s labeled; ctxt_switches
+#     proxy, no bpftrace on host; clock 1Hz redraw included; observation)
+# binary/deps: release m0-panel 708184 B (T4.1) -> 3363936 B (+2655752 B =
+#   true linked zbus cost of SNI+DBusMenu+Notifications); launcher probes
+#   byte-identical; Cargo.lock 538 packages unchanged M1->T4.5 (0 new)

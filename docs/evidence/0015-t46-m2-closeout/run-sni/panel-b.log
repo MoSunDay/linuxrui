@@ -1,0 +1,11 @@
+m0-panel: TASKLIST_OK n=0
+m0-panel: SNI_WATCHER_TAKEN
+m0-panel: SNI_ITEM_ADDED n=1
+m0-panel: SNI_ITEM_DISPLAY id=MOCK2
+m0-panel: NOTIFYD_NAME_TAKEN owner=:1.0
+m0-panel: SNI_WATCHER_LOST
+m0-panel: SNI_WATCHER_TAKEOVER
+m0-panel: SNI_ITEM_ADDED n=1
+m0-panel: SNI_ITEM_DISPLAY id=MOCK2
+
+会话已终止，正在杀死 shell...

@@ -1,0 +1,25 @@
+== T4.6 binary + dep closure re-measure (ADR 0009 binary-size row) ==
+date: 2026-11-21T17:34:16+08:00
+commit: 3309afa v0.9.4-t45
+builds: cargo build --release -p <crate> [--features dbus] --locked, fresh this session
+
+[binary sizes, stat -c %s]
+debug/m0-panel   = 80158280 B
+release/m0-panel = 3363936 B
+release/m0-launcher default   = 16277016 B
+release/m0-launcher --features dbus = 16753432 B
+(launcher probe sha256s in launcher-probes.sha256; same-path rebuilds overwrite,
+ so sizes above were captured per-variant right after each build)
+
+[baselines compared]
+release m0-panel @T4.1 (zbus declared but pruned):  708184 B   -> 3363936 B  (+2655752 B, the true linked cost of SNI+DBusMenu+Notifications)
+debug   m0-panel @T4.4 (pre-T4.5):                 72512304 B -> 80158280 B
+release m0-launcher default @M1/T4.1: 16277016 B  -> 16277016 B (byte-identical)
+release m0-launcher dbus    @T4.1:    16753432 B  -> 16753432 B (byte-identical)
+
+[dependency closure]
+m0-panel normal-edge unique packages (cargo tree -p m0-panel --edges normal --prefix none | sort -u | grep -c .): 114
+  (0010 evidence counted 111 with its own method; same lock, see below)
+Cargo.lock package count, grep -c '^name = ':
+  v1.0.0-m1: 538   v0.9.0-t41: 538   v0.9.4-t45: 538   -> 0 new packages across M2
+full trees archived: m0-panel-deptree.txt, workspace-deptree-unique.txt

@@ -1,0 +1,9 @@
+window_s: 60
+ctxt_switches_start: 131
+ctxt_switches_end: 2521
+ctxt_switches_delta_60s: 2390
+extrapolated_600s_x10: 23900 (linear x10 conversion, labeled)
+method: /proc status ctxt_switches (no bpftrace/perf on host)
+periodic_ui: panel clock 1s redraw counted in window (not external)
+scene: panel + 1 SNI item, no windows, no notifications, no input
+threads: Threads:	10

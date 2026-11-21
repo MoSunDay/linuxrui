@@ -1,0 +1,4 @@
+stage: s1-panel-warm (n=30)
+P50=20.209 ms  P95=24.381 ms
+readiness: first of TASKLIST_OK|SNI_WATCHER_OK log token (proxy lower bound)
+wrapper baseline P50=13.313 ms (not subtracted)

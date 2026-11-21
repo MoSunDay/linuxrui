@@ -1,0 +1,74 @@
+== sample 1 ok
+m0-panel: TASKLIST_OK n=0
+== sample 2 ok
+m0-panel: TASKLIST_OK n=0
+== sample 3 ok
+m0-panel: TASKLIST_OK n=0
+== sample 4 ok
+m0-panel: TASKLIST_OK n=0
+== sample 5 ok
+m0-panel: TASKLIST_OK n=0
+== sample 6 ok
+m0-panel: TASKLIST_OK n=0
+== sample 7 ok
+m0-panel: TASKLIST_OK n=0
+== sample 8 ok
+m0-panel: TASKLIST_OK n=0
+== sample 9 ok
+m0-panel: TASKLIST_OK n=0
+== sample 10 ok
+m0-panel: TASKLIST_OK n=0
+== sample 11 ok
+m0-panel: TASKLIST_OK n=0
+== sample 12 ok
+m0-panel: TASKLIST_OK n=0
+== sample 13 ok
+m0-panel: TASKLIST_OK n=0
+== sample 14 ok
+m0-panel: TASKLIST_OK n=0
+== sample 15 ok
+m0-panel: TASKLIST_OK n=0
+== sample 16 ok
+m0-panel: TASKLIST_OK n=0
+m0-panel: SNI_WATCHER_OK name=org.kde.StatusNotifierWatcher host=self
+m0-panel: NOTIFYD_OK name=org.freedesktop.Notifications
+== sample 17 ok
+m0-panel: TASKLIST_OK n=0
+== sample 18 ok
+m0-panel: TASKLIST_OK n=0
+== sample 19 ok
+m0-panel: TASKLIST_OK n=0
+== sample 20 ok
+m0-panel: TASKLIST_OK n=0
+== sample 21 ok
+m0-panel: TASKLIST_OK n=0
+== sample 22 ok
+m0-panel: TASKLIST_OK n=0
+== sample 23 ok
+m0-panel: TASKLIST_OK n=0
+== sample 24 ok
+m0-panel: TASKLIST_OK n=0
+m0-panel: SNI_WATCHER_OK name=org.kde.StatusNotifierWatcher host=self
+m0-panel: NOTIFYD_OK name=org.freedesktop.Notifications
+== sample 25 ok
+m0-panel: TASKLIST_OK n=0
+m0-panel: SNI_WATCHER_OK name=org.kde.StatusNotifierWatcher host=self
+m0-panel: NOTIFYD_OK name=org.freedesktop.Notifications
+== sample 26 ok
+m0-panel: TASKLIST_OK n=0
+m0-panel: SNI_WATCHER_OK name=org.kde.StatusNotifierWatcher host=self
+m0-panel: NOTIFYD_OK name=org.freedesktop.Notifications
+== sample 27 ok
+m0-panel: TASKLIST_OK n=0
+m0-panel: SNI_WATCHER_OK name=org.kde.StatusNotifierWatcher host=self
+m0-panel: NOTIFYD_OK name=org.freedesktop.Notifications
+== sample 28 ok
+m0-panel: TASKLIST_OK n=0
+m0-panel: SNI_WATCHER_OK name=org.kde.StatusNotifierWatcher host=self
+m0-panel: NOTIFYD_OK name=org.freedesktop.Notifications
+== sample 29 ok
+m0-panel: TASKLIST_OK n=0
+== sample 30 ok
+m0-panel: TASKLIST_OK n=0
+m0-panel: SNI_WATCHER_OK name=org.kde.StatusNotifierWatcher host=self
+m0-panel: NOTIFYD_OK name=org.freedesktop.Notifications

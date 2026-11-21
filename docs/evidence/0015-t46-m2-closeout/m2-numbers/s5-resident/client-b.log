@@ -1,0 +1,11 @@
+CLIENT_READY
+CLIENT_SENT id=1
+CLIENT_SENT id=2
+CLIENT_SENT id=4
+CLIENT_SENT id=6
+CLIENT_ECHO FILL_B_DONE
+CLIENT_SIGNAL NotificationClosed id=1 reason=4
+CLIENT_SIGNAL NotificationClosed id=2 reason=4
+CLIENT_SIGNAL NotificationClosed id=3 reason=4
+CLIENT_SIGNAL NotificationClosed id=4 reason=4
+已杀死

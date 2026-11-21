@@ -1,0 +1,2 @@
+stage: s4-notify-cold (n=30) P50=164.517 ms P95=5430.651 ms
+readiness: NOTIFYD_OK log token; GetCapabilities asserted untimed after

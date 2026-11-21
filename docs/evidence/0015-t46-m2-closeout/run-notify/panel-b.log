@@ -1,0 +1,4 @@
+m0-panel: PANEL_MODE mode=notify-only reason=no-compositor
+m0-panel: LIFECYCLE grace-started
+m0-panel: NOTIFYD_NAME_TAKEN owner=:1.1
+m0-panel: LIFECYCLE exit=grace-elapsed

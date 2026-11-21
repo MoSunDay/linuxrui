@@ -1,0 +1,1 @@
+drop_caches=on (echo 3, before every sample, outside timed window)

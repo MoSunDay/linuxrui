@@ -75,3 +75,17 @@ SNI/notifications, re-runs that review"); this ADR runs it.
 - `REACTIVATE_*`/`GRACE_*` constants are the only tuning surface;
   changing them requires editing this ADR's status note (§9.2-style
   budget discipline).
+
+## Status note (T4.6 binary-size re-measure, 2026-11-21)
+
+The promised re-run of the binary-size row happened at `v0.9.4-t45`/T4.6
+(raw data `docs/evidence/0015-t46-m2-closeout/m2-numbers/binary-deps.txt`):
+
+- release `m0-panel`: 708,184 B -> **3,363,936 B** (+2,655,752 B) — the
+  true linked cost of SNI + DBusMenu + Notifications now that zbus is
+  referenced, exactly the "lands with T4.3–T4.5 wiring" case above.
+- launcher probes byte-identical (16,277,016 / 16,753,432 B; sha256
+  archived) and `Cargo.lock` stays at 538 packages from M1 through T4.5
+  (zero new dependency packages across M2).
+- No review trigger: the panel delta is explained by the new features
+  (zbus closure + popup/input wiring), no new crates entered the tree.

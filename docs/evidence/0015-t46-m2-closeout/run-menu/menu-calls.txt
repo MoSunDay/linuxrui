@@ -1,0 +1,2 @@
+REGISTER ok=true service=org.m0.mock.sni.p36500/StatusNotifierItem
+MENU_EVENT id=20 event=clicked
