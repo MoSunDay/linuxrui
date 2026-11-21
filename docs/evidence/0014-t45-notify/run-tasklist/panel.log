@@ -1,0 +1,9 @@
+m0-panel: TASKLIST_OK n=0
+m0-panel: SNI_DISABLED reason=no-session-bus
+m0-panel: MENU_DISABLED reason=no-session-bus
+m0-panel: NOTIFYD_DISABLED reason=no-session-bus
+m0-panel: TASKLIST_CHANGED n=1
+m0-panel: TASKLIST_CHANGED n=2
+m0-panel: TASKLIST_CHANGED n=1
+
+会话已终止，正在杀死 shell...

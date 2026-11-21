@@ -1,0 +1,2 @@
+REGISTER ok=true service=org.m0.mock.sni.p4076888/StatusNotifierItem
+REGISTER ok=true service=org.m0.mock.sni.p4076888/StatusNotifierItem

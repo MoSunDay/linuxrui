@@ -1,0 +1,10 @@
+m0-panel: TASKLIST_OK n=0
+m0-panel: SNI_WATCHER_OK name=org.kde.StatusNotifierWatcher host=self
+m0-panel: NOTIFYD_OK name=org.freedesktop.Notifications
+m0-panel: SNI_ITEM_ADDED n=1
+m0-panel: SNI_ITEM_DISPLAY id=MOCKT
+m0-panel: SNI_ITEM_REMOVED name=org.m0.mock.sni.p4076688 paths=1
+m0-panel: SNI_ITEM_ADDED n=1
+m0-panel: SNI_ITEM_DISPLAY id=MOCK2
+m0-panel: SNI_HOST_REGISTERED by=org.m0.tray.4076913
+已终止

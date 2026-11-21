@@ -2407,6 +2407,8 @@ dependencies = [
 name = "m0-panel"
 version = "0.1.0"
 dependencies = [
+ "desktop-entry",
+ "launch-core",
  "smithay-client-toolkit",
  "wayland-client",
  "wayland-protocols",

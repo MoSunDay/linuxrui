@@ -18,6 +18,25 @@ use wayland_client::QueueHandle;
 
 use crate::state::{BufferSlot, PanelState};
 
+/// Where a popup sits below the bar (T4.4 menus pin under their tray
+/// chip; T4.5 notifications pin to the right edge).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Placement {
+    /// Top|LEFT pinned `x` logical pixels from the output's left edge.
+    BelowChip { x: u32 },
+    /// Top|RIGHT pinned to the output's right edge.
+    BelowRightEdge,
+}
+
+impl Placement {
+    fn namespace(self) -> &'static str {
+        match self {
+            Placement::BelowChip { .. } => "m0-menu",
+            Placement::BelowRightEdge => "m0-notify",
+        }
+    }
+}
+
 /// A mapped menu popup. `draw` refuses until the compositor echoed the
 /// initial configure (layer-shell requires the ack before attach), and
 /// `closed` mirrors a server-side close the main loop must honor.
@@ -44,7 +63,7 @@ impl PopupSurface {
         layer_shell: &LayerShell,
         shm: &Shm,
         qh: &QueueHandle<PanelState>,
-        chip_x: u32,
+        placement: Placement,
         bar_height: u32,
         size: (u32, u32),
     ) -> Result<Self, String> {
@@ -53,13 +72,23 @@ impl PopupSurface {
             qh,
             surface.clone(),
             Layer::Top,
-            Some("m0-menu"),
+            Some(placement.namespace()),
             None,
         );
-        layer.set_anchor(Anchor::TOP | Anchor::LEFT);
+        let (anchor, margin) = match placement {
+            Placement::BelowChip { x } => (
+                Anchor::TOP | Anchor::LEFT,
+                (bar_height as i32, 0, 0, x as i32),
+            ),
+            Placement::BelowRightEdge => {
+                (Anchor::TOP | Anchor::RIGHT, (bar_height as i32, 0, 0, 0))
+            }
+        };
+        layer.set_anchor(anchor);
         layer.set_exclusive_zone(-1);
         layer.set_keyboard_interactivity(KeyboardInteractivity::None);
-        layer.set_margin(bar_height as i32, 0, 0, chip_x as i32);
+        // set_margin(top, right, bottom, left).
+        layer.set_margin(margin.0, margin.1, margin.2, margin.3);
         layer.set_size(size.0, size.1);
         surface.commit();
         let pool = RawPool::new(64 * 1024, shm).map_err(|e| format!("popup pool: {e}"))?;

@@ -1,0 +1,8 @@
+m0-panel: PANEL_MODE mode=notify-only reason=no-compositor
+m0-panel: LIFECYCLE grace-started
+m0-panel: NOTIFYD_OK name=org.freedesktop.Notifications
+m0-panel: NOTIFY_ADDED id=1
+m0-panel: LIFECYCLE exit-revoked
+m0-panel: NOTIFY_EXPIRED id=1
+m0-panel: LIFECYCLE grace-started
+m0-panel: LIFECYCLE exit=grace-elapsed

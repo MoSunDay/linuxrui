@@ -1,0 +1,12 @@
+# T4.5 harness verdicts (final stdout lines, 2026-11-21)
+# notify segment (sway-headless-m2.sh notify; m2-cursor virtual pointer,
+# m2-notify-client scripted caller, busctl one-shot senders)
+PASS
+# tasklist regression (sway-headless-m2.sh tasklist)
+PASS
+# sni regression (sway-headless-m2.sh sni)
+PASS
+# menu regression (sway-headless-m2.sh menu)
+PASS
+# T2.2 bar regression (sway-headless-panel.sh)
+PASS

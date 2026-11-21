@@ -16,9 +16,8 @@ use wayland_client::Connection;
 
 mod render;
 mod state;
-// T4.1 pure decision layer; the event loop wires it with the
-// Notifications service in T4.5 (ADR 0009). Unit-tested standalone.
-#[allow(dead_code, reason = "wired into the loop by T4.5 notifications")]
+// T4.1 pure decision layer, wired into the loop by T4.5 notifications
+// (ADR 0009): the grace/exit tokens below are its log surface.
 mod lifecycle;
 // T4.2: wlr-foreign-toplevel tasklist (model + protocol adapter).
 mod tasklist;
@@ -30,6 +29,12 @@ mod sni_model;
 mod dbusmenu;
 mod menu_model;
 mod popup;
+// T4.5: Notifications service — pure bounded store, bus glue, the
+// interface implementation and desktop-entry action activation.
+mod notify_launch;
+mod notify_model;
+mod notifyd;
+mod notifyd_iface;
 
 use state::{BufferSlot, PanelState};
 
@@ -45,11 +50,17 @@ const TICK: Duration = Duration::from_millis(50);
 
 const HELP_TEXT: &str = "m0-panel - layer-shell top bar for the M0 desktop prototype
 
-Usage: m0-panel
+Usage: m0-panel [--notify-only]
 
 Connects to the Wayland compositor from $WAYLAND_DISPLAY/$XDG_RUNTIME_DIR and
 maps a Top layer surface named m0-panel: launcher label on the left, UTC clock
-on the right, Xfce-blue accent along the bottom edge.
+on the right, Xfce-blue accent along the bottom edge. The process also owns
+org.freedesktop.Notifications on the session bus (a taken name degrades to a
+diagnostic, never a grab) and shows a bounded notification popup.
+
+--notify-only  serve Notifications without a compositor connection and
+               grace-exit once the queue is empty (ADR 0009); without a
+               compositor the panel degrades to this mode on its own.
 ";
 
 fn unix_now() -> u64 {
@@ -60,9 +71,28 @@ fn unix_now() -> u64 {
 }
 
 fn main() -> ExitCode {
-    if env::args().any(|a| a == "--help" || a == "-h") {
-        print!("{HELP_TEXT}");
-        return ExitCode::SUCCESS;
+    let mut notify_only = false;
+    for a in env::args().skip(1) {
+        match a.as_str() {
+            "--help" | "-h" => {
+                print!("{HELP_TEXT}");
+                return ExitCode::SUCCESS;
+            }
+            "--notify-only" => notify_only = true,
+            other => {
+                eprintln!("m0-panel: unexpected argument '{other}'; try --help");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    if notify_only {
+        return match run_notify_only() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(msg) => {
+                eprintln!("m0-panel: {msg}");
+                ExitCode::FAILURE
+            }
+        };
     }
     match run() {
         Ok(()) => ExitCode::SUCCESS,
@@ -74,9 +104,16 @@ fn main() -> ExitCode {
 }
 
 fn run() -> Result<(), String> {
-    let conn = Connection::connect_to_env().map_err(|e| {
-        format!("could not connect to a Wayland compositor ({e}); verify $WAYLAND_DISPLAY/$XDG_RUNTIME_DIR")
-    })?;
+    // ADR 0009 #4: the single entry picks its mode from compositor
+    // reachability — bus activation without a seat degrades to
+    // notify-only instead of refusing service.
+    let reachable = Connection::connect_to_env().ok();
+    let mode = lifecycle::mode_for_start(reachable.is_some());
+    let conn = match (mode, reachable) {
+        (lifecycle::Mode::Panel, Some(conn)) => conn,
+        (lifecycle::Mode::NotifyOnly, _) => return run_notify_only(),
+        (lifecycle::Mode::Panel, None) => return run_notify_only(),
+    };
     let (globals, mut event_queue) = registry_queue_init::<PanelState>(&conn)
         .map_err(|e| format!("registry roundtrip failed: {e}"))?;
     let qh = event_queue.handle();
@@ -103,6 +140,17 @@ fn run() -> Result<(), String> {
     let mut pending: Option<(menu_model::MenuAnchor, u32)> = None;
     let mut popup_dirty = false;
 
+    // T4.5: Notifications worker + lifecycle wiring (ADR 0009 #2/#4).
+    // Panel mode is resident: the step() events below keep the same
+    // tokens that carry the notify-only grace exit in run_notify_only.
+    let notifyd = notifyd::spawn();
+    let mut notify_view: Option<Arc<notify_model::NotifyView>> = None;
+    let mut notify_hover: Option<usize> = None;
+    let mut notify_popup_dirty = false;
+    let mut phase = lifecycle::Phase::Panel;
+    let mut last_busy = false;
+    let mut lifecycle_now = std::time::Instant::now();
+
     let mut drawn_second = u64::MAX;
     while !panel.closed {
         // Tasklist diagnostics are log-stable tokens (TASKLIST_*); drained
@@ -119,6 +167,11 @@ fn run() -> Result<(), String> {
         }
         // T4.4 menu diagnostics (MENU_*): same drain-then-log convention.
         for line in menu_handle.drain_log() {
+            eprintln!("m0-panel: {line}");
+        }
+        // T4.5 notification diagnostics (NOTIFY_*/LIFECYCLE): same
+        // drain-then-log convention.
+        for line in notifyd.drain_log() {
             eprintln!("m0-panel: {line}");
         }
         // Fetch replies whose generation still matches open the popup at
@@ -138,7 +191,7 @@ fn run() -> Result<(), String> {
                                 &panel.shell,
                                 &panel.shm,
                                 &qh,
-                                chip_x,
+                                popup::Placement::BelowChip { x: chip_x },
                                 PANEL_HEIGHT,
                                 size,
                             ) {
@@ -178,7 +231,40 @@ fn run() -> Result<(), String> {
             for s in &samples {
                 let (x, y) = (s.x.max(0.0) as u32, s.y.max(0.0) as u32);
                 match s.target {
-                    state::PointerTarget::Popup => match s.kind {
+                    state::PointerTarget::Notify => match s.kind {
+                        state::SampleKind::Enter | state::SampleKind::Motion => {
+                            if let Some(v) = &notify_view {
+                                let hover = render::notify_action_at(v, s.y);
+                                if hover != notify_hover {
+                                    notify_hover = hover;
+                                    notify_popup_dirty = true;
+                                }
+                            }
+                        }
+                        state::SampleKind::Press => {
+                            // A press on the popup either invokes an
+                            // action row or dismisses; any open tray
+                            // menu closes with it.
+                            menu.close();
+                            if let Some(v) = &notify_view {
+                                match render::notify_action_at(v, s.y)
+                                    .and_then(|row| v.actions.get(row))
+                                {
+                                    Some((key, _)) => {
+                                        notifyd.request(notifyd::UserAction::Invoke {
+                                            id: v.id,
+                                            key: key.clone(),
+                                        })
+                                    }
+                                    None => {
+                                        notifyd.request(notifyd::UserAction::Dismiss { id: v.id })
+                                    }
+                                }
+                            }
+                        }
+                        _ => {}
+                    },
+                    state::PointerTarget::Menu => match s.kind {
                         state::SampleKind::Enter | state::SampleKind::Motion => {
                             if menu.is_open() {
                                 let before = menu.hover();
@@ -226,6 +312,119 @@ fn run() -> Result<(), String> {
                 pending = Some((a, x));
             }
         }
+        // T4.5 notification popup reconcile: the worker's snapshot
+        // drives a Top|RIGHT popup of exactly the view's size; a view
+        // change recreates it only when the size changed (no flicker).
+        if notifyd.take_dirty() {
+            notify_view = if notifyd.serving() {
+                notifyd.view()
+            } else {
+                None // name taken: diagnostics only, never a popup
+            };
+            match &notify_view {
+                Some(v) => {
+                    let size = render::notify_size(v);
+                    let needs_new = panel
+                        .notify_popup
+                        .as_ref()
+                        .is_none_or(|p| p.closed || p.size != size);
+                    if needs_new {
+                        if let Some(p) = panel.notify_popup.take() {
+                            p.destroy();
+                        }
+                        match popup::PopupSurface::new(
+                            &panel.compositor,
+                            &panel.shell,
+                            &panel.shm,
+                            &qh,
+                            popup::Placement::BelowRightEdge,
+                            PANEL_HEIGHT,
+                            size,
+                        ) {
+                            Ok(p) => {
+                                panel.notify_popup = Some(p);
+                                notify_popup_dirty = true;
+                            }
+                            Err(e) => {
+                                eprintln!("m0-panel: NOTIFY_POPUP_FAILED reason={e}")
+                            }
+                        }
+                    } else {
+                        notify_popup_dirty = true;
+                    }
+                    notify_hover = None;
+                }
+                None => {
+                    if let Some(p) = panel.notify_popup.take() {
+                        p.destroy();
+                    }
+                    notify_popup_dirty = false;
+                }
+            }
+        }
+        if panel.notify_popup.as_ref().is_some_and(|p| p.closed) {
+            if let Some(p) = panel.notify_popup.take() {
+                p.destroy();
+            }
+            notify_popup_dirty = false;
+        }
+        if panel
+            .notify_popup
+            .as_mut()
+            .is_some_and(|p| p.apply_pending())
+        {
+            notify_popup_dirty = true;
+        }
+        if notify_popup_dirty {
+            let painted = panel.notify_popup.as_mut().map(|p| match &notify_view {
+                Some(v) => p.draw(
+                    &qh,
+                    &render::notify_paint(p.size.0, p.size.1, v, notify_hover),
+                ),
+                None => Ok(false),
+            });
+            match painted {
+                Some(Ok(true)) => notify_popup_dirty = false,
+                Some(Ok(false)) => {} // buffer busy: retry next tick
+                Some(Err(e)) => {
+                    eprintln!("m0-panel: NOTIFY_POPUP_DRAW_FAILED reason={e}");
+                    notify_popup_dirty = false;
+                }
+                None => notify_popup_dirty = false,
+            }
+        }
+        // T4.5 lifecycle: panel mode absorbs work events (resident); the
+        // tokens only ever fire here for disconnect (断连即退出).
+        let busy = notifyd.busy();
+        let dt = lifecycle_now.elapsed();
+        lifecycle_now = std::time::Instant::now();
+        let mut events = vec![lifecycle::Event::Tick(dt)];
+        if busy != last_busy {
+            last_busy = busy;
+            events.push(if busy {
+                lifecycle::Event::WorkArrived
+            } else {
+                lifecycle::Event::WorkDrained
+            });
+        }
+        for ev in events {
+            let t = lifecycle::step(phase, ev);
+            for eff in &t.effects {
+                eprintln!("m0-panel: LIFECYCLE {}", lifecycle::effect_token(eff));
+            }
+            phase = t.phase;
+        }
+        if notifyd.take_bus_lost() {
+            let t = lifecycle::step(phase, lifecycle::Event::Disconnected);
+            for eff in &t.effects {
+                eprintln!("m0-panel: LIFECYCLE {}", lifecycle::effect_token(eff));
+            }
+            return Err("session bus lost".to_string());
+        }
+        if let lifecycle::Phase::Exited(reason) = phase {
+            eprintln!("m0-panel: LIFECYCLE exit={}", reason.token());
+            return Ok(());
+        }
         // A server-closed popup closes the menu; a closed menu unmaps its
         // popup — unless a fetch is still in flight (begin_open keeps
         // the menu "closed" until its reply lands).
@@ -272,12 +471,78 @@ fn run() -> Result<(), String> {
         // starved in the kernel buffer and the bar froze after its first
         // frame (T2.3 probe finding). The sync makes the roundtrip return
         // promptly; the bar's 50ms cadence is unaffected.
-        event_queue
-            .roundtrip(&mut panel)
-            .map_err(|e| format!("roundtrip failed: {e}"))?;
+        if let Err(e) = event_queue.roundtrip(&mut panel) {
+            let t = lifecycle::step(phase, lifecycle::Event::Disconnected);
+            for eff in &t.effects {
+                eprintln!("m0-panel: LIFECYCLE {}", lifecycle::effect_token(eff));
+            }
+            return Err(format!("roundtrip failed: {e}"));
+        }
         thread::sleep(TICK);
     }
+    // The compositor closed the bar (or the session ended): an external
+    // shutdown of this instance — the supervisor may restart it through
+    // the same single entry with the bounded backoff.
+    let t = lifecycle::step(phase, lifecycle::Event::ShutdownRequested);
+    for eff in &t.effects {
+        eprintln!("m0-panel: LIFECYCLE {}", lifecycle::effect_token(eff));
+    }
     Ok(())
+}
+
+/// Notify-only mode (ADR 0009 #4): no compositor, one Notifications
+/// worker, the same lifecycle step() and tokens. Queue empty + no
+/// pending action → grace window → exit; a request during the window
+/// revokes it; disconnect outranks everything.
+fn run_notify_only() -> Result<(), String> {
+    eprintln!("m0-panel: PANEL_MODE mode=notify-only reason=no-compositor");
+    let notifyd = notifyd::spawn();
+    let mut phase = lifecycle::Phase::Serving;
+    // Seeded busy so the first idle observation emits WorkDrained: a
+    // notify-only start that never owns the name (or never serves a
+    // notification) still runs the grace clock and exits instead of
+    // idling forever (ADR 0009: bus-activated daemon exits when idle).
+    let mut last_busy = true;
+    let mut last = std::time::Instant::now();
+    loop {
+        for line in notifyd.drain_log() {
+            eprintln!("m0-panel: {line}");
+        }
+        let busy = notifyd.busy();
+        let dt = last.elapsed();
+        last = std::time::Instant::now();
+        let mut events = vec![lifecycle::Event::Tick(dt)];
+        if busy != last_busy {
+            last_busy = busy;
+            events.push(if busy {
+                lifecycle::Event::WorkArrived
+            } else {
+                lifecycle::Event::WorkDrained
+            });
+        }
+        for ev in events {
+            let t = lifecycle::step(phase, ev);
+            for eff in &t.effects {
+                // Exit is announced once, by the Exited branch below.
+                if !matches!(eff, lifecycle::Effect::Exit(_)) {
+                    eprintln!("m0-panel: LIFECYCLE {}", lifecycle::effect_token(eff));
+                }
+            }
+            phase = t.phase;
+        }
+        if notifyd.take_bus_lost() {
+            let t = lifecycle::step(phase, lifecycle::Event::Disconnected);
+            for eff in &t.effects {
+                eprintln!("m0-panel: LIFECYCLE {}", lifecycle::effect_token(eff));
+            }
+            return Ok(());
+        }
+        if let lifecycle::Phase::Exited(reason) = phase {
+            eprintln!("m0-panel: LIFECYCLE exit={}", reason.token());
+            return Ok(());
+        }
+        thread::sleep(TICK);
+    }
 }
 
 /// Pure redraw gate: something must be due (dirty state or a clock flip)

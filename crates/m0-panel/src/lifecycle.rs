@@ -110,6 +110,16 @@ pub enum Effect {
     Exit(ExitReason),
 }
 
+/// Log-stable token for one effect (ADR 0009 #2: the harness greps
+/// `grace-started` / `exit-revoked` / `exit=<reason>`).
+pub fn effect_token(effect: &Effect) -> String {
+    match effect {
+        Effect::GraceStarted => "grace-started".to_string(),
+        Effect::ExitRevoked => "exit-revoked".to_string(),
+        Effect::Exit(reason) => format!("exit={}", reason.token()),
+    }
+}
+
 /// One pure transition: new phase plus the effects to announce.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Transition {

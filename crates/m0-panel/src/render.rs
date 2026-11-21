@@ -399,6 +399,139 @@ pub fn menu_paint(width: u32, height: u32, items: &[MenuItem], hover: Option<usi
     buf
 }
 
+/// Greedy word-wrap for the notification body (bounded by the caller's
+/// line cap). Lines are slices of `text`; a word wider than the popup
+/// sits alone and clips at the buffer bounds.
+fn wrap_words(text: &str, max_w: u32, scale: u32) -> Vec<&str> {
+    let mut lines: Vec<&str> = Vec::new();
+    let mut current: &str = "";
+    for word in text.split_whitespace() {
+        if current.is_empty() {
+            current = word;
+            continue;
+        }
+        // Candidate spans from the start of `current` to the end of
+        // `word` in the original text (original spacing included), so
+        // the measured width matches what a drawn slice would occupy.
+        let span_start = current.as_ptr() as usize;
+        let span_end = word.as_ptr() as usize + word.len();
+        let candidate =
+            &text[span_start - text.as_ptr() as usize..span_end - text.as_ptr() as usize];
+        if text_width(candidate, scale).unwrap_or(u32::MAX) <= max_w {
+            current = candidate;
+        } else {
+            lines.push(current);
+            current = word;
+        }
+    }
+    if !current.is_empty() {
+        lines.push(current);
+    }
+    lines
+}
+
+/// Layout math shared by `notify_size`, `notify_paint` and the popup
+/// hit-testing: (height, body_lines, actions_y0).
+pub fn notify_layout(view: &NotifyView) -> (u32, u32, u32) {
+    let body_w = NOTIFY_W - 2 * NOTIFY_PAD_H;
+    let lines = wrap_words(&view.body, body_w, 2)
+        .len()
+        .min(NOTIFY_MAX_BODY_LINES as usize) as u32;
+    let actions_y0 =
+        NOTIFY_PAD_V + NOTIFY_SUMMARY_H + NOTIFY_GAP + lines * NOTIFY_BODY_LINE_H + NOTIFY_GAP;
+    let height = actions_y0 + view.actions.len() as u32 * NOTIFY_ACTION_H + NOTIFY_PAD_V;
+    (
+        height.max(NOTIFY_SUMMARY_H + 2 * NOTIFY_PAD_V),
+        lines,
+        actions_y0,
+    )
+}
+
+/// Popup size for a notification snapshot (fixed width, bounded height).
+pub fn notify_size(view: &NotifyView) -> (u32, u32) {
+    (NOTIFY_W, notify_layout(view).0)
+}
+
+/// Which action row a popup-local y belongs to (None = dismiss zone).
+pub fn notify_action_at(view: &NotifyView, y: f64) -> Option<usize> {
+    let (_, _, actions_y0) = notify_layout(view);
+    if y < actions_y0 as f64 {
+        return None;
+    }
+    let row = ((y - actions_y0 as f64) / NOTIFY_ACTION_H as f64) as u32;
+    if row < view.actions.len() as u32 {
+        Some(row as usize)
+    } else {
+        None
+    }
+}
+
+/// Render the notification popup (T4.5): BG card with a 1px ACCENT
+/// border, summary in TEXT at scale 3, body lines in TEXT at scale 2,
+/// action rows DIM with an ACCENT band when hovered.
+pub fn notify_paint(width: u32, height: u32, view: &NotifyView, hover: Option<usize>) -> Vec<u8> {
+    let mut buf = vec![0u8; (width * height * 4) as usize];
+    fill(&mut buf, width, height, BG);
+    for x in 0..width {
+        for y in 0..height {
+            if x == 0 || y == 0 || x == width - 1 || y == height - 1 {
+                set(&mut buf, width, x, y, ACCENT);
+            }
+        }
+    }
+    draw_text(
+        &mut buf,
+        width,
+        height,
+        &view.summary,
+        NOTIFY_PAD_H,
+        NOTIFY_PAD_V,
+        3,
+        TEXT,
+    );
+    let (_, _, actions_y0) = notify_layout(view);
+    let body_w = NOTIFY_W - 2 * NOTIFY_PAD_H;
+    for (i, line) in wrap_words(&view.body, body_w, 2)
+        .iter()
+        .take(NOTIFY_MAX_BODY_LINES as usize)
+        .enumerate()
+    {
+        draw_text(
+            &mut buf,
+            width,
+            height,
+            line,
+            NOTIFY_PAD_H,
+            NOTIFY_PAD_V + NOTIFY_SUMMARY_H + NOTIFY_GAP + i as u32 * NOTIFY_BODY_LINE_H,
+            2,
+            TEXT,
+        );
+    }
+    for (row, (_, label)) in view.actions.iter().enumerate() {
+        let y0 = actions_y0 + row as u32 * NOTIFY_ACTION_H;
+        if hover == Some(row) {
+            for y in y0..y0 + NOTIFY_ACTION_H {
+                for x in 1..width - 1 {
+                    set(&mut buf, width, x, y, ACCENT);
+                }
+            }
+        }
+        let ink = if hover == Some(row) { TEXT } else { DIM };
+        let text_top = y0 + (NOTIFY_ACTION_H - 7 * 2) / 2;
+        draw_text(
+            &mut buf,
+            width,
+            height,
+            label,
+            NOTIFY_PAD_H,
+            text_top,
+            2,
+            ink,
+        );
+    }
+    buf
+}
+
 /// Current UTC wall clock as "HH:MM:SS UTC" (the host runs UTC; see the
 /// m0-prototype clock for the same convention).
 pub fn clock_text(unix_secs: u64) -> String {
@@ -408,6 +541,10 @@ pub fn clock_text(unix_secs: u64) -> String {
 }
 
 use crate::menu_model::MenuItem;
+use crate::notify_model::{
+    NotifyView, NOTIFY_ACTION_H, NOTIFY_BODY_LINE_H, NOTIFY_GAP, NOTIFY_MAX_BODY_LINES,
+    NOTIFY_PAD_H, NOTIFY_PAD_V, NOTIFY_SUMMARY_H, NOTIFY_W,
+};
 
 #[cfg(test)]
 mod tests {

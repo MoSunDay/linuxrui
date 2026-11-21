@@ -71,6 +71,8 @@ pub struct PanelState {
     pub pointer_log: Vec<PointerSample>,
     /// T4.4: menu popup surface, when a menu is open.
     pub popup: Option<crate::popup::PopupSurface>,
+    /// T4.5: notification popup surface, when a notification shows.
+    pub notify_popup: Option<crate::popup::PopupSurface>,
     /// T4.4: the layer-shell global the popup is created from.
     pub shell: LayerShell,
 }
@@ -79,7 +81,10 @@ pub struct PanelState {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PointerTarget {
     Bar,
-    Popup,
+    /// The tray-menu popup (T4.4).
+    Menu,
+    /// The notification popup (T4.5).
+    Notify,
     Other,
 }
 
@@ -168,6 +173,7 @@ impl PanelState {
             pointer: None,
             pointer_log: Vec::new(),
             popup: None,
+            notify_popup: None,
             shell: layer_shell,
         })
     }
@@ -195,9 +201,14 @@ impl PanelState {
 impl LayerShellHandler for PanelState {
     fn closed(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, layer: &LayerSurface) {
         if layer != &self.layer {
-            // The popup's surface: unmap request honored, the menu
-            // state machine closes with it.
+            // A popup's surface: unmap request honored, the owning
+            // state closes with it.
             if let Some(p) = self.popup.as_mut() {
+                if layer == &p.layer {
+                    p.closed = true;
+                }
+            }
+            if let Some(p) = self.notify_popup.as_mut() {
                 if layer == &p.layer {
                     p.closed = true;
                 }
@@ -216,12 +227,24 @@ impl LayerShellHandler for PanelState {
         _serial: u32,
     ) {
         if layer != &self.layer {
-            // Popup echo: exact sizes; zero dims echo nothing sane.
+            // Popup echoes: exact sizes; zero dims echo nothing sane.
+            let mut routed = false;
             if let Some(p) = self.popup.as_mut() {
                 if layer == &p.layer {
                     let (w, h) = configure.new_size;
                     if w > 0 && h > 0 {
                         p.pending_size = Some((w, h));
+                    }
+                    routed = true;
+                }
+            }
+            if !routed {
+                if let Some(p) = self.notify_popup.as_mut() {
+                    if layer == &p.layer {
+                        let (w, h) = configure.new_size;
+                        if w > 0 && h > 0 {
+                            p.pending_size = Some((w, h));
+                        }
                     }
                 }
             }
@@ -425,7 +448,13 @@ impl PointerHandler for PanelState {
                 .as_ref()
                 .is_some_and(|p| event.surface == p.surface)
             {
-                PointerTarget::Popup
+                PointerTarget::Menu
+            } else if self
+                .notify_popup
+                .as_ref()
+                .is_some_and(|p| event.surface == p.surface)
+            {
+                PointerTarget::Notify
             } else {
                 PointerTarget::Other
             };

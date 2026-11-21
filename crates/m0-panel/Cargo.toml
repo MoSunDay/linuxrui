@@ -24,6 +24,11 @@ wayland-protocols-wlr = { workspace = true, default-features = false, features =
 wayland-protocols = { workspace = true, default-features = false, features = [
     "client",
 ] }
+# T4.5 action→app activation: the notification `default` action launches
+# the hinted application through the same planning path as the launcher
+# (workspace crates; no new external packages).
+desktop-entry = { path = "../desktop-entry" }
+launch-core = { path = "../launch-core" }
 
 # T4.2 harness client: a deterministic xdg toplevel the tasklist can track.
 [[bin]]
@@ -39,3 +44,10 @@ path = "src/bin/m2-cursor.rs"
 [[bin]]
 name = "m2-sni-item"
 path = "src/bin/m2-sni-item.rs"
+
+# T4.5 harness client: a scripted org.freedesktop.Notifications caller
+# (one stable sender connection per process).
+[[bin]]
+name = "m2-notify-client"
+path = "src/bin/m2-notify-client.rs"
+

@@ -2,7 +2,8 @@
 # M2 harness segments (task-per-segment; sway-headless-panel.sh keeps the
 # M1/T2.2 bar regression, this script carries the M2 acceptance flows).
 #
-# Usage: sway-headless-m2.sh <segment> <panel-bin> <client-bin> <outdir> [sni-item-bin]
+# Usage: sway-headless-m2.sh <segment> <panel-bin> <client-bin> <outdir> [extra-bin]
+#   (menu: extra-bin = m2-sni-item; notify: extra-bin = m2-notify-client)
 # Segments:
 #   tasklist   T4.2: wlr-foreign-toplevel adapter — appearance/disappearance,
 #             chip pixels, geometry reconfigure, output hot-plug.
@@ -12,6 +13,11 @@
 #   menu       T4.4: DBusMenu subset — tray-chip press opens the popup
 #             (pixels + MENU_OPENED), hover band paints, disabled rows
 #             refuse clicks, activation reaches the mock's Event.
+#   notify     T4.5: org.freedesktop.Notifications — popup pixels,
+#             action invoke + desktop-entry activation, same/foreign
+#             sender replace/close, truncation, flood + eviction,
+#             expiry, name-conflict notify-only grace exit, crash
+#             reactivation on a second bus.
 # Requires: sway, swaymsg, grim, python3 with PIL, root (m0run) like the
 # other headless scripts.
 set -euo pipefail
@@ -68,11 +74,14 @@ fi
 
 cleanup() {
   kill "${PANEL_PID:-0}" "${PANEL_B_PID:-0}" "${ITEM_PID:-0}" \
-    "${ITEM2_PID:-0}" "${DBUS_PID:-0}" "${CLI1_PID:-0}" "${CLI2_PID:-0}" \
+    "${ITEM2_PID:-0}" "${DBUS_PID:-0}" "${DBUS2_PID:-0}" "${CLI1_PID:-0}" \
+    "${CLI2_PID:-0}" "${NCA_PID:-0}" "${NCB_PID:-0}" \
     "${CURSOR_PID:-0}" 2>/dev/null || true
   pkill -u "$USR" -x "pa$$" 2>/dev/null || true
   pkill -u "$USR" -x "pb$$" 2>/dev/null || true
   pkill -u "$USR" -x "itm$$" 2>/dev/null || true
+  pkill -u "$USR" -x "nca$$" 2>/dev/null || true
+  pkill -u "$USR" -x "ncb$$" 2>/dev/null || true
   as_user swaymsg -q exit 2>/dev/null || true
   sleep 1
   rm -rf "$RUN"
@@ -86,151 +95,9 @@ for _ in $(seq 1 150); do [ -S "$SOCK" ] && break; sleep 0.1; done
 WL_SOCK=$(ls "$XDG" | grep -m1 '^wayland-' || true)
 [ -n "$WL_SOCK" ] || { echo "no wayland socket" | tee -a "$OUTDIR/summary.txt"; exit 1; }
 
-wait_log() { # wait_log <pattern> <file> <tries>
-  local pat=$1 file=$2 tries=${3:-60}
-  for _ in $(seq 1 "$tries"); do
-    grep -q "$pat" "$file" 2>/dev/null && return 0
-    sleep 0.25
-  done
-  return 1
-}
-
-wait_log_count() { # wait_log_count <pattern> <file> <min-count> <tries>
-  local pat=$1 file=$2 want=$3 tries=${4:-60}
-  for _ in $(seq 1 "$tries"); do
-    [ "$(grep -c "$pat" "$file" 2>/dev/null || echo 0)" -ge "$want" ] && return 0
-    sleep 0.25
-  done
-  return 1
-}
-
-shot() { # shot <name>
-  as_user grim -o HEADLESS-1 "$OUTDIR/$1.png" 2>>"$OUTDIR/sway.log"
-}
-
-# Chip-zone audit: the strip between the fixed label (~x 430) and the clock
-# (~x w-190). expect=none  -> zone must be empty; expect=chips -> chip ink
-# present; expect=chips_underline -> ink plus the accent underline of the
-# activated window.
-audit_chips() { # audit_chips <png> <none|chips|chips_underline>
-  python3 - "$1" "$2" "$PANEL_H" <<'PY'
-import sys
-from PIL import Image
-png, expect, panel_h = sys.argv[1], sys.argv[2], int(sys.argv[3])
-im = Image.open(png).convert("RGB")
-w, h = im.size
-text, dim, accent, bg = (232,234,240), (140,145,155), (54,104,158), (22,24,29)
-def near(c, ref, tol=28):
-    return all(abs(a-b) <= tol for a, b in zip(c, ref))
-zx0, zx1 = 430, max(441, w - 190)
-ink = under = 0
-for y in range(4, panel_h - 4):
-    for x in range(zx0, zx1, 2):
-        c = im.getpixel((x, y))
-        if near(c, text) or near(c, dim):
-            ink += 1
-        if y >= panel_h - 6 and near(c, accent):
-            under += 1
-if expect == "none":
-    checks = {"zone_empty": ink < 10 and under < 10}
-elif expect == "chips":
-    checks = {"chip_ink": ink > 40}
-else:
-    checks = {"chip_ink": ink > 40, "underline": under > 10}
-verdict = "pass" if all(checks.values()) else "fail"
-print(verdict + ":" + ",".join(f"{k}={v}" for k, v in checks.items()) + f",ink={ink},under={under}")
-PY
-}
-
-# Tray-zone audit (T4.3): SNI chips render in ACCENT ink, so the count of
-# near-ACCENT pixels in the chip text rows is the presence probe. No
-# tasklist windows exist in this segment, so the zone is tray-only.
-audit_tray() { # audit_tray <png> <none|accent>
-  python3 - "$1" "$2" "$PANEL_H" <<'PY'
-import sys
-from PIL import Image
-png, expect, panel_h = sys.argv[1], sys.argv[2], int(sys.argv[3])
-im = Image.open(png).convert("RGB")
-w, h = im.size
-accent, bg = (54,104,158), (22,24,29)
-def near(c, ref, tol=28):
-    return all(abs(a-b) <= tol for a, b in zip(c, ref))
-zx0, zx1 = 430, max(441, w - 190)
-ink = 0
-for y in range(4, panel_h - 6):
-    for x in range(zx0, zx1, 2):
-        if near(im.getpixel((x, y)), accent):
-            ink += 1
-if expect == "none":
-    checks = {"zone_empty": ink < 10}
-else:
-    checks = {"accent_ink": ink > 40}
-verdict = "pass" if all(checks.values()) else "fail"
-print(verdict + ":" + ",".join(f"{k}={v}" for k, v in checks.items()) + f",ink={ink}")
-PY
-}
-
-# Chip locator (T4.4): leftmost near-ACCENT pixel of the tray chip
-# strip; the menu popup is expected to open below it.
-chip_x_of() { # chip_x_of <png>
-  python3 - "$1" "$PANEL_H" <<'PY'
-import sys
-from PIL import Image
-png, panel_h = sys.argv[1], int(sys.argv[2])
-im = Image.open(png).convert("RGB")
-w, h = im.size
-accent = (54,104,158)
-def near(c, ref, tol=28):
-    return all(abs(a-b) <= tol for a, b in zip(c, ref))
-found = None
-for x in range(430, max(441, w - 190)):
-    for y in range(4, panel_h - 6):
-        if near(im.getpixel((x, y)), accent):
-            found = x
-            break
-    if found is not None:
-        break
-print(found if found is not None else -1)
-PY
-}
-
-# Menu popup audit (T4.4): the popup drops below the bar at chip_x with
-# its own BG fill, ACCENT border, row text and — under the cursor — a
-# solid ACCENT hover band. `none` expects the region back to desktop.
-audit_menu() { # audit_menu <png> <open|hover|none> <chip_x>
-  python3 - "$1" "$2" "$3" "$PANEL_H" <<'PY'
-import sys
-from PIL import Image
-png, expect, chip_x, panel_h = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
-im = Image.open(png).convert("RGB")
-w, h = im.size
-accent, bg = (54,104,158), (22,24,29)
-text, dim = (232,234,240), (140,145,155)
-def near(c, ref, tol=26):
-    return all(abs(a-b) <= tol for a, b in zip(c, ref))
-x0, x1 = max(0, chip_x - 2), min(w, chip_x + 400)
-y0, y1 = panel_h, min(h, panel_h + 160)
-n = acc = ink = 0
-for y in range(y0, y1, 2):
-    for x in range(x0, x1, 2):
-        c = im.getpixel((x, y))
-        n += 1
-        if near(c, accent):
-            acc += 1
-        elif near(c, bg):
-            ink += 1
-        elif near(c, text) or near(c, dim):
-            ink += 1
-if expect == "none":
-    checks = {"unmapped": ink < 60 and acc < 25}
-elif expect == "hover":
-    checks = {"mapped": ink > 400, "hover_band": acc > 300}
-else:
-    checks = {"mapped": ink > 400, "border": acc > 20}
-verdict = "pass" if all(checks.values()) else "fail"
-print(verdict + ":" + ",".join(f"{k}={v}" for k, v in checks.items()) + f",accent={acc},fill={ink}")
-PY
-}
+# Shared harness helpers (log waits, screenshots, pixel audits).
+# shellcheck source=scripts/m2-harness-lib.sh
+. "$(dirname "$(readlink -f "$0")")/m2-harness-lib.sh"
 
 case "$SEGMENT" in
 tasklist)
@@ -493,6 +360,342 @@ menu)
   [ "$EVENTS_SO_FAR" -eq 0 ] || { echo "FAIL: disabled row activated"; exit 2; }
   [ "${AUDIT_HOVER%%:*}" = pass ] || { echo "FAIL: hover band pixels"; exit 2; }
   [ "${AUDIT_GONE%%:*}" = pass ] || { echo "FAIL: popup close pixels"; exit 2; }
+  kill -0 "$PANEL_PID" 2>/dev/null || { echo "FAIL: panel died"; exit 2; }
+  echo "PASS"
+  ;;
+notify)
+  NCLI_SRC=${5:-"$(dirname "$PANEL_BIN")/m2-notify-client"}
+  [ -x "$NCLI_SRC" ] || { echo "m2-notify-client binary not found ($NCLI_SRC)" | tee "$OUTDIR/summary.txt"; exit 1; }
+  cp "$NCLI_SRC" "$RUN/nca$$"
+  cp "$NCLI_SRC" "$RUN/ncb$$"
+  cp "$PANEL_BIN" "$PANEL_A"
+  cp "$PANEL_BIN" "$PANEL_B"
+  CURSOR_SRC="$(dirname "$PANEL_BIN")/m2-cursor"
+  [ -x "$CURSOR_SRC" ] || { echo "m2-cursor binary not found ($CURSOR_SRC)" | tee "$OUTDIR/summary.txt"; exit 1; }
+  cp "$CURSOR_SRC" "$RUN/cur$$"
+  [ "$(id -u)" -eq 0 ] && chown "$USR":"$USR" "$RUN/nca$$" "$RUN/ncb$$" "$PANEL_A" "$PANEL_B" "$RUN/cur$$" || true
+
+  # Desktop-entry fixture: S1's default action activates it and the
+  # Exec line drops a marker file (quote-aware Exec tokenizer).
+  mkdir -p "$RUN/data/applications"
+  MARKER="$OUTDIR/notify-app-marker"
+  rm -f "$MARKER"
+  cat > "$RUN/data/applications/org.m0.NotifyTarget" <<DESK
+[Desktop Entry]
+Type=Application
+Name=Notify Target
+Exec=/bin/sh -c "printf x > $MARKER"
+DESK
+  [ "$(id -u)" -eq 0 ] && chown -R "$USR":"$USR" "$RUN/data" || true
+
+  # Session bus #1: panel A owns org.freedesktop.Notifications here.
+  rm -f "$RUN/dbus.addr"
+  as_user dbus-run-session -- bash -c 'printf %s "$DBUS_SESSION_BUS_ADDRESS" > "$1/dbus.addr"; sleep 600' _ "$RUN" &
+  DBUS_PID=$!
+  for _ in $(seq 1 100); do [ -s "$RUN/dbus.addr" ] && break; sleep 0.1; done
+  [ -s "$RUN/dbus.addr" ] || { echo "session bus never appeared" | tee "$OUTDIR/summary.txt"; exit 1; }
+  DBUS_ADDR=$(cat "$RUN/dbus.addr")
+
+  as_user env DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" XDG_DATA_HOME="$RUN/data" "$PANEL_A" >"$OUTDIR/panel.log" 2>&1 &
+  PANEL_PID=$!
+  wait_log "NOTIFYD_OK" "$OUTDIR/panel.log" 40 || { echo "FAIL: no NOTIFYD_OK" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+
+  # Virtual pointer, same contract as the menu segment.
+  CURSOR_IN="$RUN/cursor.in"
+  mkfifo "$CURSOR_IN"
+  as_user "$RUN/cur$$" hold --extent 1280 800 <"$CURSOR_IN" >"$OUTDIR/cursor.log" 2>&1 &
+  CURSOR_PID=$!
+  exec 9>"$CURSOR_IN"
+  wait_log "CURSOR_READY" "$OUTDIR/cursor.log" 40 || { echo "FAIL: cursor session never ready" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  sleep 1.2
+  cursor() { # cursor <move|press|release> [x y]
+    if [ "$1" = move ]; then echo "move $2 $3" >&9; else echo "$1" >&9; fi
+  }
+  cursor move 200 300
+
+  notify_bus() { # notify_bus <summary> <body> <expire-ms>  (bus #1)
+    as_user busctl --address="$DBUS_ADDR" call org.freedesktop.Notifications \
+      /org/freedesktop/Notifications org.freedesktop.Notifications Notify \
+      susssasa{sv}i m2-busctl 0 "" "$1" "$2" 0 0 "$3" 2>/dev/null || true
+  }
+
+  # Client A: one process = one stable sender across S1-S8.
+  NSA="$RUN/ncli-a.txt"
+  : > "$NSA"
+  na() { printf '%s\n' "$*" >> "$NSA"; }
+  na 'send|0|0|MAIL ARRIVES|ONE NEW MESSAGE|default:OPEN;reply:REPLY|org.m0.NotifyTarget'
+  na 'echo|A_S1_SENT'
+  na 'wait-signal|ActionInvoked id=1 key=default'
+  na 'wait-signal|NotificationClosed id=1 reason=2'
+  na 'echo|A_S2_SIGNALS'
+  # Gaps keep the model empty while the harness shoots its "gone"
+  # audits; without them the next notification races the screenshot.
+  na 'sleep|4000'
+  na 'send|0|0|BETA ONE|BETA BODY|-|-'
+  na 'send|2|0|BETA TWO|BETA BODY TWO|-|-'
+  na 'echo|A_S3_SHOT'
+  na 'sleep|2500'
+  na 'close|2'
+  na 'wait-signal|NotificationClosed id=2 reason=3'
+  na 'echo|A_S6_DONE'
+  na 'sleep|3000'
+  na 'send|0|0|GAMMA OWNED|GAMMA BODY|-|-'
+  na 'echo|A_S4_SENT'
+  na 'sleep|9000'
+  na 'echo|A_S4_LATE'
+  printf 'send|0|0|%s|%s|a1:L1;a2:L2;a3:L3;a4:L4;a5:L5|-\n' \
+    "$(printf 'T%.0s' $(seq 1 200))" "$(printf 'Y%.0s' $(seq 1 700))" >> "$NSA"
+  na 'echo|A_S7_SHOT'
+  na 'sleep|2500'
+  na 'close|5'
+  na 'echo|A_S7_CLOSED'
+  na 'sleep|4000'
+  for i in 1 2 3 4 5 6; do na "send|0|0|FLOOD $i|FLOOD BODY $i|-|-"; done
+  na 'echo|A_FLOOD_DONE'
+  na 'wait-signal|reason=4'
+  na 'echo|A_EVICTION_SEEN'
+  [ "$(id -u)" -eq 0 ] && chown "$USR":"$USR" "$NSA" || true
+  as_user env DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" "$RUN/nca$$" "$NSA" >"$OUTDIR/client-a.log" 2>&1 &
+  NCA_PID=$!
+  wait_log "CLIENT_READY" "$OUTDIR/client-a.log" 40 || { echo "FAIL: client A never ready" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+
+  # S1: notification arrives, popup card appears below the bar's right.
+  wait_log "A_S1_SENT" "$OUTDIR/client-a.log" 40 || { echo "FAIL: A never sent S1" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "NOTIFY_ADDED id=1" "$OUTDIR/panel.log" 40 || { echo "FAIL: no NOTIFY_ADDED id=1" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  sleep 1.5
+  shot notify-1-present
+  A1=$(audit_notify "$OUTDIR/notify-1-present.png" present)
+
+  # S2: hover the default action row (band), press -> ActionInvoked +
+  # Closed(2) + desktop-entry activation writes the marker file.
+  cursor move 1100 118
+  sleep 0.8
+  shot notify-2-hover
+  A2H=$(audit_notify "$OUTDIR/notify-2-hover.png" hover)
+  cursor press button1
+  cursor release button1
+  wait_log "NOTIFY_INVOKED id=1 key=default" "$OUTDIR/panel.log" 40 || { echo "FAIL: no NOTIFY_INVOKED" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "NOTIFY_APP_ACTIVATED entry=org.m0.NotifyTarget" "$OUTDIR/panel.log" 40 || { echo "FAIL: no activation token" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "A_S2_SIGNALS" "$OUTDIR/client-a.log" 60 || { echo "FAIL: caller never saw invoke/close" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  MARKED=no
+  for _ in $(seq 1 20); do [ -f "$MARKER" ] && { MARKED=yes; break; }; sleep 0.25; done
+  cursor move 200 300
+  sleep 1.2
+  shot notify-3-after-invoke
+  A2G=$(audit_notify "$OUTDIR/notify-3-after-invoke.png" none)
+
+  # S3: same-sender replace keeps the id; S6: owner CloseNotification
+  # closes with reason 3.
+  wait_log "A_S3_SHOT" "$OUTDIR/client-a.log" 40 || { echo "FAIL: no A_S3_SHOT" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "NOTIFY_REPLACED id=2" "$OUTDIR/panel.log" 40 || { echo "FAIL: no NOTIFY_REPLACED id=2" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  cursor move 200 300
+  sleep 1.0
+  shot notify-4-replaced
+  A3=$(audit_notify "$OUTDIR/notify-4-replaced.png" present)
+  wait_log "A_S6_DONE" "$OUTDIR/client-a.log" 60 || { echo "FAIL: no A_S6_DONE" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "NOTIFY_CLOSED id=2" "$OUTDIR/panel.log" 40 || { echo "FAIL: no NOTIFY_CLOSED id=2" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  sleep 1.0
+  shot notify-5-closed
+  A6=$(audit_notify "$OUTDIR/notify-5-closed.png" none)
+
+  # S4/S5: client B (foreign sender) cannot close A's notification,
+  # its replace of A's id mints a fresh id; B exits and the row
+  # persists (no close-on-vanish), then a pointer press dismisses it.
+  wait_log "A_S4_SENT" "$OUTDIR/client-a.log" 40 || { echo "FAIL: no A_S4_SENT" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  NSB="$RUN/ncli-b.txt"
+  printf '%s\n' 'close|3' 'send|3|0|GAMMA INTRUDER|INTRUDER BODY|-|-' 'sleep|300' > "$NSB"
+  [ "$(id -u)" -eq 0 ] && chown "$USR":"$USR" "$NSB" || true
+  as_user env DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" "$RUN/ncb$$" "$NSB" >"$OUTDIR/client-b.log" 2>&1 &
+  NCB_PID=$!
+  wait_log "CLIENT_CLOSE_OK id=3" "$OUTDIR/client-b.log" 40 || { echo "FAIL: B close call" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "NOTIFY_CLOSE_REJECTED id=3 sender=" "$OUTDIR/panel.log" 40 || { echo "FAIL: no rejection token" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "NOTIFY_FOREIGN_REPLACE id=4" "$OUTDIR/panel.log" 40 || { echo "FAIL: no foreign replace token" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  B_GONE=no
+  for _ in $(seq 1 40); do kill -0 "$NCB_PID" 2>/dev/null || { B_GONE=yes; break; }; sleep 0.2; done
+  cursor move 200 300
+  sleep 1.0
+  shot notify-6-foreign
+  A4=$(audit_notify "$OUTDIR/notify-6-foreign.png" present)
+  cursor move 1100 72
+  sleep 0.5
+  cursor press button1
+  cursor release button1
+  wait_log "NOTIFY_DISMISSED id=4" "$OUTDIR/panel.log" 40 || { echo "FAIL: no NOTIFY_DISMISSED id=4" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  # The foreign replace kept A's gamma row; dismiss it too so the
+  # model drains and S7/S8 start from empty.
+  sleep 0.5
+  cursor press button1
+  cursor release button1
+  wait_log "NOTIFY_DISMISSED id=3" "$OUTDIR/panel.log" 40 || { echo "FAIL: no NOTIFY_DISMISSED id=3" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  cursor move 200 300
+  sleep 1.0
+  shot notify-7-dismissed
+  A4G=$(audit_notify "$OUTDIR/notify-7-dismissed.png" none)
+
+  # S7: oversized summary/body + 5 action pairs -> truncation tokens,
+  # capped layout, then owner close.
+  wait_log "A_S7_SHOT" "$OUTDIR/client-a.log" 60 || { echo "FAIL: no A_S7_SHOT" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "NOTIFY_TRUNCATED id=5" "$OUTDIR/panel.log" 40 || { echo "FAIL: no NOTIFY_TRUNCATED" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "NOTIFY_ACTIONS_DROPPED id=5 kept=3" "$OUTDIR/panel.log" 40 || { echo "FAIL: no ACTIONS_DROPPED kept=3" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  cursor move 200 300
+  sleep 1.0
+  shot notify-8-truncated
+  A7P=$(audit_notify "$OUTDIR/notify-8-truncated.png" present)
+  wait_log "A_S7_CLOSED" "$OUTDIR/client-a.log" 60 || { echo "FAIL: no A_S7_CLOSED" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "NOTIFY_CLOSED id=5" "$OUTDIR/panel.log" 40 || { echo "FAIL: no NOTIFY_CLOSED id=5" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  sleep 1.0
+  shot notify-9-trunc-closed
+  A7G=$(audit_notify "$OUTDIR/notify-9-trunc-closed.png" none)
+
+  # S8: six rapid sends from one sender -> per-sender cap drops two;
+  # ten unique busctl senders overflow the global cap -> evictions with
+  # reason 4 reaching the owner; the rows then age out.
+  wait_log "A_FLOOD_DONE" "$OUTDIR/client-a.log" 40 || { echo "FAIL: no A_FLOOD_DONE" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log_count "NOTIFY_RATE_DROP" "$OUTDIR/panel.log" 2 20 || { echo "FAIL: rate drops < 2" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  sleep 1.0
+  shot notify-10-flood
+  A8P=$(audit_notify "$OUTDIR/notify-10-flood.png" present)
+  : > "$OUTDIR/busctl-evict.txt"
+  for i in $(seq 1 10); do
+    notify_bus "EVICT $i" "EVICT BODY $i" 2000 >> "$OUTDIR/busctl-evict.txt"
+  done
+  wait_log_count "NOTIFY_EVICTED" "$OUTDIR/panel.log" 5 60 || { echo "FAIL: evictions < 5" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  sleep 0.5  # let the last eviction token flush before counting
+  EVICTED=$(grep -c "NOTIFY_EVICTED" "$OUTDIR/panel.log" || true)
+  wait_log_count "NOTIFY_EXPIRED" "$OUTDIR/panel.log" 5 80 || { echo "FAIL: busctl rows never expired" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "A_EVICTION_SEEN" "$OUTDIR/client-a.log" 60 || { echo "FAIL: owner never saw reason=4" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  cursor move 200 300
+  sleep 1.2
+  shot notify-11-empty
+  A8G=$(audit_notify "$OUTDIR/notify-11-empty.png" none)
+
+  # S9: expire -1 -> 5s default timeout, popup appears then leaves.
+  # (busctl would eat a leading "-1" as a flag, so this caller is the
+  # scripted client: its expire field takes -1 natively.)
+  EXPIRED_SO_FAR=$(grep -c "NOTIFY_EXPIRED" "$OUTDIR/panel.log" || true)
+  ADDED_SO_FAR=$(grep -c "NOTIFY_ADDED id=" "$OUTDIR/panel.log" || true)
+  printf '%s\n' 'send|0|-1|EPHEMERAL|GONE IN 5|-|-' > "$RUN/ncli-c.txt"
+  [ "$(id -u)" -eq 0 ] && chown "$USR":"$USR" "$RUN/ncli-c.txt" || true
+  as_user env DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" "$RUN/ncb$$" "$RUN/ncli-c.txt" >"$OUTDIR/client-c.log" 2>&1 &
+  NCB_PID=$!
+  wait_log "CLIENT_SENT" "$OUTDIR/client-c.log" 40 || { echo "FAIL: ephemeral send" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log_count "NOTIFY_ADDED id=" "$OUTDIR/panel.log" "$((ADDED_SO_FAR + 1))" 40 || { echo "FAIL: ephemeral never added" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  sleep 1.0
+  shot notify-12-ephemeral
+  A9P=$(audit_notify "$OUTDIR/notify-12-ephemeral.png" present)
+  wait_log_count "NOTIFY_EXPIRED" "$OUTDIR/panel.log" "$((EXPIRED_SO_FAR + 1))" 60 || { echo "FAIL: ephemeral never expired" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  cursor move 200 300
+  sleep 1.0
+  shot notify-13-ephemeral-gone
+  A9G=$(audit_notify "$OUTDIR/notify-13-ephemeral-gone.png" none)
+
+  # S10: a second panel in --notify-only mode on bus #1 must not grab
+  # the taken name; it logs the owner, runs the grace clock and exits
+  # while panel A keeps serving.
+  as_user env -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" "$PANEL_B" --notify-only >"$OUTDIR/panel-b.log" 2>&1 &
+  PANEL_B_PID=$!
+  wait_log "PANEL_MODE mode=notify-only" "$OUTDIR/panel-b.log" 20 || { echo "FAIL: no PANEL_MODE in B" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "NOTIFYD_NAME_TAKEN owner=" "$OUTDIR/panel-b.log" 40 || { echo "FAIL: no NAME_TAKEN in B" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "LIFECYCLE grace-started" "$OUTDIR/panel-b.log" 20 || { echo "FAIL: B never started grace" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "LIFECYCLE exit=grace-elapsed" "$OUTDIR/panel-b.log" 80 || { echo "FAIL: B never grace-exited" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  B_EXITED=no
+  for _ in $(seq 1 40); do kill -0 "$PANEL_B_PID" 2>/dev/null || { B_EXITED=yes; break; }; sleep 0.25; done
+  notify_bus "STILL ALIVE" "PANEL A INTACT" 4000 > /dev/null
+  wait_log_count "NOTIFY_ADDED id=" "$OUTDIR/panel.log" 20 40 || { echo "FAIL: panel A stopped serving" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  sleep 1.2
+  shot notify-14-panel-a-alive
+  A10=$(audit_notify "$OUTDIR/notify-14-panel-a-alive.png" present)
+
+  # S11: second session bus — notify-only owns the name, a request
+  # inside the grace window revokes the exit, then it ages out; a
+  # kill -9 releases the name and a relaunch serves again.
+  rm -f "$RUN/dbus2.addr"
+  as_user dbus-run-session -- bash -c 'printf %s "$DBUS_SESSION_BUS_ADDRESS" > "$1/dbus2.addr"; sleep 600' _ "$RUN" &
+  DBUS2_PID=$!
+  for _ in $(seq 1 100); do [ -s "$RUN/dbus2.addr" ] && break; sleep 0.1; done
+  [ -s "$RUN/dbus2.addr" ] || { echo "second bus never appeared" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  DBUS2=$(cat "$RUN/dbus2.addr")
+  notify_bus2() { # notify_bus2 <summary> <body> <expire-ms>  (bus #2)
+    as_user busctl --address="$DBUS2" call org.freedesktop.Notifications \
+      /org/freedesktop/Notifications org.freedesktop.Notifications Notify \
+      susssasa{sv}i m2-busctl 0 "" "$1" "$2" 0 0 "$3" 2>/dev/null || true
+  }
+  as_user env -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS="$DBUS2" "$PANEL_B" --notify-only >"$OUTDIR/notify-only.log" 2>&1 &
+  PANEL_B_PID=$!
+  wait_log "NOTIFYD_OK" "$OUTDIR/notify-only.log" 40 || { echo "FAIL: notify-only never owned bus2" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "LIFECYCLE grace-started" "$OUTDIR/notify-only.log" 20 || { echo "FAIL: no initial grace" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  notify_bus2 "KEEPALIVE" "SHORT" 800 > /dev/null
+  wait_log "LIFECYCLE exit-revoked" "$OUTDIR/notify-only.log" 40 || { echo "FAIL: no exit-revoked" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "NOTIFY_ADDED" "$OUTDIR/notify-only.log" 40 || { echo "FAIL: keepalive never added" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log_count "LIFECYCLE grace-started" "$OUTDIR/notify-only.log" 2 80 || { echo "FAIL: second grace never started" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "LIFECYCLE exit=grace-elapsed" "$OUTDIR/notify-only.log" 80 || { echo "FAIL: notify-only never exited" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  NO_EXITED=no
+  for _ in $(seq 1 40); do kill -0 "$PANEL_B_PID" 2>/dev/null || { NO_EXITED=yes; break; }; sleep 0.25; done
+
+  as_user env -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS="$DBUS2" "$PANEL_B" --notify-only >"$OUTDIR/notify-only-2.log" 2>&1 &
+  PANEL_B_PID=$!
+  wait_log "NOTIFYD_OK" "$OUTDIR/notify-only-2.log" 40 || { echo "FAIL: relaunch never owned bus2" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  notify_bus2 "AFTER CRASH" "BACK AGAIN" 600 > /dev/null
+  wait_log "NOTIFY_ADDED" "$OUTDIR/notify-only-2.log" 40 || { echo "FAIL: post-crash notify failed" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  # kill -9 on the wrapper pid would orphan the real panel (runuser's
+  # child survives and keeps the name); target the comm name instead,
+  # the same way cleanup does.
+  pkill -u "$USR" -9 -x "pb$$" 2>/dev/null || true
+  sleep 0.6
+  as_user env -u WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS="$DBUS2" "$PANEL_B" --notify-only >"$OUTDIR/notify-only-3.log" 2>&1 &
+  PANEL_B_PID=$!
+  wait_log "NOTIFYD_OK" "$OUTDIR/notify-only-3.log" 40 || { echo "FAIL: no reactivation" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  notify_bus2 "SECOND LIFE" "SERVING" 600 > /dev/null
+  wait_log "NOTIFY_ADDED" "$OUTDIR/notify-only-3.log" 40 || { echo "FAIL: reactivated daemon not serving" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+
+  A_ALIVE=$(kill -0 "$PANEL_PID" 2>/dev/null && echo yes || echo no)
+  {
+    echo "AUDIT_S1_PRESENT=$A1"
+    echo "AUDIT_S2_HOVER=$A2H"
+    echo "S2_MARKER_FILE=$MARKED"
+    echo "AUDIT_S2_GONE=$A2G"
+    echo "AUDIT_S3_REPLACED=$A3"
+    echo "AUDIT_S6_CLOSED=$A6"
+    echo "S4_CLIENT_B_EXITED=$B_GONE"
+    echo "AUDIT_S4_FOREIGN=$A4"
+    echo "AUDIT_S4_DISMISSED=$A4G"
+    echo "AUDIT_S7_TRUNCATED=$A7P"
+    echo "AUDIT_S7_CLOSED=$A7G"
+    echo "S8_RATE_DROPS=$(grep -c "NOTIFY_RATE_DROP" "$OUTDIR/panel.log" || true)"
+    echo "AUDIT_S8_FLOOD=$A8P"
+    echo "S8_EVICTIONS=$EVICTED"
+    echo "AUDIT_S8_EMPTY=$A8G"
+    echo "AUDIT_S9_EPHEMERAL=$A9P"
+    echo "AUDIT_S9_GONE=$A9G"
+    echo "S10_NAME_TAKEN=$(grep -c "NOTIFYD_NAME_TAKEN" "$OUTDIR/panel-b.log" || true)"
+    echo "S10_PANEL_B_EXITED=$B_EXITED"
+    echo "AUDIT_S10_PANEL_A=$A10"
+    echo "S11_NOTIFY_ONLY_EXITED=$NO_EXITED"
+    echo "S11_CRASH_REACTIVATION=$(grep -c "NOTIFY_ADDED" "$OUTDIR/notify-only-3.log" || true)"
+    echo "PANEL_ALIVE=$A_ALIVE"
+  } | tee "$OUTDIR/summary.txt"
+
+  [ "${A1%%:*}" = pass ] || { echo "FAIL: S1 popup pixels"; exit 2; }
+  [ "${A2H%%:*}" = pass ] || { echo "FAIL: S2 hover band pixels"; exit 2; }
+  [ "$MARKED" = yes ] || { echo "FAIL: activation marker file"; exit 2; }
+  [ "${A2G%%:*}" = pass ] || { echo "FAIL: S2 popup not gone"; exit 2; }
+  [ "${A3%%:*}" = pass ] || { echo "FAIL: S3 replaced popup pixels"; exit 2; }
+  [ "${A6%%:*}" = pass ] || { echo "FAIL: S6 popup not closed"; exit 2; }
+  [ "$B_GONE" = yes ] || { echo "FAIL: client B never exited"; exit 2; }
+  [ "${A4%%:*}" = pass ] || { echo "FAIL: S4 foreign popup pixels"; exit 2; }
+  [ "${A4G%%:*}" = pass ] || { echo "FAIL: S4 popup not dismissed"; exit 2; }
+  [ "${A7P%%:*}" = pass ] || { echo "FAIL: S7 truncated popup pixels"; exit 2; }
+  [ "${A7G%%:*}" = pass ] || { echo "FAIL: S7 popup not closed"; exit 2; }
+  [ "$(grep -c "NOTIFY_RATE_DROP" "$OUTDIR/panel.log" || true)" -eq 2 ] || { echo "FAIL: rate drop count"; exit 2; }
+  [ "${A8P%%:*}" = pass ] || { echo "FAIL: S8 flood popup pixels"; exit 2; }
+  [ "$EVICTED" -ge 5 ] || { echo "FAIL: eviction count"; exit 2; }
+  [ "${A8G%%:*}" = pass ] || { echo "FAIL: S8 popup not empty"; exit 2; }
+  [ "${A9P%%:*}" = pass ] || { echo "FAIL: S9 ephemeral popup pixels"; exit 2; }
+  [ "${A9G%%:*}" = pass ] || { echo "FAIL: S9 popup not expired"; exit 2; }
+  [ "${A10%%:*}" = pass ] || { echo "FAIL: panel A stopped painting"; exit 2; }
+  [ "$B_EXITED" = yes ] || { echo "FAIL: panel B never exited"; exit 2; }
+  [ "$NO_EXITED" = yes ] || { echo "FAIL: notify-only never exited"; exit 2; }
+  [ "$(grep -c "NOTIFY_ADDED" "$OUTDIR/notify-only-3.log" || true)" -ge 1 ] || { echo "FAIL: no reactivated serving"; exit 2; }
   kill -0 "$PANEL_PID" 2>/dev/null || { echo "FAIL: panel died"; exit 2; }
   echo "PASS"
   ;;
