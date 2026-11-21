@@ -2,10 +2,13 @@
 # M2 harness segments (task-per-segment; sway-headless-panel.sh keeps the
 # M1/T2.2 bar regression, this script carries the M2 acceptance flows).
 #
-# Usage: sway-headless-m2.sh <segment> <panel-bin> <client-bin> <outdir>
+# Usage: sway-headless-m2.sh <segment> <panel-bin> <client-bin> <outdir> [sni-item-bin]
 # Segments:
 #   tasklist   T4.2: wlr-foreign-toplevel adapter — appearance/disappearance,
 #             chip pixels, geometry reconfigure, output hot-plug.
+#   sni        T4.3: StatusNotifierWatcher/Host — watcher own, tray chip
+#             pixels, item reaping, second-panel host, watcher-death
+#             takeover with mock re-registration.
 # Requires: sway, swaymsg, grim, python3 with PIL, root (m0run) like the
 # other headless scripts.
 set -euo pipefail
@@ -25,6 +28,13 @@ mkdir -p "$RUN/xdg"
 chmod 700 "$RUN/xdg"
 cp "$PANEL_BIN" "$RUN/panel"
 cp "$CLIENT_BIN" "$RUN/client"
+# Segment-local copies carry the harness pid in their comm names so
+# pkill -x can target exactly this run's processes on a shared box.
+PANEL_A="$RUN/pa$$"
+PANEL_B="$RUN/pb$$"
+SNI_ITEM_BIN="$RUN/itm$$"
+USR=m0run
+[ "$(id -u)" -eq 0 ] || USR=$(id -un)
 cat > "$RUN/config" <<'CFG'
 output HEADLESS-1 mode 1280x800
 CFG
@@ -54,7 +64,11 @@ else
 fi
 
 cleanup() {
-  kill "${PANEL_PID:-0}" "${CLI1_PID:-0}" "${CLI2_PID:-0}" 2>/dev/null || true
+  kill "${PANEL_PID:-0}" "${PANEL_B_PID:-0}" "${ITEM_PID:-0}" \
+    "${ITEM2_PID:-0}" "${DBUS_PID:-0}" "${CLI1_PID:-0}" "${CLI2_PID:-0}" 2>/dev/null || true
+  pkill -u "$USR" -x "pa$$" 2>/dev/null || true
+  pkill -u "$USR" -x "pb$$" 2>/dev/null || true
+  pkill -u "$USR" -x "itm$$" 2>/dev/null || true
   as_user swaymsg -q exit 2>/dev/null || true
   sleep 1
   rm -rf "$RUN"
@@ -124,6 +138,34 @@ print(verdict + ":" + ",".join(f"{k}={v}" for k, v in checks.items()) + f",ink={
 PY
 }
 
+# Tray-zone audit (T4.3): SNI chips render in ACCENT ink, so the count of
+# near-ACCENT pixels in the chip text rows is the presence probe. No
+# tasklist windows exist in this segment, so the zone is tray-only.
+audit_tray() { # audit_tray <png> <none|accent>
+  python3 - "$1" "$2" "$PANEL_H" <<'PY'
+import sys
+from PIL import Image
+png, expect, panel_h = sys.argv[1], sys.argv[2], int(sys.argv[3])
+im = Image.open(png).convert("RGB")
+w, h = im.size
+accent, bg = (54,104,158), (22,24,29)
+def near(c, ref, tol=28):
+    return all(abs(a-b) <= tol for a, b in zip(c, ref))
+zx0, zx1 = 430, max(441, w - 190)
+ink = 0
+for y in range(4, panel_h - 6):
+    for x in range(zx0, zx1, 2):
+        if near(im.getpixel((x, y)), accent):
+            ink += 1
+if expect == "none":
+    checks = {"zone_empty": ink < 10}
+else:
+    checks = {"accent_ink": ink > 40}
+verdict = "pass" if all(checks.values()) else "fail"
+print(verdict + ":" + ",".join(f"{k}={v}" for k, v in checks.items()) + f",ink={ink}")
+PY
+}
+
 case "$SEGMENT" in
 tasklist)
   as_user "$RUN/panel" >"$OUTDIR/panel.log" 2>&1 &
@@ -187,6 +229,97 @@ tasklist)
     || { echo "FAIL: chip pixel audit"; exit 2; }
   [ "$RESIZED_ALIVE" = yes ] && [ "$HOTPLUG_ALIVE" = yes ] && [ "$HOTPLUG_OK" -ge 1 ] \
     || { echo "FAIL: geometry/hot-plug survival"; exit 2; }
+  echo "PASS"
+  ;;
+sni)
+  SNI_ITEM_SRC=${5:-"$(dirname "$PANEL_BIN")/m2-sni-item"}
+  [ -x "$SNI_ITEM_SRC" ] || { echo "m2-sni-item binary not found ($SNI_ITEM_SRC)" | tee "$OUTDIR/summary.txt"; exit 1; }
+  cp "$SNI_ITEM_SRC" "$SNI_ITEM_BIN"
+  cp "$PANEL_BIN" "$PANEL_A"
+  cp "$PANEL_BIN" "$PANEL_B"
+  [ "$(id -u)" -eq 0 ] && chown "$USR":"$USR" "$SNI_ITEM_BIN" "$PANEL_A" "$PANEL_B" || true
+
+  # One session bus shared by both panels and the mock items: the
+  # watcher/host handover scenarios need them on the same bus.
+  rm -f "$RUN/dbus.addr"
+  as_user dbus-run-session -- bash -c 'printf %s "$DBUS_SESSION_BUS_ADDRESS" > "$1/dbus.addr"; sleep 600' _ "$RUN" &
+  DBUS_PID=$!
+  for _ in $(seq 1 100); do [ -s "$RUN/dbus.addr" ] && break; sleep 0.1; done
+  [ -s "$RUN/dbus.addr" ] || { echo "session bus never appeared" | tee "$OUTDIR/summary.txt"; exit 1; }
+  DBUS_ADDR=$(cat "$RUN/dbus.addr")
+  # busctl runs as the panel user against the shared address.
+  bus_prop() { # bus_prop <property>
+    as_user env DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" busctl --user get-property \
+      org.kde.StatusNotifierWatcher /StatusNotifierWatcher \
+      org.kde.StatusNotifierWatcher "$1" 2>/dev/null || true
+  }
+
+  # A: fresh watcher own -> SNI_WATCHER_OK + host property true.
+  as_user env DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" "$PANEL_A" >"$OUTDIR/panel.log" 2>&1 &
+  PANEL_PID=$!
+  wait_log "SNI_WATCHER_OK" "$OUTDIR/panel.log" 40 || { echo "FAIL: watcher own" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  HOST_PROP=$(bus_prop IsStatusNotifierHostRegistered)
+
+  # B: mock item registers -> chip pixels in ACCENT ink.
+  rm -f "$OUTDIR/sni-calls.txt"
+  as_user env DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" "$SNI_ITEM_BIN" --id MOCKT \
+    --calls "$OUTDIR/sni-calls.txt" >"$OUTDIR/item.log" 2>&1 &
+  ITEM_PID=$!
+  wait_log "MOCK_SNI_READY" "$OUTDIR/item.log" 40 || { echo "FAIL: mock item never ready" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "SNI_ITEM_ADDED n=1" "$OUTDIR/panel.log" 40 || { echo "FAIL: item never registered" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "SNI_ITEM_DISPLAY id=MOCKT" "$OUTDIR/panel.log" 60 || { echo "FAIL: display props never read" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  sleep 1.5
+  shot tray-item
+  TRAY_AUDIT=$(audit_tray "$OUTDIR/tray-item.png" accent)
+  REG_ITEMS=$(bus_prop RegisteredStatusNotifierItems)
+
+  # C: item death -> watcher reaps it, chip zone empties.
+  pkill -u "$USR" -x "itm$$" || true
+  wait_log "SNI_ITEM_REMOVED" "$OUTDIR/panel.log" 40 || { echo "FAIL: item death not reaped" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  sleep 1.5
+  shot tray-gone
+  GONE_AUDIT=$(audit_tray "$OUTDIR/tray-gone.png" none)
+
+  # D: second panel binds as Host; watcher death -> takeover + mock
+  # re-registration (scenario 4 of the M2 acceptance).
+  rm -f "$OUTDIR/sni-calls-b.txt"
+  as_user env DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" "$SNI_ITEM_BIN" --id MOCK2 \
+    --re-register --calls "$OUTDIR/sni-calls-b.txt" >"$OUTDIR/item-b.log" 2>&1 &
+  ITEM2_PID=$!
+  wait_log "SNI_ITEM_DISPLAY id=MOCK2" "$OUTDIR/panel.log" 60 || { echo "FAIL: second item not shown" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  as_user env DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" "$PANEL_B" >"$OUTDIR/panel-b.log" 2>&1 &
+  PANEL_B_PID=$!
+  wait_log "SNI_WATCHER_TAKEN" "$OUTDIR/panel-b.log" 40 || { echo "FAIL: panel-b never deferred" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "SNI_HOST_REGISTERED" "$OUTDIR/panel.log" 40 || { echo "FAIL: host never registered" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  pkill -u "$USR" -x "pa$$" || true
+  wait_log "SNI_WATCHER_LOST" "$OUTDIR/panel-b.log" 40 || { echo "FAIL: watcher loss not seen" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "SNI_WATCHER_TAKEOVER" "$OUTDIR/panel-b.log" 120 || { echo "FAIL: no takeover" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "MOCK_SNI_REREGISTERED" "$OUTDIR/item-b.log" 80 || { echo "FAIL: mock never re-registered" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log_count "ok=true" "$OUTDIR/sni-calls-b.txt" 2 80 || { echo "FAIL: fewer than 2 registrations" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  sleep 1
+  REG_ITEMS_B=$(bus_prop RegisteredStatusNotifierItems)
+  HOST_PROP_B=$(bus_prop IsStatusNotifierHostRegistered)
+
+  {
+    echo "HOST_PROP_A=$HOST_PROP"
+    echo "AUDIT_TRAY=$TRAY_AUDIT"
+    echo "REG_ITEMS_A=$REG_ITEMS"
+    echo "AUDIT_TRAY_GONE=$GONE_AUDIT"
+    echo "TAKEN_B=$(grep -c SNI_WATCHER_TAKEN "$OUTDIR/panel-b.log")"
+    echo "TAKEOVER_B=$(grep -c SNI_WATCHER_TAKEOVER "$OUTDIR/panel-b.log")"
+    echo "REG_ITEMS_B=$REG_ITEMS_B"
+    echo "HOST_PROP_B=$HOST_PROP_B"
+    echo "REGISTERS=$(grep -c "ok=true" "$OUTDIR/sni-calls-b.txt")"
+    echo "PANEL_B_ALIVE=$(kill -0 "$PANEL_B_PID" 2>/dev/null && echo yes || echo no)"
+  } | tee "$OUTDIR/summary.txt"
+
+  [ "$HOST_PROP" = "b true" ] || { echo "FAIL: host property A"; exit 2; }
+  [ "${TRAY_AUDIT%%:*}" = pass ] && [ "${GONE_AUDIT%%:*}" = pass ]     || { echo "FAIL: tray pixel audit"; exit 2; }
+  echo "$REG_ITEMS" | grep -q "org.m0.mock.sni" || { echo "FAIL: registered items A"; exit 2; }
+  echo "$REG_ITEMS_B" | grep -q "org.m0.mock.sni" || { echo "FAIL: registered items B"; exit 2; }
+  [ "$HOST_PROP_B" = "b true" ] || { echo "FAIL: host property B"; exit 2; }
+  [ "$(grep -c "ok=true" "$OUTDIR/sni-calls-b.txt")" -ge 2 ] || { echo "FAIL: re-register calls"; exit 2; }
+  kill -0 "$PANEL_B_PID" 2>/dev/null || { echo "FAIL: panel-b died"; exit 2; }
   echo "PASS"
   ;;
 *)

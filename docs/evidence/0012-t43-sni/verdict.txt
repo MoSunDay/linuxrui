@@ -1,0 +1,7 @@
+# T4.3 harness verdicts (final stdout lines, 2026-11-21)
+# sni segment (sway-headless-m2.sh sni)
+PASS
+# tasklist regression (sway-headless-m2.sh tasklist)
+PASS
+# T2.2 bar regression (sway-headless-panel.sh)
+PASS

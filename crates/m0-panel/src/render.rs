@@ -160,20 +160,63 @@ pub fn chip_layout(
     clock: &str,
     chips: &[(String, bool)],
 ) -> Option<Vec<(u32, u32, bool)>> {
+    place_chips(width, label, clock, chips).map(|row| row.rects)
+}
+
+/// One laid-out chip row: placements plus the x where a following chip
+/// would start (the tray zone resumes there, T4.3).
+struct ChipRow {
+    rects: Vec<(u32, u32, bool)>,
+    next_x: u32,
+}
+
+fn place_chips(width: u32, label: &str, clock: &str, chips: &[(String, bool)]) -> Option<ChipRow> {
     let (_, clock_x, _) = layout(width, label, clock)?;
     let label_w = text_width(label, SCALE)?;
     let mut x = PAD + label_w + CHIP_GAP;
     let limit = clock_x.saturating_sub(CHIP_GAP);
-    let mut placed = Vec::new();
+    let mut rects = Vec::new();
     for (text, active) in chips {
         let w = text_width(text, SCALE)? + 2 * CHIP_PAD;
         if x + w > limit {
             break;
         }
-        placed.push((x, w, *active));
+        rects.push((x, w, *active));
         x += w + CHIP_GAP;
     }
-    Some(placed)
+    Some(ChipRow { rects, next_x: x })
+}
+
+/// Tray zone (T4.3): SNI chips continue the same row after the tasklist
+/// chips and stop before the clock, with the same drop-not-overflow
+/// rule. Unrenderable labels (non-Latin ids) are skipped individually.
+pub fn tray_layout(
+    width: u32,
+    label: &str,
+    clock: &str,
+    chips: &[(String, bool)],
+    tray: &[String],
+) -> Vec<(u32, u32)> {
+    let Some(row) = place_chips(width, label, clock, chips) else {
+        return Vec::new();
+    };
+    let Some((_, clock_x, _)) = layout(width, label, clock) else {
+        return Vec::new();
+    };
+    let limit = clock_x.saturating_sub(CHIP_GAP);
+    let mut x = row.next_x;
+    let mut rects = Vec::new();
+    for text in tray {
+        let Some(w) = text_width(text, SCALE).map(|w| w + 2 * CHIP_PAD) else {
+            continue;
+        };
+        if x + w > limit {
+            break;
+        }
+        rects.push((x, w));
+        x += w + CHIP_GAP;
+    }
+    rects
 }
 
 /// Text layout inside the panel: label on the left, clock on the right.
@@ -195,13 +238,16 @@ pub fn text_top(height: u32) -> u32 {
 
 /// Render a full panel frame as XRGB8888 (little-endian) bytes. Chips
 /// (T4.2) render between the label and the clock: DIM text, TEXT ink plus
-/// an ACCENT underline for the activated one.
+/// an ACCENT underline for the activated one. Tray chips (T4.3) continue
+/// the row in ACCENT ink so pixel audits can tell them from tasklist
+/// chips without reading layout coordinates.
 pub fn paint(
     width: u32,
     height: u32,
     label: &str,
     clock: &str,
     chips: &[(String, bool)],
+    tray: &[String],
 ) -> Vec<u8> {
     let mut buf = vec![0u8; (width * height * 4) as usize];
     // Background fill.
@@ -244,6 +290,22 @@ pub fn paint(
                     }
                 }
             }
+        }
+        // Tray chips (T4.3): same row, ACCENT ink, no underline.
+        for (text, &(tx, _)) in tray
+            .iter()
+            .zip(tray_layout(width, label, clock, chips, tray).iter())
+        {
+            draw_text(
+                &mut buf,
+                width,
+                height,
+                text,
+                tx + CHIP_PAD,
+                y,
+                SCALE,
+                ACCENT,
+            );
         }
     }
     buf
@@ -290,7 +352,7 @@ mod tests {
     #[test]
     fn paint_fills_background_accent_and_text() {
         let (w, h) = (1280u32, 42u32);
-        let buf = paint(w, h, "M0 PANEL", "03:04:05 UTC", &[]);
+        let buf = paint(w, h, "M0 PANEL", "03:04:05 UTC", &[], &[]);
         // Background in an untouched region.
         assert_eq!(px(&buf, w, 640, 0), BG);
         // Accent strip on the bottom row, background just above it.
@@ -307,7 +369,7 @@ mod tests {
     #[test]
     fn paint_on_narrow_panels_still_draws_chrome() {
         let (w, h) = (40u32, 42u32);
-        let buf = paint(w, h, "APPLICATIONS", "12:00:00 UTC", &[]);
+        let buf = paint(w, h, "APPLICATIONS", "12:00:00 UTC", &[], &[]);
         assert_eq!(px(&buf, w, 20, 5), BG);
         assert_eq!(px(&buf, w, 20, h - 1), ACCENT);
     }
@@ -329,9 +391,7 @@ mod tests {
 
     #[test]
     fn chips_that_do_not_fit_are_dropped_not_overlaid() {
-        let chips: Vec<(String, bool)> = (0..30)
-            .map(|i| (format!("CHIP{i:02}"), false))
-            .collect();
+        let chips: Vec<(String, bool)> = (0..30).map(|i| (format!("CHIP{i:02}"), false)).collect();
         let placed = chip_layout(640, "APPLICATIONS", "12:00:00 UTC", &chips).unwrap();
         let (_, clock_x, _) = layout(640, "APPLICATIONS", "12:00:00 UTC").unwrap();
         assert!(!placed.is_empty());
@@ -343,7 +403,7 @@ mod tests {
     fn activated_chip_paints_text_and_accent_underline() {
         let (w, h) = (1280u32, 42u32);
         let chips = vec![("EDITOR".to_string(), true)];
-        let buf = paint(w, h, "APPLICATIONS", "12:00:00 UTC", &chips);
+        let buf = paint(w, h, "APPLICATIONS", "12:00:00 UTC", &chips, &[]);
         let placed = chip_layout(w, "APPLICATIONS", "12:00:00 UTC", &chips).unwrap();
         let (x, cw, _) = placed[0];
         // Chip text ink (TEXT, not DIM) inside the chip box...
@@ -363,13 +423,45 @@ mod tests {
     fn inactive_chip_uses_dim_ink_without_underline() {
         let (w, h) = (1280u32, 42u32);
         let chips = vec![("EDITOR".to_string(), false)];
-        let buf = paint(w, h, "APPLICATIONS", "12:00:00 UTC", &chips);
+        let buf = paint(w, h, "APPLICATIONS", "12:00:00 UTC", &chips, &[]);
         let placed = chip_layout(w, "APPLICATIONS", "12:00:00 UTC", &chips).unwrap();
         let (x, _, _) = placed[0];
         let y = text_top(h);
         assert!((x..x + 100).any(|tx| px(&buf, w, tx, y) == DIM));
         let under = h - ACCENT_ROWS - 1;
         assert_eq!(px(&buf, w, x + CHIP_PAD, under), BG, "no underline");
+    }
+
+    #[test]
+    fn tray_chips_continue_the_row_in_accent_ink() {
+        let (w, h) = (1280u32, 42u32);
+        let chips = vec![("EDITOR".to_string(), true)];
+        let tray = vec!["NET".to_string(), "VOL".to_string()];
+        let buf = paint(w, h, "APPLICATIONS", "12:00:00 UTC", &chips, &tray);
+        let placed = tray_layout(w, "APPLICATIONS", "12:00:00 UTC", &chips, &tray);
+        assert_eq!(placed.len(), 2);
+        let (chip_end, _) = chip_layout(w, "APPLICATIONS", "12:00:00 UTC", &chips)
+            .unwrap()
+            .last()
+            .map(|&(x, cw, _)| (x + cw, ()))
+            .unwrap();
+        assert!(placed[0].0 > chip_end, "tray starts after tasklist chips");
+        let y = text_top(h);
+        let (x, _) = placed[0];
+        assert!(
+            (x..x + 40).any(|tx| px(&buf, w, tx, y) == ACCENT),
+            "tray chip must use ACCENT ink"
+        );
+    }
+
+    #[test]
+    fn tray_chips_that_do_not_fit_are_dropped() {
+        let tray: Vec<String> = (0..40).map(|i| format!("TR{i:02}")).collect();
+        let placed = tray_layout(640, "APPLICATIONS", "12:00:00 UTC", &[], &tray);
+        let (_, clock_x, _) = layout(640, "APPLICATIONS", "12:00:00 UTC").unwrap();
+        assert!(!placed.is_empty());
+        assert!(placed.len() < tray.len());
+        assert!(placed.last().unwrap().0 + placed.last().unwrap().1 <= clock_x);
     }
 
     #[test]

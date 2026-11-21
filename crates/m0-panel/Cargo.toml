@@ -29,3 +29,7 @@ wayland-protocols = { workspace = true, default-features = false, features = [
 [[bin]]
 name = "m2-toplevel-client"
 path = "src/bin/m2-toplevel-client.rs"
+
+[[bin]]
+name = "m2-sni-item"
+path = "src/bin/m2-sni-item.rs"

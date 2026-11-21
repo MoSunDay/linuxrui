@@ -22,6 +22,9 @@ mod state;
 mod lifecycle;
 // T4.2: wlr-foreign-toplevel tasklist (model + protocol adapter).
 mod tasklist;
+// T4.3: SNI Watcher+Host — pure model + session-bus glue.
+mod sni;
+mod sni_model;
 
 use state::{BufferSlot, PanelState};
 
@@ -82,12 +85,24 @@ fn run() -> Result<(), String> {
         .blocking_dispatch(&mut panel)
         .map_err(|e| format!("dispatch failed while waiting for configure: {e}"))?;
 
+    // T4.3: SNI Watcher/Host worker. Never fails the panel; every
+    // problem (no bus, watcher taken, item vanished) degrades to an
+    // SNI_* log line.
+    let sni = sni::spawn();
+
     let mut drawn_second = u64::MAX;
     while !panel.closed {
         // Tasklist diagnostics are log-stable tokens (TASKLIST_*); drained
         // once per tick so bursts collapse into ordered lines.
         for line in panel.tasklist.take_log() {
             eprintln!("m0-panel: {line}");
+        }
+        // SNI diagnostics (SNI_*): same drain-then-log convention.
+        for line in sni.drain_log() {
+            eprintln!("m0-panel: {line}");
+        }
+        if sni.take_dirty() {
+            panel.dirty = true;
         }
         panel.apply_pending();
         let now = unix_now();
@@ -97,7 +112,7 @@ fn run() -> Result<(), String> {
         let second_changed = now != drawn_second;
         let buffer_free = has_free_slot(&panel);
         if redraw_due(panel.dirty, second_changed, buffer_free) && panel.size.0 > 0 {
-            draw(&conn, &qh, &mut panel, now)?;
+            draw(&conn, &sni, &qh, &mut panel, now)?;
             drawn_second = now;
             panel.dirty = false;
         }
@@ -135,6 +150,7 @@ fn has_free_slot(panel: &PanelState) -> bool {
 /// Render one frame into the shm pool and commit it.
 fn draw(
     conn: &Connection,
+    sni: &sni::SniHandle,
     qh: &wayland_client::QueueHandle<PanelState>,
     panel: &mut PanelState,
     now: u64,
@@ -171,7 +187,8 @@ fn draw(
 
     let clock = render::clock_text(now);
     let chips = panel.tasklist.chips();
-    let pixels = render::paint(w, h, LABEL, &clock, &chips);
+    let tray = sni.tray_chips();
+    let pixels = render::paint(w, h, LABEL, &clock, &chips, &tray);
 
     // Copy exactly one frame worth of bytes into this slot's pool range.
     let n = pixels.len().min(frame_bytes);
