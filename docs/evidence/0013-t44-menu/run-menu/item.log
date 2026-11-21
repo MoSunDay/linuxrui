@@ -1,0 +1,4 @@
+MOCK_SNI_READY name=org.m0.mock.sni.p3945020 path=/StatusNotifierItem service=org.m0.mock.sni.p3945020/StatusNotifierItem
+MOCK_MENU_EVENT id=20 event=clicked
+
+会话已终止，正在杀死 shell...

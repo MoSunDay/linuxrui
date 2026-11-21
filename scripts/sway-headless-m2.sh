@@ -9,6 +9,9 @@
 #   sni        T4.3: StatusNotifierWatcher/Host — watcher own, tray chip
 #             pixels, item reaping, second-panel host, watcher-death
 #             takeover with mock re-registration.
+#   menu       T4.4: DBusMenu subset — tray-chip press opens the popup
+#             (pixels + MENU_OPENED), hover band paints, disabled rows
+#             refuse clicks, activation reaches the mock's Event.
 # Requires: sway, swaymsg, grim, python3 with PIL, root (m0run) like the
 # other headless scripts.
 set -euo pipefail
@@ -65,7 +68,8 @@ fi
 
 cleanup() {
   kill "${PANEL_PID:-0}" "${PANEL_B_PID:-0}" "${ITEM_PID:-0}" \
-    "${ITEM2_PID:-0}" "${DBUS_PID:-0}" "${CLI1_PID:-0}" "${CLI2_PID:-0}" 2>/dev/null || true
+    "${ITEM2_PID:-0}" "${DBUS_PID:-0}" "${CLI1_PID:-0}" "${CLI2_PID:-0}" \
+    "${CURSOR_PID:-0}" 2>/dev/null || true
   pkill -u "$USR" -x "pa$$" 2>/dev/null || true
   pkill -u "$USR" -x "pb$$" 2>/dev/null || true
   pkill -u "$USR" -x "itm$$" 2>/dev/null || true
@@ -163,6 +167,68 @@ else:
     checks = {"accent_ink": ink > 40}
 verdict = "pass" if all(checks.values()) else "fail"
 print(verdict + ":" + ",".join(f"{k}={v}" for k, v in checks.items()) + f",ink={ink}")
+PY
+}
+
+# Chip locator (T4.4): leftmost near-ACCENT pixel of the tray chip
+# strip; the menu popup is expected to open below it.
+chip_x_of() { # chip_x_of <png>
+  python3 - "$1" "$PANEL_H" <<'PY'
+import sys
+from PIL import Image
+png, panel_h = sys.argv[1], int(sys.argv[2])
+im = Image.open(png).convert("RGB")
+w, h = im.size
+accent = (54,104,158)
+def near(c, ref, tol=28):
+    return all(abs(a-b) <= tol for a, b in zip(c, ref))
+found = None
+for x in range(430, max(441, w - 190)):
+    for y in range(4, panel_h - 6):
+        if near(im.getpixel((x, y)), accent):
+            found = x
+            break
+    if found is not None:
+        break
+print(found if found is not None else -1)
+PY
+}
+
+# Menu popup audit (T4.4): the popup drops below the bar at chip_x with
+# its own BG fill, ACCENT border, row text and — under the cursor — a
+# solid ACCENT hover band. `none` expects the region back to desktop.
+audit_menu() { # audit_menu <png> <open|hover|none> <chip_x>
+  python3 - "$1" "$2" "$3" "$PANEL_H" <<'PY'
+import sys
+from PIL import Image
+png, expect, chip_x, panel_h = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+im = Image.open(png).convert("RGB")
+w, h = im.size
+accent, bg = (54,104,158), (22,24,29)
+text, dim = (232,234,240), (140,145,155)
+def near(c, ref, tol=26):
+    return all(abs(a-b) <= tol for a, b in zip(c, ref))
+x0, x1 = max(0, chip_x - 2), min(w, chip_x + 400)
+y0, y1 = panel_h, min(h, panel_h + 160)
+n = acc = ink = 0
+for y in range(y0, y1, 2):
+    for x in range(x0, x1, 2):
+        c = im.getpixel((x, y))
+        n += 1
+        if near(c, accent):
+            acc += 1
+        elif near(c, bg):
+            ink += 1
+        elif near(c, text) or near(c, dim):
+            ink += 1
+if expect == "none":
+    checks = {"unmapped": ink < 60 and acc < 25}
+elif expect == "hover":
+    checks = {"mapped": ink > 400, "hover_band": acc > 300}
+else:
+    checks = {"mapped": ink > 400, "border": acc > 20}
+verdict = "pass" if all(checks.values()) else "fail"
+print(verdict + ":" + ",".join(f"{k}={v}" for k, v in checks.items()) + f",accent={acc},fill={ink}")
 PY
 }
 
@@ -320,6 +386,114 @@ sni)
   [ "$HOST_PROP_B" = "b true" ] || { echo "FAIL: host property B"; exit 2; }
   [ "$(grep -c "ok=true" "$OUTDIR/sni-calls-b.txt")" -ge 2 ] || { echo "FAIL: re-register calls"; exit 2; }
   kill -0 "$PANEL_B_PID" 2>/dev/null || { echo "FAIL: panel-b died"; exit 2; }
+  echo "PASS"
+  ;;
+menu)
+  SNI_ITEM_SRC=${5:-"$(dirname "$PANEL_BIN")/m2-sni-item"}
+  [ -x "$SNI_ITEM_SRC" ] || { echo "m2-sni-item binary not found ($SNI_ITEM_SRC)" | tee "$OUTDIR/summary.txt"; exit 1; }
+  cp "$SNI_ITEM_SRC" "$SNI_ITEM_BIN"
+  cp "$PANEL_BIN" "$PANEL_A"
+  CURSOR_SRC="$(dirname "$PANEL_BIN")/m2-cursor"
+  [ -x "$CURSOR_SRC" ] || { echo "m2-cursor binary not found ($CURSOR_SRC)" | tee "$OUTDIR/summary.txt"; exit 1; }
+  cp "$CURSOR_SRC" "$RUN/cur$$"
+  [ "$(id -u)" -eq 0 ] && chown "$USR":"$USR" "$SNI_ITEM_BIN" "$PANEL_A" "$RUN/cur$$" || true
+
+  rm -f "$RUN/dbus.addr"
+  as_user dbus-run-session -- bash -c 'printf %s "$DBUS_SESSION_BUS_ADDRESS" > "$1/dbus.addr"; sleep 600' _ "$RUN" &
+  DBUS_PID=$!
+  for _ in $(seq 1 100); do [ -s "$RUN/dbus.addr" ] && break; sleep 0.1; done
+  [ -s "$RUN/dbus.addr" ] || { echo "session bus never appeared" | tee "$OUTDIR/summary.txt"; exit 1; }
+  DBUS_ADDR=$(cat "$RUN/dbus.addr")
+
+  as_user env DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" "$PANEL_A" >"$OUTDIR/panel.log" 2>&1 &
+  PANEL_PID=$!
+  wait_log "SNI_WATCHER_OK" "$OUTDIR/panel.log" 40 || { echo "FAIL: watcher own" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+
+  rm -f "$OUTDIR/menu-calls.txt"
+  as_user env DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" "$SNI_ITEM_BIN" --id MOCKT \
+    --menu /MenuBar --calls "$OUTDIR/menu-calls.txt" >"$OUTDIR/item.log" 2>&1 &
+  ITEM_PID=$!
+  wait_log "MOCK_SNI_READY" "$OUTDIR/item.log" 40 || { echo "FAIL: mock item never ready" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "SNI_ITEM_ADDED" "$OUTDIR/panel.log" 40 || { echo "FAIL: item never appeared" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+
+  # Headless sway seats have no pointer capability (wlroots refuses
+  # capability-less wl_pointer binds), so all injection goes through a
+  # zwlr_virtual_pointer_v1 client that stays alive for the whole
+  # segment: while it lives the seat has a pointer, and the panel binds
+  # wl_pointer through the ordinary capability event.
+  CURSOR_IN="$RUN/cursor.in"
+  mkfifo "$CURSOR_IN"
+  as_user "$RUN/cur$$" hold --extent 1280 800 <"$CURSOR_IN" >"$OUTDIR/cursor.log" 2>&1 &
+  CURSOR_PID=$!
+  exec 9>"$CURSOR_IN"
+  wait_log "CURSOR_READY" "$OUTDIR/cursor.log" 40 || { echo "FAIL: cursor session never ready" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  # Give the panel a moment to see the capability and bind wl_pointer.
+  sleep 1.2
+  cursor() { # cursor <move|click|press|release> [x y]
+    if [ "$1" = move ]; then echo "move $2 $3" >&9; else echo "$1" >&9; fi
+  }
+
+  sleep 1.5
+  shot menu-0-tray
+  TRAY_AUDIT=$(audit_tray "$OUTDIR/menu-0-tray.png" accent)
+  [ "${TRAY_AUDIT%%:*}" = pass ] || { echo "FAIL: tray chip missing" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  CHIP_X=$(chip_x_of "$OUTDIR/menu-0-tray.png")
+  [ "$CHIP_X" -ge 0 ] || { echo "FAIL: chip x not found" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+
+  # 1: press the chip -> GetLayout + popup below the bar.
+  cursor move "$CHIP_X" 21
+  sleep 0.4
+  cursor press button1
+  cursor release button1
+  wait_log "MENU_OPENED n=3" "$OUTDIR/panel.log" 40 || { echo "FAIL: no MENU_OPENED" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  sleep 1.5
+  shot menu-1-open
+  AUDIT_OPEN=$(audit_menu "$OUTDIR/menu-1-open.png" open "$CHIP_X")
+
+  # 2: press the disabled row -> no activation, popup stays.
+  cursor move $((CHIP_X + 8)) 122
+  sleep 0.4
+  cursor press button1
+  cursor release button1
+  sleep 1.2
+  shot menu-2-disabled
+  AUDIT_STILL=$(audit_menu "$OUTDIR/menu-2-disabled.png" open "$CHIP_X")
+  EVENTS_SO_FAR=$(grep -c "MENU_EVENT" "$OUTDIR/menu-calls.txt" || true)
+
+  # 3: hover the second row -> ACCENT band.
+  cursor move $((CHIP_X + 8)) 92
+  sleep 0.8
+  shot menu-3-hover
+  AUDIT_HOVER=$(audit_menu "$OUTDIR/menu-3-hover.png" hover "$CHIP_X")
+
+  # 4: press it -> Event("clicked") reaches the mock, popup closes.
+  cursor press button1
+  cursor release button1
+  wait_log "MENU_EVENT id=20 event=clicked" "$OUTDIR/menu-calls.txt" 40 || { echo "FAIL: no MENU_EVENT id=20" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  wait_log "MENU_ACTIVATED id=20" "$OUTDIR/panel.log" 40 || { echo "FAIL: no MENU_ACTIVATED" | tee -a "$OUTDIR/summary.txt"; exit 2; }
+  sleep 1.5
+  shot menu-4-gone
+  AUDIT_GONE=$(audit_menu "$OUTDIR/menu-4-gone.png" none "$CHIP_X")
+
+  PANEL_ALIVE=$(kill -0 "$PANEL_PID" 2>/dev/null && echo yes || echo no)
+  {
+    echo "CHIP_X=$CHIP_X"
+    echo "AUDIT_TRAY=$TRAY_AUDIT"
+    echo "AUDIT_OPEN=$AUDIT_OPEN"
+    echo "AUDIT_DISABLED_STILL_OPEN=$AUDIT_STILL"
+    echo "MENU_EVENTS_AFTER_DISABLED_PRESS=$EVENTS_SO_FAR"
+    echo "AUDIT_HOVER=$AUDIT_HOVER"
+    echo "AUDIT_GONE=$AUDIT_GONE"
+    echo "MENU_ACTIVATED=$(grep -c "MENU_ACTIVATED id=20" "$OUTDIR/panel.log")"
+    echo "PANEL_ALIVE=$PANEL_ALIVE"
+  } | tee "$OUTDIR/summary.txt"
+
+  [ "${AUDIT_OPEN%%:*}" = pass ] || { echo "FAIL: open popup pixels"; exit 2; }
+  [ "${AUDIT_STILL%%:*}" = pass ] || { echo "FAIL: popup vanished on disabled press"; exit 2; }
+  [ "$EVENTS_SO_FAR" -eq 0 ] || { echo "FAIL: disabled row activated"; exit 2; }
+  [ "${AUDIT_HOVER%%:*}" = pass ] || { echo "FAIL: hover band pixels"; exit 2; }
+  [ "${AUDIT_GONE%%:*}" = pass ] || { echo "FAIL: popup close pixels"; exit 2; }
+  kill -0 "$PANEL_PID" 2>/dev/null || { echo "FAIL: panel died"; exit 2; }
   echo "PASS"
   ;;
 *)

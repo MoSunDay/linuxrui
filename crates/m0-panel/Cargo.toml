@@ -30,6 +30,12 @@ wayland-protocols = { workspace = true, default-features = false, features = [
 name = "m2-toplevel-client"
 path = "src/bin/m2-toplevel-client.rs"
 
+# T4.4 harness injector: zwlr_virtual_pointer_v1 client (headless seats
+# have no pointer capability otherwise).
+[[bin]]
+name = "m2-cursor"
+path = "src/bin/m2-cursor.rs"
+
 [[bin]]
 name = "m2-sni-item"
 path = "src/bin/m2-sni-item.rs"

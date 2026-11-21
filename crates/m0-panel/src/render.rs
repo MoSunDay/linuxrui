@@ -219,6 +219,32 @@ pub fn tray_layout(
     rects
 }
 
+/// Whether a chip label can render at all in the 5x7 font subset
+/// (unrenderable labels are skipped by `tray_layout`, T4.4 hit
+/// testing pre-filters with the same rule so indexes stay aligned).
+pub fn chip_renderable(text: &str) -> bool {
+    text_width(text, SCALE).is_some()
+}
+
+/// Hit-test a bar-local x against the tray chips (T4.4): the chip the
+/// click landed on, as (index-into-tray, x, width). Y is ignored: the
+/// bar is one chip row tall. Survivors of `tray_layout` are a prefix
+/// of the input, so the index addresses the caller's tray slice too.
+pub fn tray_chip_at(
+    width: u32,
+    label: &str,
+    clock: &str,
+    chips: &[(String, bool)],
+    tray: &[String],
+    x: u32,
+) -> Option<(usize, u32, u32)> {
+    let rects = tray_layout(width, label, clock, chips, tray);
+    let i = rects
+        .iter()
+        .position(|(cx, cw)| x >= *cx && x < *cw + *cx)?;
+    Some((i, rects[i].0, rects[i].1))
+}
+
 /// Text layout inside the panel: label on the left, clock on the right.
 /// Returns `None` when the panel is too narrow for both.
 pub fn layout(width: u32, label: &str, clock: &str) -> Option<(u32, u32, u32)> {
@@ -311,6 +337,68 @@ pub fn paint(
     buf
 }
 
+fn fill(buf: &mut [u8], width: u32, height: u32, rgb: [u8; 3]) {
+    for y in 0..height {
+        for x in 0..width {
+            let off = ((y * width + x) * 4) as usize;
+            if off + 2 < buf.len() {
+                buf[off] = rgb[2];
+                buf[off + 1] = rgb[1];
+                buf[off + 2] = rgb[0];
+            }
+        }
+    }
+}
+
+fn set(buf: &mut [u8], width: u32, x: u32, y: u32, rgb: [u8; 3]) {
+    let off = ((y * width + x) * 4) as usize;
+    if off + 2 < buf.len() {
+        buf[off] = rgb[2];
+        buf[off + 1] = rgb[1];
+        buf[off + 2] = rgb[0];
+    }
+}
+
+/// Render the tray-menu popup (T4.4): BG panel with an ACCENT border,
+/// one text row per DBusMenu item; the hovered enabled row gets an
+/// ACCENT band, disabled rows use DIM ink.
+pub fn menu_paint(width: u32, height: u32, items: &[MenuItem], hover: Option<usize>) -> Vec<u8> {
+    use crate::menu_model::{MENU_PAD_H, MENU_PAD_V, MENU_ROW_H, MENU_SCALE};
+    let mut buf = vec![0u8; (width * height * 4) as usize];
+    fill(&mut buf, width, height, BG);
+    // Border: 1px ACCENT outline so audits can find the popup.
+    for x in 0..width {
+        for y in 0..height {
+            if x == 0 || y == 0 || x == width - 1 || y == height - 1 {
+                set(&mut buf, width, x, y, ACCENT);
+            }
+        }
+    }
+    for (row, item) in items.iter().enumerate() {
+        let y0 = MENU_PAD_V + row as u32 * MENU_ROW_H;
+        if hover == Some(row) && item.enabled {
+            for y in y0..y0 + MENU_ROW_H {
+                for x in 1..width - 1 {
+                    set(&mut buf, width, x, y, ACCENT);
+                }
+            }
+        }
+        let ink = if item.enabled { TEXT } else { DIM };
+        let text_top = y0 + (MENU_ROW_H - 7 * MENU_SCALE) / 2;
+        draw_text(
+            &mut buf,
+            width,
+            height,
+            &item.label,
+            MENU_PAD_H,
+            text_top,
+            MENU_SCALE,
+            ink,
+        );
+    }
+    buf
+}
+
 /// Current UTC wall clock as "HH:MM:SS UTC" (the host runs UTC; see the
 /// m0-prototype clock for the same convention).
 pub fn clock_text(unix_secs: u64) -> String {
@@ -318,6 +406,8 @@ pub fn clock_text(unix_secs: u64) -> String {
     let (h, m, s) = (rem / 3_600, (rem % 3_600) / 60, rem % 60);
     format!("{h:02}:{m:02}:{s:02} UTC")
 }
+
+use crate::menu_model::MenuItem;
 
 #[cfg(test)]
 mod tests {
@@ -465,6 +555,36 @@ mod tests {
     }
 
     #[test]
+    fn menu_paint_renders_rows_hover_band_and_border() {
+        let (w, h) = (200u32, 30 * 2 + 16);
+        let items = vec![
+            crate::menu_model::MenuItem {
+                id: 1,
+                label: "OPEN".into(),
+                enabled: true,
+            },
+            crate::menu_model::MenuItem {
+                id: 2,
+                label: "NOPE".into(),
+                enabled: false,
+            },
+        ];
+        let buf = menu_paint(w, h, &items, Some(0));
+        // Border visible in all four directions.
+        assert_eq!(px(&buf, w, 0, 0), ACCENT);
+        assert_eq!(px(&buf, w, w - 1, h - 1), ACCENT);
+        // Hover band fills row 0 behind the (TEXT) label.
+        let band_y = crate::menu_model::MENU_PAD_V + 3;
+        assert_eq!(px(&buf, w, w / 2, band_y), ACCENT, "hover band");
+        // Row 1 is DIM text on plain background between border columns.
+        let row1 = crate::menu_model::MENU_PAD_V + crate::menu_model::MENU_ROW_H + 5;
+        assert!(
+            (crate::menu_model::MENU_PAD_H..w - 4).any(|x| px(&buf, w, x, row1) == DIM),
+            "disabled row uses DIM ink"
+        );
+    }
+
+    #[test]
     fn text_width_counts_tracking_between_glyphs() {
         assert_eq!(text_width("", SCALE), Some(0));
         assert_eq!(text_width("I", SCALE), Some(5 * SCALE));
@@ -473,6 +593,33 @@ mod tests {
             text_width("\u{4e2d}", SCALE),
             None,
             "non-Latin glyph rejected"
+        );
+    }
+    #[test]
+    fn tray_chip_at_hits_first_chip_band() {
+        let tray = vec!["MOCK".to_string()];
+        let rects = tray_layout(1280, "APPLICATIONS", "12:00:00 UTC", &[], &tray);
+        assert!(!rects.is_empty());
+        let (x0, w0) = rects[0];
+        assert_eq!(
+            tray_chip_at(1280, "APPLICATIONS", "12:00:00 UTC", &[], &tray, x0 + 2),
+            Some((0, x0, w0))
+        );
+        // One past the chip's right edge misses; the gap before the chip misses.
+        assert_eq!(
+            tray_chip_at(1280, "APPLICATIONS", "12:00:00 UTC", &[], &tray, x0 + w0),
+            None
+        );
+        assert_eq!(
+            tray_chip_at(
+                1280,
+                "APPLICATIONS",
+                "12:00:00 UTC",
+                &[],
+                &tray,
+                x0.saturating_sub(2)
+            ),
+            None
         );
     }
 }

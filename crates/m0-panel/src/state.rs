@@ -7,6 +7,8 @@ use std::sync::Arc;
 use smithay_client_toolkit::compositor::{CompositorHandler, CompositorState};
 use smithay_client_toolkit::output::{OutputHandler, OutputState};
 use smithay_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
+use smithay_client_toolkit::seat::pointer::{PointerEvent, PointerEventKind, PointerHandler};
+use smithay_client_toolkit::seat::{Capability, SeatHandler, SeatState};
 use smithay_client_toolkit::shell::wlr_layer::{
     Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface,
     LayerSurfaceConfigure,
@@ -14,11 +16,11 @@ use smithay_client_toolkit::shell::wlr_layer::{
 use smithay_client_toolkit::shm::raw::RawPool;
 use smithay_client_toolkit::shm::{Shm, ShmHandler};
 use smithay_client_toolkit::{
-    delegate_compositor, delegate_layer, delegate_output, delegate_registry, delegate_shm,
-    registry_handlers,
+    delegate_compositor, delegate_layer, delegate_output, delegate_pointer, delegate_registry,
+    delegate_seat, delegate_shm, registry_handlers,
 };
 use wayland_client::globals::GlobalList;
-use wayland_client::protocol::{wl_buffer, wl_output, wl_surface};
+use wayland_client::protocol::{wl_buffer, wl_output, wl_pointer, wl_seat, wl_surface};
 use wayland_client::{Connection, QueueHandle};
 
 use crate::tasklist::TasklistState;
@@ -61,6 +63,43 @@ pub struct PanelState {
     /// T4.2: wlr-foreign-toplevel tasklist (hidden+diagnosed when the
     /// compositor lacks the protocol; see tasklist.rs).
     pub tasklist: TasklistState,
+    /// T4.4: seat globals; the pointer is bound when the capability
+    /// appears (headless sway always has one).
+    pub seat_state: SeatState,
+    pub pointer: Option<wl_pointer::WlPointer>,
+    /// T4.4: pointer samples drained by the main loop.
+    pub pointer_log: Vec<PointerSample>,
+    /// T4.4: menu popup surface, when a menu is open.
+    pub popup: Option<crate::popup::PopupSurface>,
+    /// T4.4: the layer-shell global the popup is created from.
+    pub shell: LayerShell,
+}
+
+/// Which surface a pointer sample landed on (T4.4 menu interaction).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PointerTarget {
+    Bar,
+    Popup,
+    Other,
+}
+
+/// One drained pointer sample: surface-local coordinates plus the
+/// event kind; the interaction decisions live in the main loop.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PointerSample {
+    pub target: PointerTarget,
+    pub x: f64,
+    pub y: f64,
+    pub kind: SampleKind,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SampleKind {
+    Enter,
+    Leave,
+    Motion,
+    Press,
+    Release,
 }
 
 /// Merge an incoming layer-surface configure into the current size.
@@ -92,6 +131,7 @@ impl PanelState {
         let shm = Shm::bind(globals, qh).map_err(|e| format!("wl_shm unavailable: {e}"))?;
         let layer_shell =
             LayerShell::bind(globals, qh).map_err(|e| format!("layer-shell unavailable: {e}"))?;
+        let seat_state = SeatState::new(globals, qh);
 
         let surface = compositor.create_surface(qh);
         let layer = layer_shell.create_layer_surface(
@@ -124,7 +164,17 @@ impl PanelState {
             closed: false,
             dirty: true,
             tasklist: TasklistState::bind(globals, qh),
+            seat_state,
+            pointer: None,
+            pointer_log: Vec::new(),
+            popup: None,
+            shell: layer_shell,
         })
+    }
+
+    /// Drain queued pointer samples (T4.4).
+    pub fn take_pointer(&mut self) -> Vec<PointerSample> {
+        std::mem::take(&mut self.pointer_log)
     }
 
     /// Apply a pending configure: drop the old buffer when the size changed.
@@ -143,7 +193,17 @@ impl PanelState {
 }
 
 impl LayerShellHandler for PanelState {
-    fn closed(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, _layer: &LayerSurface) {
+    fn closed(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, layer: &LayerSurface) {
+        if layer != &self.layer {
+            // The popup's surface: unmap request honored, the menu
+            // state machine closes with it.
+            if let Some(p) = self.popup.as_mut() {
+                if layer == &p.layer {
+                    p.closed = true;
+                }
+            }
+            return;
+        }
         self.closed = true;
     }
 
@@ -151,10 +211,22 @@ impl LayerShellHandler for PanelState {
         &mut self,
         _conn: &Connection,
         _qh: &QueueHandle<Self>,
-        _layer: &LayerSurface,
+        layer: &LayerSurface,
         configure: LayerSurfaceConfigure,
         _serial: u32,
     ) {
+        if layer != &self.layer {
+            // Popup echo: exact sizes; zero dims echo nothing sane.
+            if let Some(p) = self.popup.as_mut() {
+                if layer == &p.layer {
+                    let (w, h) = configure.new_size;
+                    if w > 0 && h > 0 {
+                        p.pending_size = Some((w, h));
+                    }
+                }
+            }
+            return;
+        }
         let (w, h) = configure.new_size;
         // Zero width means "you choose" for left+right anchored bars: keep
         // the previous width, or the output width when nothing was set yet.
@@ -285,10 +357,99 @@ impl ProvidesRegistryState for PanelState {
 
     // registry_handlers! fills in runtime_add_global / runtime_remove_global
     // by delegating to the states registered above.
-    registry_handlers![OutputState];
+    registry_handlers![OutputState, SeatState];
+}
+
+// T4.4 seat/pointer: bind wl_pointer when the capability appears; the
+// samples land in the drainable log the main loop feeds the menu with.
+impl SeatHandler for PanelState {
+    fn seat_state(&mut self) -> &mut SeatState {
+        &mut self.seat_state
+    }
+
+    fn new_seat(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, _seat: wl_seat::WlSeat) {
+        // Seats that exist at bind time never route through here
+        // (SeatState binds them directly); capability changes below are
+        // what create the pointer, including the virtual pointer the
+        // T4.4 harness injects through (headless seats otherwise have
+        // no pointer capability at all).
+    }
+
+    fn new_capability(
+        &mut self,
+        _conn: &Connection,
+        qh: &QueueHandle<Self>,
+        seat: wl_seat::WlSeat,
+        capability: Capability,
+    ) {
+        if capability == Capability::Pointer && self.pointer.is_none() {
+            match self.seat_state.get_pointer(qh, &seat) {
+                Ok(pointer) => self.pointer = Some(pointer),
+                Err(e) => eprintln!("m0-panel: MENU_POINTER_FAILED reason={e}"),
+            }
+        }
+    }
+
+    fn remove_capability(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _seat: wl_seat::WlSeat,
+        capability: Capability,
+    ) {
+        if capability == Capability::Pointer {
+            if let Some(pointer) = self.pointer.take() {
+                pointer.release();
+            }
+        }
+    }
+
+    fn remove_seat(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, _seat: wl_seat::WlSeat) {
+        self.pointer = None;
+    }
+}
+
+impl PointerHandler for PanelState {
+    fn pointer_frame(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _pointer: &wl_pointer::WlPointer,
+        events: &[PointerEvent],
+    ) {
+        for event in events {
+            let target = if event.surface == self.surface {
+                PointerTarget::Bar
+            } else if self
+                .popup
+                .as_ref()
+                .is_some_and(|p| event.surface == p.surface)
+            {
+                PointerTarget::Popup
+            } else {
+                PointerTarget::Other
+            };
+            let kind = match event.kind {
+                PointerEventKind::Enter { .. } => SampleKind::Enter,
+                PointerEventKind::Leave { .. } => SampleKind::Leave,
+                PointerEventKind::Motion { .. } => SampleKind::Motion,
+                PointerEventKind::Press { .. } => SampleKind::Press,
+                PointerEventKind::Release { .. } => SampleKind::Release,
+                PointerEventKind::Axis { .. } => continue,
+            };
+            self.pointer_log.push(PointerSample {
+                target,
+                x: event.position.0,
+                y: event.position.1,
+                kind,
+            });
+        }
+    }
 }
 
 delegate_registry!(PanelState);
+delegate_seat!(PanelState);
+delegate_pointer!(PanelState);
 delegate_compositor!(PanelState);
 delegate_output!(PanelState);
 delegate_shm!(PanelState);

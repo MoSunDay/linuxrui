@@ -73,6 +73,11 @@ pub struct SniModel {
 }
 
 impl SniModel {
+    /// The item table in chip order (T4.4 hit testing reads it).
+    pub fn items(&self) -> &[SniItem] {
+        &self.items
+    }
+
     /// Insert or refresh an item; returns true when the table changed.
     pub fn upsert(&mut self, item: SniItem) -> bool {
         match self

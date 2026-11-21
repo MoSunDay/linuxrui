@@ -1,0 +1,4 @@
+MOCK_SNI_READY name=org.m0.mock.sni.p3946642 path=/StatusNotifierItem service=org.m0.mock.sni.p3946642/StatusNotifierItem
+MOCK_SNI_REREGISTERED
+
+会话已终止，正在杀死 shell...

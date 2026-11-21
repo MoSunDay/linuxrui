@@ -1,0 +1,150 @@
+//! T4.4 menu popup surface: a second Top|LEFT layer surface that drops
+//! just below the tray chip it belongs to, with its own shm pool and
+//! the same double-buffering rules as the bar. Created on menu open,
+//! destroyed on close; `state.rs` routes configure/closed to it by
+//! LayerSurface equality.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+
+use smithay_client_toolkit::compositor::CompositorState;
+use smithay_client_toolkit::shell::wlr_layer::{
+    Anchor, KeyboardInteractivity, Layer, LayerShell, LayerSurface,
+};
+use smithay_client_toolkit::shm::raw::RawPool;
+use smithay_client_toolkit::shm::Shm;
+use wayland_client::protocol::{wl_shm, wl_surface};
+use wayland_client::QueueHandle;
+
+use crate::state::{BufferSlot, PanelState};
+
+/// A mapped menu popup. `draw` refuses until the compositor echoed the
+/// initial configure (layer-shell requires the ack before attach), and
+/// `closed` mirrors a server-side close the main loop must honor.
+pub struct PopupSurface {
+    pub surface: wl_surface::WlSurface,
+    // Held like the bar's LayerSurface: dropping it would unmap.
+    pub layer: LayerSurface,
+    pool: RawPool,
+    slots: Vec<BufferSlot>,
+    attached: usize,
+    /// Size as acknowledged; the popup sets an exact size so the echo
+    /// matches what was requested.
+    pub size: (u32, u32),
+    pub(crate) pending_size: Option<(u32, u32)>,
+    configured: bool,
+    pub closed: bool,
+}
+
+impl PopupSurface {
+    /// Map a popup whose top-left sits at (chip_x, bar_height) of the
+    /// output, overlaying everything (exclusive zone -1).
+    pub fn new(
+        compositor: &CompositorState,
+        layer_shell: &LayerShell,
+        shm: &Shm,
+        qh: &QueueHandle<PanelState>,
+        chip_x: u32,
+        bar_height: u32,
+        size: (u32, u32),
+    ) -> Result<Self, String> {
+        let surface = compositor.create_surface(qh);
+        let layer = layer_shell.create_layer_surface(
+            qh,
+            surface.clone(),
+            Layer::Top,
+            Some("m0-menu"),
+            None,
+        );
+        layer.set_anchor(Anchor::TOP | Anchor::LEFT);
+        layer.set_exclusive_zone(-1);
+        layer.set_keyboard_interactivity(KeyboardInteractivity::None);
+        layer.set_margin(bar_height as i32, 0, 0, chip_x as i32);
+        layer.set_size(size.0, size.1);
+        surface.commit();
+        let pool = RawPool::new(64 * 1024, shm).map_err(|e| format!("popup pool: {e}"))?;
+        Ok(Self {
+            surface,
+            layer,
+            pool,
+            slots: Vec::new(),
+            attached: usize::MAX,
+            size,
+            pending_size: None,
+            configured: false,
+            closed: false,
+        })
+    }
+
+    /// Apply a configure echo: ready-to-draw once, resized never
+    /// (popup sizes are exact and set only at open).
+    pub fn apply_pending(&mut self) -> bool {
+        if let Some(size) = self.pending_size.take() {
+            if size != self.size {
+                for slot in self.slots.drain(..) {
+                    slot.buffer.destroy();
+                }
+                self.attached = usize::MAX;
+                self.size = size;
+            }
+            self.configured = true;
+            return true;
+        }
+        false
+    }
+
+    /// Blit one popup frame: same slot alternation as the bar (a single
+    /// reused wl_shm buffer would deadlock repaints, T2.3 probe).
+    /// Returns false while no buffer is free (retry next tick) or the
+    /// surface is not ready/closed.
+    pub fn draw(&mut self, qh: &QueueHandle<PanelState>, pixels: &[u8]) -> Result<bool, String> {
+        if self.closed || !self.configured {
+            return Ok(false);
+        }
+        let (w, h) = self.size;
+        let stride = w as usize * 4;
+        let frame_bytes = stride * h as usize;
+        self.pool
+            .resize(frame_bytes * 2)
+            .map_err(|e| format!("popup pool resize: {e}"))?;
+        if self.slots.is_empty() {
+            for slot in 0..2 {
+                let free = Arc::new(AtomicBool::new(true));
+                let buffer = self.pool.create_buffer(
+                    (slot * frame_bytes) as i32,
+                    w as i32,
+                    h as i32,
+                    stride as i32,
+                    wl_shm::Format::Xrgb8888,
+                    free.clone(),
+                    qh,
+                );
+                self.slots.push(BufferSlot { buffer, free });
+            }
+        }
+        let Some(slot) = (0..self.slots.len())
+            .find(|i| *i != self.attached && self.slots[*i].free.load(Ordering::SeqCst))
+        else {
+            return Ok(false);
+        };
+        self.slots[slot].free.store(false, Ordering::SeqCst);
+        let n = pixels.len().min(frame_bytes);
+        self.pool.mmap()[slot * frame_bytes..slot * frame_bytes + n].copy_from_slice(&pixels[..n]);
+        let buffer = self.slots[slot].buffer.clone();
+        self.attached = slot;
+        self.surface.attach(Some(&buffer), 0, 0);
+        self.surface.damage_buffer(0, 0, w as i32, h as i32);
+        self.surface.commit();
+        Ok(true)
+    }
+
+    /// Unmap and free everything: buffers and wl_surface destroyed
+    /// here, the zwlr_layer_surface_v1 (and with it the mapping) when
+    /// the returned struct drops. Called on menu close.
+    pub fn destroy(mut self) {
+        for slot in self.slots.drain(..) {
+            slot.buffer.destroy();
+        }
+        self.surface.destroy();
+    }
+}

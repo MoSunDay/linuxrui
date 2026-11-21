@@ -25,6 +25,11 @@ mod tasklist;
 // T4.3: SNI Watcher+Host — pure model + session-bus glue.
 mod sni;
 mod sni_model;
+// T4.4: minimal DBusMenu client subset — pure popup model + bus glue,
+// plus the layer-shell popup surface the open menu maps.
+mod dbusmenu;
+mod menu_model;
+mod popup;
 
 use state::{BufferSlot, PanelState};
 
@@ -90,6 +95,14 @@ fn run() -> Result<(), String> {
     // SNI_* log line.
     let sni = sni::spawn();
 
+    // T4.4: DBusMenu worker (session-bus subset; degrades to a log line
+    // without a bus) plus the pure popup state machine.
+    let menu_handle = dbusmenu::spawn();
+    let mut menu = menu_model::MenuModel::default();
+    // The (anchor, chip x) of the fetch currently in flight.
+    let mut pending: Option<(menu_model::MenuAnchor, u32)> = None;
+    let mut popup_dirty = false;
+
     let mut drawn_second = u64::MAX;
     while !panel.closed {
         // Tasklist diagnostics are log-stable tokens (TASKLIST_*); drained
@@ -104,11 +117,148 @@ fn run() -> Result<(), String> {
         if sni.take_dirty() {
             panel.dirty = true;
         }
+        // T4.4 menu diagnostics (MENU_*): same drain-then-log convention.
+        for line in menu_handle.drain_log() {
+            eprintln!("m0-panel: {line}");
+        }
+        // Fetch replies whose generation still matches open the popup at
+        // their chip; failures keep the menu closed (worker already
+        // logged MENU_OPEN_FAILED).
+        while let Some((gen, result)) = menu_handle.take_result() {
+            if gen != menu.generation() {
+                continue; // stale reply (menu closed or superseded)
+            }
+            match result {
+                Ok(items) => {
+                    if let Some((anchor, chip_x)) = pending.take() {
+                        if menu.open_menu(gen, anchor, items) {
+                            let size = menu_model::menu_size(menu.items());
+                            match popup::PopupSurface::new(
+                                &panel.compositor,
+                                &panel.shell,
+                                &panel.shm,
+                                &qh,
+                                chip_x,
+                                PANEL_HEIGHT,
+                                size,
+                            ) {
+                                Ok(p) => {
+                                    panel.popup = Some(p);
+                                    popup_dirty = true;
+                                }
+                                Err(e) => {
+                                    eprintln!("m0-panel: MENU_POPUP_FAILED reason={e}");
+                                    menu.close();
+                                }
+                            }
+                        }
+                    }
+                }
+                Err(_) => {
+                    pending = None;
+                    menu.close();
+                }
+            }
+        }
         panel.apply_pending();
         let now = unix_now();
         // Every redraw, dirty or clock-driven, waits for the compositor to
         // release the previous buffer: committing a wl_shm buffer the
         // compositor still scans out would tear the bar.
+        // T4.4 pointer interaction: bar chips toggle menus, popup rows
+        // hover and activate. Pure decisions live in menu_model/render;
+        // this is the event plumbing only.
+        let samples = panel.take_pointer();
+        if !samples.is_empty() {
+            let clock = render::clock_text(now);
+            let chips = panel.tasklist.chips();
+            let tray_menus = sni.tray_with_menus();
+            let tray: Vec<String> = tray_menus.iter().map(|(t, _)| t.clone()).collect();
+            let mut fetch: Option<(menu_model::MenuAnchor, u32)> = None;
+            for s in &samples {
+                let (x, y) = (s.x.max(0.0) as u32, s.y.max(0.0) as u32);
+                match s.target {
+                    state::PointerTarget::Popup => match s.kind {
+                        state::SampleKind::Enter | state::SampleKind::Motion => {
+                            if menu.is_open() {
+                                let before = menu.hover();
+                                menu.hover_at(menu_model::row_at(y));
+                                if menu.hover() != before {
+                                    popup_dirty = true;
+                                }
+                            }
+                        }
+                        state::SampleKind::Press => {
+                            if menu.is_open() {
+                                if let Some(row) = menu_model::row_at(y) {
+                                    if let Some(id) = menu.click_row(row) {
+                                        if let Some(anchor) = menu.anchor().cloned() {
+                                            menu_handle.request_activate(anchor, id);
+                                        }
+                                        menu.close();
+                                    }
+                                }
+                            }
+                        }
+                        _ => {}
+                    },
+                    state::PointerTarget::Bar if s.kind == state::SampleKind::Press => {
+                        match render::tray_chip_at(panel.size.0, LABEL, &clock, &chips, &tray, x) {
+                            Some((i, chip_x, _)) => {
+                                match tray_menus.get(i).and_then(|(_, a)| a.clone()) {
+                                    Some(a) if !menu.is_open() || menu.anchor() != Some(&a) => {
+                                        menu.begin_open();
+                                        fetch = Some((a, chip_x));
+                                    }
+                                    // Same chip again or a menu-less chip: shut.
+                                    Some(_) | None => menu.close(),
+                                }
+                            }
+                            // Press elsewhere on the bar dismisses.
+                            None => menu.close(),
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if let Some((a, x)) = fetch {
+                menu_handle.request_fetch(menu.generation(), a.clone());
+                pending = Some((a, x));
+            }
+        }
+        // A server-closed popup closes the menu; a closed menu unmaps its
+        // popup — unless a fetch is still in flight (begin_open keeps
+        // the menu "closed" until its reply lands).
+        if panel.popup.as_ref().is_some_and(|p| p.closed) {
+            menu.close();
+        }
+        if !menu.is_open() && pending.is_none() {
+            if let Some(p) = panel.popup.take() {
+                p.destroy();
+            }
+            popup_dirty = false;
+        }
+        if let Some(p) = panel.popup.as_mut() {
+            if p.apply_pending() {
+                popup_dirty = true;
+            }
+        }
+        if popup_dirty {
+            match panel.popup.as_mut().map(|p| {
+                p.draw(
+                    &qh,
+                    &render::menu_paint(p.size.0, p.size.1, menu.items(), menu.hover()),
+                )
+            }) {
+                Some(Ok(true)) => popup_dirty = false,
+                Some(Ok(false)) => {} // buffer busy: retry next tick
+                Some(Err(e)) => {
+                    eprintln!("m0-panel: MENU_POPUP_DRAW_FAILED reason={e}");
+                    popup_dirty = false;
+                }
+                None => popup_dirty = false,
+            }
+        }
         let second_changed = now != drawn_second;
         let buffer_free = has_free_slot(&panel);
         if redraw_due(panel.dirty, second_changed, buffer_free) && panel.size.0 > 0 {

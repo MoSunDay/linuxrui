@@ -15,7 +15,7 @@
 use std::io::Write;
 
 use zbus::blocking::Connection;
-use zbus::zvariant::ObjectPath;
+use zbus::zvariant::{ObjectPath, OwnedValue, Value};
 
 /// The mock item's D-Bus face: only what the panel probes.
 struct MockItem {
@@ -60,6 +60,100 @@ impl MockItem {
     #[zbus(property)]
     fn menu(&self) -> ObjectPath<'static> {
         self.menu.clone()
+    }
+}
+
+/// The mock's DBusMenu face (T4.4): a static 3-row menu whose
+/// activation events land in the --calls file.
+struct MenuServer {
+    calls: Option<String>,
+}
+
+/// Wire shape of one DBusMenu layout node: `(ia{sv}av)` — id, props,
+/// children-as-variants — built the same way the panel's parser
+/// unwraps it (see dbusmenu.rs tests).
+fn layout_item(
+    id: i32,
+    props: Vec<(&str, zbus::zvariant::Value<'static>)>,
+    children: Vec<zbus::zvariant::Value<'static>>,
+) -> zbus::zvariant::Value<'static> {
+    use zbus::zvariant::{Array, Dict, Signature, StructureBuilder};
+    let mut dict = Dict::new(
+        &Signature::try_from("s").expect("s signature"),
+        &Signature::try_from("v").expect("v signature"),
+    );
+    for (k, v) in props {
+        dict.append(Value::new(k.to_string()), Value::new(v))
+            .expect("dict append");
+    }
+    let child_array = Value::Array({
+        let mut a = Array::new(&Signature::try_from("v").expect("v signature"));
+        for c in children {
+            a.append(Value::new(c)).expect("array append");
+        }
+        a
+    });
+    let structure = StructureBuilder::new()
+        .add_field(id)
+        .append_field(Value::Dict(dict))
+        .append_field(child_array)
+        .build()
+        .expect("structure build");
+    Value::Structure(structure)
+}
+
+#[zbus::interface(interface = "com.canonical.dbusmenu")]
+impl MenuServer {
+    /// GetLayout(parentId, recursionDepth, propertyNames) ->
+    /// (revision, layout) with the spec's (ia{sv}av) shape: three
+    /// rows, one of them disabled.
+    fn get_layout(
+        &self,
+        _parent_id: i32,
+        _recursion_depth: i32,
+        _property_names: Vec<&str>,
+    ) -> zbus::fdo::Result<(u32, zbus::zvariant::Value<'static>)> {
+        Ok((
+            3,
+            layout_item(
+                0,
+                vec![("children-display", Value::new("submenu"))],
+                vec![
+                    layout_item(10, vec![("label", Value::new("OPEN"))], vec![]),
+                    layout_item(20, vec![("label", Value::new("SETTINGS"))], vec![]),
+                    layout_item(
+                        30,
+                        vec![
+                            ("label", Value::new("DISABLED ENTRY")),
+                            ("enabled", Value::new(false)),
+                        ],
+                        vec![],
+                    ),
+                ],
+            ),
+        ))
+    }
+
+    fn event(&self, id: i32, event_id: &str, _data: OwnedValue, _timestamp: u32) {
+        if let Some(path) = &self.calls {
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path)
+            {
+                let _ = writeln!(f, "MENU_EVENT id={id} event={event_id}");
+            }
+        }
+        println!("MOCK_MENU_EVENT id={id} event={event_id}");
+    }
+
+    fn about_to_show(&self, _id: i32) -> bool {
+        true
+    }
+
+    #[zbus(property)]
+    fn version(&self) -> u32 {
+        3
     }
 }
 
@@ -140,6 +234,15 @@ fn main() {
         },
     ) {
         eprintln!("m2-sni-item: export failed: {e}");
+        std::process::exit(2);
+    }
+    if let Err(e) = conn.object_server().at(
+        "/MenuBar",
+        MenuServer {
+            calls: args.calls.clone(),
+        },
+    ) {
+        eprintln!("m2-sni-item: menu export failed: {e}");
         std::process::exit(2);
     }
     if let Err(e) = conn.request_name(name.as_str()) {

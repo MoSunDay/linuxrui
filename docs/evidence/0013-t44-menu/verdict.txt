@@ -1,0 +1,9 @@
+# T4.4 harness verdicts (final stdout lines, 2026-11-21)
+# menu segment (sway-headless-m2.sh menu; m2-cursor virtual pointer)
+PASS
+# tasklist regression (sway-headless-m2.sh tasklist)
+PASS
+# sni regression (sway-headless-m2.sh sni)
+PASS
+# T2.2 bar regression (sway-headless-panel.sh)
+PASS

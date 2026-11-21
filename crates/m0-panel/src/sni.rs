@@ -48,6 +48,27 @@ impl SniHandle {
     pub fn tray_chips(&self) -> Vec<String> {
         self.model.lock().unwrap().chips()
     }
+
+    /// Tray chips paired with their DBusMenu anchors, in the same
+    /// order `tray_chips()` renders (T4.4): (chip, Some((bus, path)))
+    /// per item, `None` menu path when the item advertises no menu.
+    /// Chips that cannot render are pre-filtered so indexes align with
+    /// `render::tray_layout` survivors (a prefix of this list).
+    pub fn tray_with_menus(&self) -> Vec<(String, Option<crate::menu_model::MenuAnchor>)> {
+        self.model
+            .lock()
+            .unwrap()
+            .items()
+            .iter()
+            .filter(|i| crate::render::chip_renderable(&i.chip()))
+            .map(|i| {
+                (
+                    i.chip(),
+                    i.menu.as_ref().map(|p| (i.bus_name.clone(), p.clone())),
+                )
+            })
+            .collect()
+    }
 }
 
 /// Start the SNI worker. Never fails: every problem degrades to a log
