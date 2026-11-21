@@ -1,0 +1,25 @@
+== T4.1 zbus flip budget re-review (ADR 0009) ==
+date: 2026-11-21T15:14:26+08:00
+
+[m0-panel dep flip] (zbus optional-off -> default-on, features = async-io+blocking-api == zbus 5.19 default)
+m0_panel_dep_unique_before=38
+m0_panel_dep_unique_after=111
+cargo_lock_diff_lines=3
+only-in-panel-tree_zbus_related=0
+
+[m0-panel release binary] (zbus declared but not yet referenced: linker prunes)
+size_before_bytes=708184
+size_after_bytes=708184
+
+[flip cost via m0-launcher default vs --features dbus] (zbus linked AND used)
+launcher_nodbus_bytes=16277016
+launcher_dbus_bytes=16753432
+delta_bytes=476416 delta_pct=2.93
+
+[warm start proxy: 30x --help after 5 warmups]
+m0_panel_before_median_ms=1.48
+launcher_nodbus_median_ms=2.85
+launcher_dbus_median_ms=2.77
+
+[one-time build cost] m0-panel warm rebuild with zbus in graph: 77.5s wall (first compile of closure for this feature unification), then cached.
+[regression] sway-headless-panel.sh: PANEL_ALIVE=yes SCREENSHOT=yes PIXEL_AUDIT=pass (full output in 0010-t41-panel-regress/)

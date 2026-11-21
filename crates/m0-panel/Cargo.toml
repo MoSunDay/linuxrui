@@ -9,3 +9,10 @@ license.workspace = true
 [dependencies]
 smithay-client-toolkit = { version = "=0.19.2", default-features = false }
 wayland-client = { workspace = true, default-features = false }
+# T4.1 zbus flip (ADR 0009 #5): SNI Watcher/Host, DBusMenu and the
+# Notifications service need the session bus, so zbus becomes a default-on
+# dependency of the shell-app (it stays optional/off in m0-launcher, whose
+# M1 closure is unchanged). Feature set equals the crate's own `default`
+# (async-io + blocking-api, no tokio) — the budget re-review recorded in
+# ADR 0009 measured the cost of exactly this closure.
+zbus = { workspace = true }

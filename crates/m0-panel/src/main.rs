@@ -16,6 +16,10 @@ use wayland_client::Connection;
 
 mod render;
 mod state;
+// T4.1 pure decision layer; the event loop wires it with the
+// Notifications service in T4.5 (ADR 0009). Unit-tested standalone.
+#[allow(dead_code, reason = "wired into the loop by T4.5 notifications")]
+mod lifecycle;
 
 use state::{BufferSlot, PanelState};
 

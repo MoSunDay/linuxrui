@@ -315,13 +315,13 @@ CI/打包统一使用 `--locked`。依赖检查确认未误引入 X11 client；�
 
 ## 12. 顺序行动 checklist（最多 10 项）
 
-1. [ ] 固定 toolchain/锁文件与 Slint 许可文本，完成 GTK4 对照及供应链基线。
-2. [ ] 完成 M0 纵切，以最终后端共同硬门槛和 IME/Orca/HiDPI 证据选型。
-3. [ ] 固定 crate/进程、会话单例、部署入口与配置迁移/竞争契约。
-4. [ ] 交付 M1 launcher、compositor binding、Desktop Entry/安全启动及 token 端到端测试。
+1. [x] 固定 toolchain/锁文件与 Slint 许可文本，完成 GTK4 对照及供应链基线。
+2. [x] 完成 M0 纵切，以最终后端共同硬门槛和 IME/Orca/HiDPI 证据选型。
+3. [x] 固定 crate/进程、会话单例、部署入口与配置迁移/竞争契约。
+4. [x] 交付 M1 launcher、compositor binding、Desktop Entry/安全启动及 token 端到端测试。
 5. [ ] 交付 M2 panel/通知/SNI，完成服务冲突、生命周期、锁屏和 action 激活测试；DBusMenu 未验收则关闭 tray。
 6. [ ] 交付 M3 settings 与主题/i18n；可选 wallpaper/worker 未启用记 N/A 并关闭。
-7. [ ] 填定 M1/M2 数值 resource-limits 表，验证 truncate/drop/reject 和 sender 所有权。
+7. [ ] 填定 M1/M2 数值 resource-limits 表，验证 truncate/drop/reject 和 sender 所有权。（半项勾稽：M1 数值表已随 T3.5 落盘 docs/m1-resource-limits.md；M2 半项——truncate/drop/reject 与 sender 所有权——随 T4.5/T4.6 补齐）
 8. [ ] 在固定 fixture/cold runner 执行启动、PSS、600s wakeups、回落与依赖观测，公开原始结果。
 9. [ ] 用统一 headless wrapper 和精确 Debian/Fedora VM 跑 CI/压力/真实重登录及人工 gate。
 10. [ ] 完成部署清单、SBOM/NOTICE/原生库漏洞审查、无 secrets 检查和 M4 发布复核。
