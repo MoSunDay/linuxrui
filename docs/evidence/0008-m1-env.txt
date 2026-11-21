@@ -1,0 +1,8 @@
+date: 2026-11-21T09:41:48+08:00
+kernel: 6.8.0-149-generic
+nproc: 24
+model name	: Intel(R) Xeon(R) CPU E5-2673 v3 @ 2.40GHz
+               total        used        free      shared  buff/cache   available
+内存：      32006        4490       25936         170        1580       27198
+sway: sway version 1.7
+binary: /tmp/m0-launcher-default (16262040 bytes, default feature set)

@@ -1,0 +1,4 @@
+Rss:               18076 kB
+Pss:               12139 kB
+Shared_Clean:       5956 kB
+Private_Dirty:      4580 kB

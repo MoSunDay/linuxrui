@@ -1,0 +1,61 @@
+== ldd (default binary) ==
+	linux-vdso.so.1 (0x00007fff51126000)
+	libxkbcommon.so.0 => /lib/x86_64-linux-gnu/libxkbcommon.so.0 (0x0000703697db9000)
+	libfontconfig.so.1 => /lib/x86_64-linux-gnu/libfontconfig.so.1 (0x0000703697d6f000)
+	libgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1 (0x0000703697d4f000)
+	libm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x0000703697c68000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x0000703697a00000)
+	/lib64/ld-linux-x86-64.so.2 (0x0000703698dac000)
+	libfreetype.so.6 => /lib/x86_64-linux-gnu/libfreetype.so.6 (0x0000703697938000)
+	libexpat.so.1 => /lib/x86_64-linux-gnu/libexpat.so.1 (0x0000703697c36000)
+	libuuid.so.1 => /lib/x86_64-linux-gnu/libuuid.so.1 (0x0000703697c2d000)
+	libpng16.so.16 => /lib/x86_64-linux-gnu/libpng16.so.16 (0x00007036978fd000)
+	libz.so.1 => /lib/x86_64-linux-gnu/libz.so.1 (0x00007036978e1000)
+	libbrotlidec.so.1 => /lib/x86_64-linux-gnu/libbrotlidec.so.1 (0x00007036978d3000)
+	libbrotlicommon.so.1 => /lib/x86_64-linux-gnu/libbrotlicommon.so.1 (0x00007036978b0000)
+
+== sizes ==
+/tmp/m0-launcher-default 16262040
+/tmp/m0-launcher-dbus 16658840
+
+== cargo tree -e normal --locked (m0-launcher, top) ==
+m0-launcher v0.1.0 (/data2/linuxrui/crates/m0-launcher)
+├── calloop v0.13.0
+│   ├── bitflags v2.13.2
+│   ├── log v0.4.35
+│   ├── polling v3.11.0
+│   │   ├── cfg-if v1.0.5
+│   │   └── rustix v1.1.6
+│   │       ├── bitflags v2.13.2
+│   │       └── linux-raw-sys v0.12.1
+│   ├── rustix v0.38.44
+│   │   ├── bitflags v2.13.2
+│   │   └── linux-raw-sys v0.4.15
+│   ├── slab v0.4.12
+│   └── thiserror v1.0.69
+│       └── thiserror-impl v1.0.69 (proc-macro)
+│           ├── proc-macro2 v1.0.107
+│           │   └── unicode-ident v1.0.27
+│           ├── quote v1.0.47
+│           │   └── proc-macro2 v1.0.107 (*)
+│           └── syn v2.0.119
+│               ├── proc-macro2 v1.0.107 (*)
+│               ├── quote v1.0.47 (*)
+│               └── unicode-ident v1.0.27
+├── calloop-wayland-source v0.3.0
+│   ├── calloop v0.13.0 (*)
+│   ├── rustix v0.38.44 (*)
+│   ├── wayland-backend v0.3.17
+│   │   ├── downcast-rs v1.2.1
+│   │   ├── rustix v1.1.6 (*)
+│   │   ├── scoped-tls v1.0.1
+│   │   ├── smallvec v1.16.4
+│   │   └── wayland-sys v0.31.11
+│   │       ├── dlib v0.5.3
+│   │       │   └── libloading v0.8.9
+│   │       │       └── cfg-if v1.0.5
+│   │       ├── log v0.4.35
+│   │       └── once_cell v1.21.4
+│   │           ├── critical-section v1.2.0
+│   │           └── portable-atomic v1.15.0
+│   │               └── critical-section v1.2.0

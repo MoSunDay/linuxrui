@@ -1,0 +1,210 @@
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-2629694/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+SINGLETON_OWNER_BOUND path=/tmp/m1-measure-2629694/xdg/m0-launcher-wayland-1.sock
+SURFACE_MODE=overlay
+INJECT_PLAN keys=1 sleep=-0.00s delay_ms=0
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled
+SPAWNED=0 REAPED=0 FAILED=0
+REAPED_ALL=true

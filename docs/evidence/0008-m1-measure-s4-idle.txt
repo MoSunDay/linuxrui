@@ -1,0 +1,7 @@
+window_s: 60
+ctxt_switches_start: 68
+ctxt_switches_end: 1392
+ctxt_switches_delta_60s: 1324
+extrapolated_600s_x10: 13240 (linear x10 conversion, labeled)
+threads: 1 (launcher )
+method: /proc status ctxt_switches delta (no bpftrace/perf on host)

@@ -1,0 +1,3 @@
+app142.desktop	Application 142
+app242.desktop	Application 242
+app042.desktop	Application 42
