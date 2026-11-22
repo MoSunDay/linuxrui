@@ -1,0 +1,4 @@
+jiffies user=142 sys=176 HZ=250
+cpu_pct_one_core 0.2120
+ctxt_total 38136
+ctxt_rate_hz 63.559

@@ -1,0 +1,43 @@
+window_s 600.008
+target_tgid 27498 tids ['27498', '27502', '27503', '27505', '27506', '27507', '27508', '27509', '27510', '27511']
+
+-- wakeups by waker (外部事件 vs 周期 UI 分开报告)
+   count   rate/s  bucket / waker comm pid
+   26187   43.644  swapper (idle CPU timer) / swapper 0
+   11879   19.798  sway (compositor/frame events) / sway 27478
+       8    0.013  self-or-m0 (timer/periodic UI) / m0-panel 27498
+       4    0.007  dbus-daemon (bus traffic) / dbus-daemon 502
+       4    0.007  other / systemd 1
+       1    0.002  other / sshd 27551
+       1    0.002  other / perf 27546
+       1    0.002  other / sshd 27568
+       1    0.002  other / sshd 27591
+       1    0.002  other / sshd 27600
+       1    0.002  other / awk 27613
+       1    0.002  other / sshd 27651
+       1    0.002  other / uname 27669
+       1    0.002  other / :27673 27673
+       1    0.002  other / :27677 27677
+       1    0.002  other / kworker/0:1H-kb 54
+       1    0.002  other / blocking-1 27500
+       1    0.002  other / unattended-upgr 526
+       1    0.002  other / sshd 27682
+       1    0.002  other / kworker/0:0-eve 11302
+       1    0.002  other / ps 27739
+       1    0.002  other / systemd-journal 259
+       1    0.002  other / :27747 27747
+       1    0.002  other / kworker/u8:2-ex 23898
+       1    0.002  other / sshd 27760
+       1    0.002  other / systemd-logind 505
+       1    0.002  other / awk 27789
+       1    0.002  other / awk 27792
+
+-- wakeups by target tid
+tid 27498: 23750 (39.583/s)
+tid 27505: 11957 (19.928/s)
+tid 27506: 1199 (1.998/s)
+tid 27508: 1199 (1.998/s)
+
+-- inter-arrival histogram (top) for tid 27498
+gap   0.0s x11875
+gap   0.1s x11874

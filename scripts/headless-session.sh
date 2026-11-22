@@ -16,7 +16,8 @@
 # API:
 #   hs_init <outdir> [mode] [run-name] [display-name]
 #       Build the /tmp run dir (xdg/ mode 700), write the sway config
-#       ("output HEADLESS-1 mode <mode>", default 1280x800), create the
+#       ("output HEADLESS-1 mode <mode>", default 1280x800, settings
+#       window floating — the m3/t54 audit region convention), create the
 #       unprivileged m0run user when running as root (sway refuses root)
 #       and chown the run dir + outdir to it. Sets the HS_* globals and
 #       the pre-T6.3 compatibility aliases RUN/XDG/SOCK/USR/DISPLAY_NAME.
@@ -76,6 +77,7 @@ hs_init() { # hs_init <outdir> [mode] [run-name] [display-name]
   chmod 700 "$HS_XDG"
   cat > "$HS_RUN/config" <<CFG
 output HEADLESS-1 mode $HS_MODE
+for_window [app_id="m0-settings"] floating enable
 CFG
 
   if [ "$(id -u)" -eq 0 ]; then
