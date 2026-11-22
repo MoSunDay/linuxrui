@@ -2,8 +2,9 @@
 //!
 //! Connects to the compositor from the environment, anchors a Top layer
 //! surface to the top edge spanning the full width, reserves its exclusive
-//! zone, and software-renders the launcher label plus a UTC clock into a
-//! wl_shm buffer once per second.
+//! zone, and software-renders the launcher label plus a clock (UTC; 12/24h
+//! format from `clock.hour12`, schema v2) into a wl_shm buffer once per
+//! second.
 
 use std::env;
 use std::process::ExitCode;
@@ -132,6 +133,14 @@ fn run() -> Result<(), String> {
     // tokens, defaults on any failure — the panel must always draw, must
     // never crash on a bad file and never logs raw file content.
     let (cfg, cfg_from_file) = load_config();
+    // T5.2 clock settings: hour12 drives the bar clock's format. The
+    // timezone name is accepted by the schema but M3 renders system
+    // local time only (no tz-database dependency in the milestone);
+    // anything beyond the UTC default degrades with one stable token.
+    let hour12 = cfg.clock.hour12;
+    if !cfg.clock.timezone.is_empty() && cfg.clock.timezone != "UTC" {
+        eprintln!("m0-panel: CLOCK_TZ_UTC_ONLY");
+    }
     if matches!(
         cfg.panel.position,
         PanelPosition::Left | PanelPosition::Right
@@ -259,7 +268,7 @@ fn run() -> Result<(), String> {
         // this is the event plumbing only.
         let samples = panel.take_pointer();
         if !samples.is_empty() {
-            let clock = render::clock_text(now);
+            let clock = render::clock_text(now, hour12);
             let chips = panel.tasklist.chips();
             let tray_menus = sni.tray_with_menus();
             let tray: Vec<String> = tray_menus.iter().map(|(t, _)| t.clone()).collect();
@@ -498,7 +507,7 @@ fn run() -> Result<(), String> {
         let second_changed = now != drawn_second;
         let buffer_free = has_free_slot(&panel);
         if redraw_due(panel.dirty, second_changed, buffer_free) && panel.size.0 > 0 {
-            draw(&conn, &sni, &qh, &mut panel, &palette, now)?;
+            draw(&conn, &sni, &qh, &mut panel, &palette, hour12, now)?;
             drawn_second = now;
             panel.dirty = false;
         }
@@ -657,6 +666,7 @@ fn draw(
     qh: &wayland_client::QueueHandle<PanelState>,
     panel: &mut PanelState,
     palette: &Palette,
+    hour12: bool,
     now: u64,
 ) -> Result<(), String> {
     let (w, h) = panel.size;
@@ -689,7 +699,7 @@ fn draw(
     let slot = slot.ok_or("no free shm slot (all buffers busy at compositor)")?;
     panel.slots[slot].free.store(false, Ordering::SeqCst);
 
-    let clock = render::clock_text(now);
+    let clock = render::clock_text(now, hour12);
     let chips = panel.tasklist.chips();
     let tray = sni.tray_chips();
     let pixels = render::paint(w, h, palette, LABEL, &clock, &chips, &tray);

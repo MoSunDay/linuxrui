@@ -8,9 +8,12 @@
 #                                       defaults, panel stays alive
 #   future  schema_version = 99      -> CONFIG_FALLBACK kind=future, dark
 #                                       defaults, file left untouched
+#   clock12 v1 file (hour12 + legacy -> migrated to schema v2 in-process:
+#           animation.duration_ms)      CONFIG_LOADED (no fallback), 12h
+#                                       clock ink in the right-hand zone
 #
 # Usage: scripts/sway-headless-m3.sh <panel-bin> <outdir> <state>
-#   state ∈ {light, corrupt, future, all}
+#   state ∈ {light, corrupt, future, clock12, all}
 # Requires sway, swaymsg, grim, python3 with PIL; root runs as m0run
 # (same conventions as sway-headless-panel.sh / m2-harness-lib.sh).
 set -euo pipefail
@@ -35,7 +38,7 @@ PANEL_H=$(sed -n 's/^const PANEL_HEIGHT: u32 = \([0-9][0-9]*\);$/\1/p' "$SRC_MAI
 FAIL=0
 
 # ---------------------------------------------------------------- state ---
-run_state() { # run_state <light|corrupt|future>
+run_state() { # run_state <light|corrupt|future|clock12>
   local state=$1
   local run=/tmp/m3-harness-$$-$state
   mkdir -p "$run/xdg" "$run/cfg/m0"
@@ -48,6 +51,9 @@ run_state() { # run_state <light|corrupt|future>
     light)   printf 'schema_version = 1\n[appearance]\ntheme = "light"\n' > "$cfg_file" ;;
     corrupt) printf 'schema_version = 1\n[appearance\ntheme = ' > "$cfg_file" ;;
     future)  printf 'schema_version = 99\n[panel]\nheight_px = 42\n' > "$cfg_file" ;;
+    # Deliberately a v1 document: the panel must exercise the T5.2
+    # migration (duration_ms rename + [clock] section) on the way in.
+    clock12) printf 'schema_version = 1\n[clock]\nhour12 = true\n[animation]\nenable_animations = true\nduration_ms = 250\n' > "$cfg_file" ;;
   esac
   # Read-only protection evidence: hash before the panel ever opens it.
   local sha_before=""
@@ -117,8 +123,16 @@ CFG
     light)   want_token="CONFIG_LOADED" ;;
     corrupt) want_token="CONFIG_FALLBACK kind=parse" ;;
     future)  want_token="CONFIG_FALLBACK kind=future" ;;
+    clock12) want_token="CONFIG_LOADED" ;;
   esac
   if wait_log "$want_token" "$OUTDIR/panel-$state.log" 60; then token_ok=yes; fi
+
+  # clock12 must render from the migrated file, never the fallback path.
+  local fallback=no
+  if [ "$state" = clock12 ] && grep -q "CONFIG_FALLBACK" "$OUTDIR/panel-$state.log"; then
+    fallback=yes
+    FAIL=1
+  fi
 
   # Let the bar map and paint a few frames, then screenshot.
   sleep 2
@@ -157,6 +171,16 @@ if state == "light":
     checks = {"light_px": light_n > 1000, "no_dark_strip": dark_n < 25,
               "accent_row": accent_row > 200}
     extra = f"light_px={light_n},dark_px={dark_n},accent_px={accent_row}"
+elif state == "clock12":
+    # The migrated [clock] hour12=true renders the right-hand clock in
+    # dim ink; the theme defaults stay dark (no [appearance] in the file).
+    dim = (140, 145, 155)
+    clock_ink = sum(1 for y in range(0, panel_h - 4)
+                    for x in range(w - 160, w - 2)
+                    if near(im.getpixel((x, y)), dim, 10))
+    checks = {"dark_px": dark_wide > 1000, "no_light_strip": light_n < 25,
+              "clock_ink": clock_ink > 0}
+    extra = f"dark_px={dark_wide},light_px={light_n},clock_ink={clock_ink}"
 else:
     checks = {"dark_px": dark_wide > 1000, "no_light_strip": light_n < 25}
     extra = f"dark_px={dark_wide},light_px={light_n}"
@@ -182,6 +206,8 @@ PY
   local verdict=fail why=""
   if [ "$token_ok" != yes ]; then
     why=" token=missing"
+  elif [ "$fallback" = yes ]; then
+    why=" fallback=yes"
   elif [ "$alive" != yes ]; then
     why=" alive=no"
   elif [ "$shot" != yes ]; then
@@ -197,9 +223,9 @@ PY
 }
 
 case "$STATE" in
-  light|corrupt|future) run_state "$STATE" ;;
-  all) for s in light corrupt future; do run_state "$s"; done ;;
-  *) echo "unknown state '$STATE' (light|corrupt|future|all)" >&2; exit 2 ;;
+  light|corrupt|future|clock12) run_state "$STATE" ;;
+  all) for s in light corrupt future clock12; do run_state "$s"; done ;;
+  *) echo "unknown state '$STATE' (light|corrupt|future|clock12|all)" >&2; exit 2 ;;
 esac
 
 if [ "$FAIL" -ne 0 ]; then

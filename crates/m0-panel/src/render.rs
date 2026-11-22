@@ -565,12 +565,17 @@ pub fn notify_paint(
     buf
 }
 
-/// Current UTC wall clock as "HH:MM:SS UTC" (the host runs UTC; see the
-/// m0-prototype clock for the same convention).
-pub fn clock_text(unix_secs: u64) -> String {
+/// Wall clock text for the bar. 24h: "HH:MM:SS UTC" (host runs UTC,
+/// m0-prototype convention). 12h (`clock.hour12`, schema v2): "H:MM AM/PM",
+/// mapping 0 -> "12:xx AM" and 12 -> "12:xx PM", no leading zero.
+pub fn clock_text(unix_secs: u64, hour12: bool) -> String {
     let rem = unix_secs % 86_400;
     let (h, m, s) = (rem / 3_600, (rem % 3_600) / 60, rem % 60);
-    format!("{h:02}:{m:02}:{s:02} UTC")
+    if !hour12 {
+        return format!("{h:02}:{m:02}:{s:02} UTC");
+    }
+    let h12 = if h % 12 == 0 { 12 } else { h % 12 };
+    format!("{h12}:{m:02} {}", if h >= 12 { "PM" } else { "AM" })
 }
 
 use crate::menu_model::MenuItem;
@@ -591,13 +596,6 @@ mod tests {
     fn px(buf: &[u8], width: u32, x: u32, y: u32) -> [u8; 3] {
         let off = ((y * width + x) * 4) as usize;
         [buf[off + 2], buf[off + 1], buf[off]] // back to RGB
-    }
-
-    #[test]
-    fn clock_text_formats_around_the_day() {
-        assert_eq!(clock_text(0), "00:00:00 UTC");
-        assert_eq!(clock_text(3661), "01:01:01 UTC");
-        assert_eq!(clock_text(86_399), "23:59:59 UTC");
     }
 
     #[test]
@@ -797,3 +795,6 @@ mod tests {
         assert_eq!(hit(x0.saturating_sub(2)), None);
     }
 }
+#[cfg(test)]
+#[path = "render_clock_tests.rs"]
+mod clock_tests;

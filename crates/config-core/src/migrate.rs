@@ -3,6 +3,9 @@
 //! `MIGRATIONS[i]` upgrades a document from schema version `i + 1` to `i + 2`
 //! by mutating the raw TOML table. Documents from the future are never
 //! migrated down and never rewritten by this build (read-only protection).
+//!
+//! First real step: v1 -> v2 (T5.2) — `animation.duration_ms` becomes
+//! `animation.max_duration_ms` and `[clock]` (hour12/timezone) is added.
 
 use crate::{ConfigError, CURRENT_SCHEMA_VERSION, MIN_SCHEMA_VERSION};
 
@@ -10,8 +13,38 @@ use crate::{ConfigError, CURRENT_SCHEMA_VERSION, MIN_SCHEMA_VERSION};
 /// deterministic (no I/O, no clock, no randomness) so they are unit-testable.
 pub type MigrationFn = fn(&mut toml::Table) -> Result<(), String>;
 
-/// Registered steps. Empty while `CURRENT_SCHEMA_VERSION == 1` (v1 identity).
-pub const MIGRATIONS: &[MigrationFn] = &[];
+/// v1 -> v2 (T5.2): rename `animation.duration_ms` ->
+/// `animation.max_duration_ms` and introduce the `[clock]` section.
+///
+/// Pure table rewrite; serde validates the result afterwards, so wrong
+/// types inside `[animation]`/`[clock]` surface as ordinary parse errors.
+fn migrate_v1_to_v2(table: &mut toml::Table) -> Result<(), String> {
+    if let Some(animation) = table
+        .get_mut("animation")
+        .and_then(toml::Value::as_table_mut)
+    {
+        if let Some(duration) = animation.remove("duration_ms") {
+            // Precedence: when a file carries both keys, the v2 spelling
+            // `max_duration_ms` wins and the legacy `duration_ms` is
+            // dropped (never silently re-applied over the newer value).
+            animation
+                .entry("max_duration_ms".to_string())
+                .or_insert(duration);
+        }
+    }
+    // `[clock]` exists in every v2 document; a present-but-wrong table is
+    // left untouched — serde's deny_unknown_fields reports it faithfully.
+    if !table.get("clock").is_some_and(toml::Value::is_table) {
+        let mut clock = toml::Table::new();
+        clock.insert("hour12".into(), toml::Value::Boolean(false));
+        clock.insert("timezone".into(), toml::Value::String(String::new()));
+        table.insert("clock".into(), toml::Value::Table(clock));
+    }
+    Ok(())
+}
+
+/// Registered steps; `MIGRATIONS[i]` upgrades v`i+1` -> v`i+2`.
+pub const MIGRATIONS: &[MigrationFn] = &[migrate_v1_to_v2];
 
 /// Read the top-level `schema_version` without deserializing the whole model.
 pub fn extract_schema_version(table: &toml::Table) -> Result<i64, ConfigError> {
@@ -61,21 +94,58 @@ mod step_tests {
     use super::*;
 
     #[test]
-    fn v1_is_identity() {
-        let table: toml::Table =
-            toml::from_str("schema_version = 1\n[panel]\nheight_px = 42\nmodules = [\"clock\"]\n")
-                .expect("fixture parses");
-        let migrated = migrate_to_current(table.clone(), 1).expect("v1 migrates");
+    fn current_version_is_identity() {
+        let table: toml::Table = toml::from_str(
+            "schema_version = 2\n[panel]\nheight_px = 42\nmodules = [\"clock\"]\n[clock]\nhour12 = true\n",
+        )
+        .expect("fixture parses");
+        let migrated = migrate_to_current(table.clone(), 2).expect("v2 migrates");
         assert_eq!(migrated, table);
     }
 
     #[test]
+    fn v1_step_renames_duration_and_seeds_clock() {
+        let table: toml::Table = toml::from_str(
+            "schema_version = 1\n[animation]\nenable_animations = true\nduration_ms = 250\n",
+        )
+        .expect("fixture parses");
+        let migrated = migrate_to_current(table, 1).expect("v1 migrates");
+        assert_eq!(migrated["schema_version"], toml::Value::Integer(2));
+        let animation = migrated["animation"].as_table().expect("animation table");
+        assert_eq!(animation.get("duration_ms"), None);
+        assert_eq!(
+            animation.get("max_duration_ms"),
+            Some(&toml::Value::Integer(250))
+        );
+        let clock = migrated["clock"].as_table().expect("clock table added");
+        assert_eq!(clock.get("hour12"), Some(&toml::Value::Boolean(false)));
+        assert_eq!(
+            clock.get("timezone"),
+            Some(&toml::Value::String(String::new()))
+        );
+    }
+
+    #[test]
+    fn v1_step_keeps_an_existing_clock_section() {
+        // A v1 file that already carries [clock] (hand-merged) keeps its
+        // values; serde validates the contents after migration.
+        let table: toml::Table =
+            toml::from_str("schema_version = 1\n[clock]\nhour12 = true\n").expect("parses");
+        let migrated = migrate_to_current(table, 1).expect("v1 migrates");
+        assert_eq!(
+            migrated["clock"].as_table().unwrap().get("hour12"),
+            Some(&toml::Value::Boolean(true)),
+            "existing clock values must survive"
+        );
+    }
+
+    #[test]
     fn future_version_is_refused() {
-        let err = migrate_to_current(toml::Table::new(), 2).unwrap_err();
+        let err = migrate_to_current(toml::Table::new(), CURRENT_SCHEMA_VERSION + 1).unwrap_err();
         assert_eq!(
             err,
             ConfigError::FutureVersion {
-                found: 2,
+                found: CURRENT_SCHEMA_VERSION + 1,
                 supported: CURRENT_SCHEMA_VERSION
             }
         );

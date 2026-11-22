@@ -13,7 +13,11 @@ use serde::{Deserialize, Serialize};
 use std::fmt;
 
 /// Schema version written and understood by this build.
-pub const CURRENT_SCHEMA_VERSION: i64 = 1;
+///
+/// v2 (T5.2, frozen): adds the `[clock]` section (`hour12`, `timezone`)
+/// and renames `animation.duration_ms` to `animation.max_duration_ms`.
+/// Settings (T5.4) edits exactly these fields.
+pub const CURRENT_SCHEMA_VERSION: i64 = 2;
 /// Oldest schema version this build can migrate from.
 pub const MIN_SCHEMA_VERSION: i64 = 1;
 
@@ -107,6 +111,8 @@ pub struct Config {
     #[serde(default)]
     pub animation: AnimationConfig,
     #[serde(default)]
+    pub clock: ClockConfig,
+    #[serde(default)]
     pub panel: PanelConfig,
     #[serde(default)]
     pub launcher: LauncherConfig,
@@ -139,16 +145,30 @@ pub struct AppearanceConfig {
 pub struct AnimationConfig {
     pub enable_animations: bool,
     /// Upper bound for one animation, in milliseconds.
-    pub duration_ms: u32,
+    /// Renamed from v1 `duration_ms` in schema v2 (T5.2); the v1->v2
+    /// migration rewrites old files, so there is no serde alias.
+    pub max_duration_ms: u32,
 }
 
 impl Default for AnimationConfig {
     fn default() -> Self {
         Self {
             enable_animations: true,
-            duration_ms: 150,
+            max_duration_ms: 150,
         }
     }
+}
+
+/// Clock rendering (schema v2, T5.2). The panel reads `hour12` for its
+/// right-hand clock; `timezone` names an IANA zone but the M3 shell only
+/// renders system local time (see the panel's CLOCK_TZ_UTC_ONLY token).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct ClockConfig {
+    /// 12-hour ("9:41 PM") vs 24-hour display; default 24h.
+    pub hour12: bool,
+    /// IANA zone name; empty (default) means system local time.
+    pub timezone: String,
 }
 
 /// Panel geometry and module order (rendered left-to-right / top-to-bottom).
@@ -225,11 +245,11 @@ pub enum PanelPosition {
 /// Pure semantic validation on top of serde's structural checks.
 pub fn validate(cfg: &Config) -> Result<(), ConfigError> {
     let (lo, hi) = ANIMATION_DURATION_MS_RANGE;
-    if cfg.animation.duration_ms < lo || cfg.animation.duration_ms > hi {
+    if cfg.animation.max_duration_ms < lo || cfg.animation.max_duration_ms > hi {
         return Err(ConfigError::Invalid {
             detail: format!(
-                "animation.duration_ms {} outside {}..={hi}",
-                cfg.animation.duration_ms, lo
+                "animation.max_duration_ms {} outside {}..={hi}",
+                cfg.animation.max_duration_ms, lo
             ),
         });
     }

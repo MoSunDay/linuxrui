@@ -1,0 +1,37 @@
+   Compiling config-core v0.1.0 (/data2/linuxrui/crates/config-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.93s
+     Running unittests src/lib.rs (/data/caches/opencoder-target/debug/deps/config_core-d6bf2c581a090d76)
+
+running 23 tests
+test migrate::step_tests::future_version_is_refused ... ok
+test migrate::step_tests::v1_step_keeps_an_existing_clock_section ... ok
+test migrate::step_tests::zero_version_is_unknown ... ok
+test migrate::step_tests::current_version_is_identity ... ok
+test tests::fallback_kind_maps_every_variant_to_a_stable_token ... ok
+test migrate::step_tests::v1_step_renames_duration_and_seeds_clock ... ok
+test tests::default_path_prefers_m0_config_then_xdg_then_home ... ok
+test tests::corrupt_toml_is_a_parse_error ... ok
+test tests::future_version_is_read_only ... ok
+test tests::migration_v1_renames_duration_and_adds_clock ... ok
+test tests::missing_schema_version_is_explicit ... ok
+test tests::migration_v1_prefers_max_duration_when_both_present ... ok
+test tests::out_of_range_values_are_invalid ... ok
+test tests::non_integer_schema_version_is_explicit ... ok
+test tests::migration_v1_without_animation_uses_defaults ... ok
+test tests::save_refuses_future_version_struct ... ok
+test tests::unknown_field_is_explicit ... ok
+test tests::v1_unknown_field_survives_migration ... ok
+test tests::valid_document_parses_with_defaults ... ok
+test tests::wrong_value_type_is_a_parse_error ... ok
+test tests::save_then_load_round_trips ... ok
+test tests::atomic_replace_is_readable_and_leaves_no_temp_files ... ok
+test tests::v2_document_round_trips_byte_stable ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests config_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
