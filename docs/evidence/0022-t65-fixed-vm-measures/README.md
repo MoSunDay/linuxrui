@@ -12,11 +12,16 @@ m4-settings-pages.sh + idle-attribution.py（唤醒归因单一事实源）。
 
 ## suite 1 / 1b 结果（stages.txt 全 rc=0 于 1b；idle 为 1b 数据）
 
-| 行 | 结果 | 判定 |
+| 行 | 结果（固定 VM，P50/P95 ms，suite 1） | 判定 |
 | --- | --- | --- |
-| launcher warm/cold | P50 47/…（m1，suite 1 rc=0） | 见 m1 目录 |
-| panel warm/cold、notify warm/cold、resident、s6 | 全 rc=0（suite 1） | 见 m2-* |
-| settings warm 45.3 / cold 224.5ms、PSS | 全 rc=0（suite 1，m3-*） | PASS（沿用） |
+| launcher warm | 80.7 / 91.4（预算 ≤150/250，m1） | PASS |
+| launcher cold | 187.7 / 210.7（预算 ≤400/700） | PASS |
+| panel warm / cold | 27.7 / 34.4；67.1 / 72.0（预算 ≤250/400；≤600/900，m2-s1/s2） | PASS |
+| notify warm / cold | 72.7 / 76.5；**109.9 / 116.7**（预算 cold ≤600/900，m2-s3/s4） | **PASS**（附页补判） |
+| panel 常驻 PSS（SNI 扰动前后，m2-s5） | 4870 → 4887 KiB（added 12 / rate_drop 96 / evicted 4，VmHWM 5132；预算 ≤60 MiB） | PASS |
+| m2 s6 60s idle 观测 | ctxt 2378 次/60s = 39.6/s（含周期 UI 时钟；归因并入下行 m4-idle） | 观测（非独立预算行） |
+| settings warm / cold（VM） | 33.4 / 39.5；79.1 / 89.3（预算 ≤200/350；≤500/800，m3-s1/s2） | PASS |
+| settings PSS（VM，m3-s3） | 4390 KiB（预算 ≤70 MiB）；宿主 t56 22.84 MiB，按较大者判仍 PASS | PASS |
 | 100 次循环净增 PSS | **0 KiB**（预算 ≤5120），残留进程 0，91 s | PASS |
 | settings 逐页 PSS（顺延项） | home 4380 / nav 5672 / diag 5702 / diag-back 5593 KiB（预算 ≤70 MiB） | PASS |
 | 10 min idle（有效场景：SNI_WATCHER_OK） | CPU **0.2120%** 单核（预算 ≤0.1%）；唤醒 **63.51/s**（预算 ≤2/s） | **FAIL ×2** |
@@ -58,3 +63,20 @@ zbus/async-io ≈0。
 - m4-{cycles,settings-pages}.sh：bus-as-m0run / pgrep 守卫（suite 1 修复）
 - vendor-m4：补 form_urlencoded-1.2.3（url 2.5.9 传递依赖，
   cargo metadata/deny 验证通过），重打包 vendor-m4.tar.gz
+
+## 附页：m2-s4 通知冷激活判定（2026-11-22 补判，§12 第 7 项遗留关闭）
+
+suite 1 m2-s4 rc=0；原始行（measure-deb12.tar.gz →
+m4-measure/m2-s4/summary.txt，n=30）：
+
+    stage: s4-notify-cold (n=30) P50=109.920 ms P95=116.732 ms
+    readiness: NOTIFYD_OK log token; GetCapabilities asserted untimed after
+
+- 预算（§9.1）：cold P50 ≤600 ms、P95 ≤900 ms → **双 PASS**（裕量 5.5×/7.7×）。
+- 对照本机基线（docs/m2-resource-limits.md §2：164.5 / 5430.7，P95 FAIL）：
+  “本机离群=宿主 I/O 争用假象”的预判成立，固定 VM 上无跨线离群
+  （样本 min 92.7 / max ~118 ms，分布紧凑）。
+- 依 M2 表注记约定（固定 VM 复测为发布门槛）→ 本行判定 **PASS**，
+  §12 第 7 项遗留（“通知 cold P95 本机 FAIL 待 M4 固定 VM 复测”）关闭。
+- 范围声明：本判定仅覆盖通知冷激活预算行；§9.2 m4-idle-600 行
+  （CPU 0.2120% / 唤醒 63.51/s，FAIL ×2）不受影响，处置仍待 D1 裁决。
