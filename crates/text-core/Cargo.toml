@@ -1,0 +1,12 @@
+[package]
+name = "text-core"
+description = "Pure-Rust text stack: fontdb face indexing + ab_glyph rasterization with per-source fallback (ADR 0010, no fontconfig)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+fontdb = { workspace = true }
+ab_glyph = { workspace = true }
+ab_glyph_rasterizer = { workspace = true }

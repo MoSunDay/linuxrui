@@ -1,0 +1,1 @@
+TEXT_INK width=82 height=16 glyphs=12 ink=425

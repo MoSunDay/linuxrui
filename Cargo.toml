@@ -11,6 +11,7 @@ members = [
     "crates/m0-prototype",
     "crates/m0-panel",
     "crates/m0-launcher",
+    "crates/text-core",
 ]
 
 [workspace.package]
@@ -35,6 +36,14 @@ zbus = { version = "=5.19.0", default-features = false, features = [
 ] }
 wayland-protocols = { version = "0.32", default-features = false }
 wayland-protocols-wlr = { version = "0.3", default-features = false }
+
+# T5.3 pure-Rust text stack (ADR 0010): fontdb indexes font files/faces
+# (incl. .ttc collections), ab_glyph + ab_glyph_rasterizer rasterize glyph
+# outlines. Replaces the plan's fontconfig wording for supply-chain/offline
+# reasons; exact pins, offline vendor snapshot already covers the closure.
+fontdb = { version = "=0.24.0", default-features = false, features = ["std"] }
+ab_glyph = "=0.2.32"
+ab_glyph_rasterizer = "=0.1.10"
 
 # UI baseline for M0. Exact pin + Wayland-only winit backend + software renderer;
 # accessibility stays on; femtovg/Skia/wgpu/system-tray and the winit X11 backend stay

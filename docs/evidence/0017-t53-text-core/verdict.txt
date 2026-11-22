@@ -1,0 +1,4 @@
+binary=/data/caches/opencoder-target/release/text-ink-audit font=/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc
+latin: glyphs=12 ink=425
+zh:    glyphs=7 ink=321
+verdict=pass

@@ -1,0 +1,12 @@
+text-core v0.1.0 (/data2/linuxrui/crates/text-core)
+├── ab_glyph v0.2.32
+│   ├── ab_glyph_rasterizer v0.1.10
+│   └── owned_ttf_parser v0.25.1
+│       └── ttf-parser v0.25.1
+├── ab_glyph_rasterizer v0.1.10
+└── fontdb v0.24.0
+    ├── log v0.4.35
+    ├── slotmap v1.1.1
+    │   [build-dependencies]
+    │   └── version_check v0.9.5
+    └── tinyvec v1.13.3
