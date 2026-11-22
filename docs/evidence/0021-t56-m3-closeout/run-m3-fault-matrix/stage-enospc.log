@@ -1,0 +1,6 @@
+m0-settings: SETTINGS_SAVE_OK path=/tmp/t55-faults-3287948/enospc-mnt/config.toml
+dd: 写入 '/tmp/t55-faults-3287948/enospc-mnt/filler-0' 时出错: 设备上没有空间
+记录了4+0 的读入
+记录了3+0 的写出
+258048字节（258 kB，252 KiB）已复制，0.000376479 s，685 MB/s
+exit=1 out=m0-settings: SETTINGS_SAVE_ERR kind=io

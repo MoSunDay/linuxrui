@@ -1,0 +1,12 @@
+HOST_PROP_A=b true
+AUDIT_TRAY=pass:accent_ink=True,ink=144
+REG_ITEMS_A=as 1 "org.m0.mock.sni.p3281535"
+AUDIT_TRAY_GONE=pass:zone_empty=True,ink=0
+TAKEN_B=1
+TAKEOVER_B=1
+REG_ITEMS_B=as 1 "org.m0.mock.sni.p3281646"
+HOST_PROP_B=b true
+REGISTERS=2
+PANEL_B_ALIVE=yes
+PASS
+已终止

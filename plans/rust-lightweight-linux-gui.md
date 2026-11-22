@@ -320,7 +320,7 @@ CI/打包统一使用 `--locked`。依赖检查确认未误引入 X11 client；�
 3. [x] 固定 crate/进程、会话单例、部署入口与配置迁移/竞争契约。
 4. [x] 交付 M1 launcher、compositor binding、Desktop Entry/安全启动及 token 端到端测试。
 5. [ ] 交付 M2 panel/通知/SNI，完成服务冲突、生命周期、锁屏和 action 激活测试；DBusMenu 未验收则关闭 tray。（T4.1–T4.6 已交付并全量回归（v1.1.0-m2，evidence 0010–0015）；唯一余项=锁屏锁定/解锁隐私遮罩——无可信锁屏 adapter，随 M4 gate 顺延，见 docs/verification/2026-11-21-t45-notifications.md）
-6. [ ] 交付 M3 settings 与主题/i18n；可选 wallpaper/worker 未启用记 N/A 并关闭。
+6. [x] 交付 M3 settings 与主题/i18n；可选 wallpaper/worker 未启用记 N/A 并关闭。（T5.1–T5.6 已交付：settings/主题/i18n/schema v2 迁移/text-core/apply 闭环 + §9.2 M3 数值表，tags v1.1.1-t51…v1.1.5-t55、v1.2.0-m3 本批，evidence 0016–0021；warm/cold 45.3/50.2 · 224.5/282.1 ms 双 PASS、PSS 22.84 MiB PASS；wallpaper/worker 未启用记 N/A 并发布关闭，docs/m3-resource-limits.md §4；顺延项=逐页 PSS 明细与固定 VM 复测随 M4 gate）
 7. [x] 填定 M1/M2 数值 resource-limits 表，验证 truncate/drop/reject 和 sender 所有权。（M1 表=T3.5 docs/m1-resource-limits.md；M2 表=T4.6 docs/m2-resource-limits.md，§9.3 行为契约证据=0014/0015 harness + 单测；通知 cold P95 本机 FAIL 待 M4 固定 VM 复测）
 8. [ ] 在固定 fixture/cold runner 执行启动、PSS、600s wakeups、回落与依赖观测，公开原始结果。
 9. [ ] 用统一 headless wrapper 和精确 Debian/Fedora VM 跑 CI/压力/真实重登录及人工 gate。

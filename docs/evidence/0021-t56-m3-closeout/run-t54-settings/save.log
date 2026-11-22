@@ -1,0 +1,15 @@
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=en fonts=2
+m0-settings: CONFIG_LOADED path=/tmp/t54-harness-3286892-save/cfg/m0/config.toml theme=light
+m0-settings: REDUCED_MOTION=off
+m0-settings: INJECT_PLAN keys=8 sleep=0.00s delay_ms=800
+m0-settings: SETTINGS_READY
+m0-settings: SETTINGS_EDIT row=theme value=dark
+m0-settings: SETTINGS_FOCUS row=1
+m0-settings: SETTINGS_FOCUS row=2
+m0-settings: SETTINGS_FOCUS row=3
+m0-settings: SETTINGS_FOCUS row=4
+m0-settings: SETTINGS_FOCUS row=5
+m0-settings: SETTINGS_SAVED
+m0-settings: SETTINGS_SAVE_OK path=/tmp/t54-harness-3286892-save/cfg/m0/config.toml
+m0-settings: SETTINGS_QUIT

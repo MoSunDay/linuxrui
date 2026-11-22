@@ -1,0 +1,2 @@
+settings PSS: measured=23391 kB budget=<= 71680 kB (70 MiB) PASS (host evidence)
+clean-exit: injected Escape quit the app, exit code 0, process gone PASS (host evidence)

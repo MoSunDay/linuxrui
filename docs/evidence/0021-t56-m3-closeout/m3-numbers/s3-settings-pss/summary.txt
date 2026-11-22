@@ -1,0 +1,6 @@
+stage: s3-settings-pss
+scenario: plain resident settings window (first page), 2 s settle after SETTINGS_READY
+Pss: 23391 kB (22.84 MiB)
+Rss: 25536 kB (24.94 MiB, RSS listed separately per §9.1)
+exit: injected Escape delay=4000ms -> gone, exit code=0; process gone after exit: yes (PSS back to baseline = nothing resident)
+budget row: §9.2 stable PSS settings <=70 MiB (71680 kB)

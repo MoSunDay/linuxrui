@@ -1,0 +1,2 @@
+warm/cold P50: measured=224.508 ms budget=<= 500 ms PASS (host evidence)
+warm/cold P95: measured=282.120 ms budget=<= 800 ms PASS (host evidence)

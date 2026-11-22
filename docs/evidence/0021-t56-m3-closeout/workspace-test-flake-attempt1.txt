@@ -1,0 +1,20 @@
+# Attempt 1 of `cargo test --offline --workspace` (2026-11-22, /data/caches/t56-target)
+# One failure in m0-launcher (all earlier crates in the run already ok):
+#
+# ---- singleton::tests::acquire_self_heals_a_stale_socket stdout ----
+#
+# thread 'singleton::tests::acquire_self_heals_a_stale_socket' (3234805) panicked at
+# crates/m0-launcher/src/singleton.rs:310:13:
+# stale socket must be recovered
+# note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+#
+# test result: FAILED. 101 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
+#
+# Interpretation: acquire() took the Forwarded branch, i.e. UnixStream::connect
+# to a listener that the test had just dropped succeeded once. Not reproducible:
+# the same test passed in isolation (`cargo test -p m0-launcher --bin m0-launcher
+# acquire_self_heals`, 1 passed) and in the immediate full rerun (attempt 2,
+# workspace-test.txt: 102/102 ok for that binary). A leftover dir
+# /tmp/m0-singleton-test-3234723-stale from attempt 1 documents the panic path.
+# Handled per the M2 precedent (0015 notify S3): rerun once, both attempts kept.
+# No product code changed; no relaxation.

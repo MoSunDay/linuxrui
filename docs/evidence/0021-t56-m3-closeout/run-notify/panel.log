@@ -1,0 +1,57 @@
+m0-panel: CONFIG_FALLBACK kind=missing
+m0-panel: REDUCED_MOTION=off
+m0-panel: TASKLIST_OK n=0
+m0-panel: SNI_WATCHER_OK name=org.kde.StatusNotifierWatcher host=self
+m0-panel: NOTIFYD_OK name=org.freedesktop.Notifications
+m0-panel: NOTIFY_ADDED id=1
+m0-panel: NOTIFY_INVOKED id=1 key=default
+m0-panel: NOTIFY_APP_ACTIVATED entry=org.m0.NotifyTarget argv0=/bin/sh
+m0-panel: NOTIFY_ADDED id=2
+m0-panel: NOTIFY_REPLACED id=2
+m0-panel: NOTIFY_CLOSED id=2
+m0-panel: NOTIFY_ADDED id=3
+m0-panel: NOTIFY_CLOSE_REJECTED id=3 sender=:1.4
+m0-panel: NOTIFY_FOREIGN_REPLACE id=4
+m0-panel: NOTIFY_ADDED id=4
+m0-panel: NOTIFY_DISMISSED id=4
+m0-panel: NOTIFY_DISMISSED id=3
+m0-panel: NOTIFY_TRUNCATED id=5
+m0-panel: NOTIFY_ACTIONS_DROPPED id=5 kept=3
+m0-panel: NOTIFY_ADDED id=5
+m0-panel: NOTIFY_CLOSED id=5
+m0-panel: NOTIFY_ADDED id=6
+m0-panel: NOTIFY_ADDED id=7
+m0-panel: NOTIFY_ADDED id=8
+m0-panel: NOTIFY_ADDED id=9
+m0-panel: NOTIFY_RATE_DROP id=10
+m0-panel: NOTIFY_RATE_DROP id=11
+m0-panel: NOTIFY_ADDED id=12
+m0-panel: NOTIFY_ADDED id=13
+m0-panel: NOTIFY_ADDED id=14
+m0-panel: NOTIFY_ADDED id=15
+m0-panel: NOTIFY_ADDED id=16
+m0-panel: NOTIFY_EVICTED id=6
+m0-panel: NOTIFY_ADDED id=17
+m0-panel: NOTIFY_EVICTED id=7
+m0-panel: NOTIFY_ADDED id=18
+m0-panel: NOTIFY_EVICTED id=8
+m0-panel: NOTIFY_ADDED id=19
+m0-panel: NOTIFY_EVICTED id=9
+m0-panel: NOTIFY_ADDED id=20
+m0-panel: NOTIFY_EVICTED id=12
+m0-panel: NOTIFY_ADDED id=21
+m0-panel: NOTIFY_EVICTED id=13
+m0-panel: NOTIFY_EXPIRED id=14
+m0-panel: NOTIFY_EXPIRED id=15
+m0-panel: NOTIFY_EXPIRED id=16
+m0-panel: NOTIFY_EXPIRED id=17
+m0-panel: NOTIFY_EXPIRED id=18
+m0-panel: NOTIFY_EXPIRED id=19
+m0-panel: NOTIFY_EXPIRED id=20
+m0-panel: NOTIFY_EXPIRED id=21
+m0-panel: NOTIFY_ADDED id=22
+m0-panel: NOTIFY_EXPIRED id=22
+m0-panel: NOTIFY_ADDED id=23
+m0-panel: NOTIFY_EXPIRED id=23
+
+会话已终止，正在杀死 shell...

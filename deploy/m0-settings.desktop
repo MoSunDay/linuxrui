@@ -1,0 +1,17 @@
+# Example desktop entry for m0-settings (plan §10.3 deployment list).
+# EXAMPLE ONLY — not installed by any package yet; icon strategy is TBD M4
+# (no icon theme dependency claimed in M3; the file intentionally has no
+# Icon= line so broken-icon fallbacks stay visible rather than implied).
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=M0 Settings
+Name[zh_CN]=M0 设置
+Comment=Open the M0 settings window (theme, clock, animations, diagnostics)
+Comment[zh_CN]=打开 M0 设置窗口（主题、时钟、动画、诊断）
+# m0-settings is a session singleton (org.m0.Settings, ADR 0007): a second
+# launch forwards/exits 0 while the first window keeps serving.
+Exec=m0-settings
+Terminal=false
+Categories=Settings;
+StartupWMClass=m0-settings

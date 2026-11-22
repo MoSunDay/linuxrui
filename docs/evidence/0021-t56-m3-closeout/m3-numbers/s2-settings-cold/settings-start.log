@@ -1,0 +1,180 @@
+== sample 1 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 2 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 3 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 4 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 5 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 6 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 7 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 8 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 9 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 10 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 11 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 12 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 13 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 14 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 15 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 16 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 17 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 18 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 19 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 20 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 21 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 22 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 23 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 24 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 25 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 26 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 27 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 28 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 29 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY
+== sample 30 ok
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: REDUCED_MOTION=off
+m0-settings: SETTINGS_READY

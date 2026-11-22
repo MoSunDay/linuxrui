@@ -1,0 +1,22 @@
+# Example sway session autostart snippet (plan §10.3).
+# EXAMPLE ONLY — copy the lines you want into ~/.config/sway/config.
+#
+# Reference startup path chosen for M0 (single path, deliberately):
+# the compositor session `exec`s the panel; settings and launcher stay
+# on-demand (settings via its desktop file or a binding, launcher via
+# its compositor-managed hotkey), so nothing here pre-starts them.
+#
+#   exec m0-panel            # resident bar: tasklist/tray/notifications
+#   exec m0-settings         # NOT autostarted — open on demand instead:
+# bindsym $mod+s exec m0-settings
+#
+# Environment prerequisites (must already be true inside the sway session;
+# these are normally set by the session/seat, not by this snippet):
+#   WAYLAND_DISPLAY      sway's wayland socket name (set by sway itself)
+#   XDG_RUNTIME_DIR      per-user runtime dir holding that socket
+#   DBUS_SESSION_BUS_ADDRESS  a *session* bus — the panel degrades
+#                         (no tray/notifications) and m0-settings falls
+#                         back to an unenforced singleton without it;
+#                         dbus-run-session or a session manager provides it
+# Example (only if your session lacks a bus):
+#   exec dbus-run-session -- sway

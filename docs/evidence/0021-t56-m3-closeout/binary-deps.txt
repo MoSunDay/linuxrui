@@ -1,0 +1,19 @@
+# m0-settings release binary
+3124560 bytes  /data/caches/t56-target/release/m0-settings
+0c31bffecc78f49aa810075ac96079576004cc02f293d86560ee86c00920d02a  /data/caches/t56-target/release/m0-settings
+
+# m0-panel release (rebuilt at HEAD for harness runs + observation)
+3771936 bytes  /data/caches/t56-target/release/m0-panel
+
+# Cargo.lock package count
+540
+
+# cargo tree --offline -p m0-settings --edges normal --prefix none | sort -u (count + list)
+162
+
+# ldd m0-settings
+	linux-vdso.so.1 (0x00007ffce3170000)
+	libxkbcommon.so.0 => /lib/x86_64-linux-gnu/libxkbcommon.so.0 (0x000077114e7cd000)
+	libgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1 (0x000077114e7ad000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x000077114e000000)
+	/lib64/ld-linux-x86-64.so.2 (0x000077114e831000)

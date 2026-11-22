@@ -1,0 +1,42 @@
+# T5.6 M3 closeout regression reruns (2026-11-22, commit a09d92f + T5.6 closeout docs,
+# release bins from /data/caches/t56-target, sha256 in m3-settings.sha256)
+# workspace unit tests (cargo test --offline --workspace): 25 test binaries
+#   all ok, 374 passed / 0 failed / 1 ignored (workspace-test.txt). First
+#   attempt had ONE flaky failure: m0-launcher singleton::
+#   acquire_self_heals_a_stale_socket (connect to a just-dropped listener
+#   unexpectedly succeeded once under parallel load); passed on immediate
+#   rerun and in isolation — both attempts recorded (workspace-test.txt
+#   is the full passing run; flake note in workspace-test-flake-attempt1.txt).
+#   Same handling class as M2 notify S3 (0015 verdict.txt).
+PASS
+# T2.2 bar regression (sway-headless-panel.sh m0-panel)
+PASS
+# M2 harness tasklist (sway-headless-m2.sh tasklist)
+PASS
+# M2 harness sni (sway-headless-m2.sh sni)
+PASS
+# M2 harness menu (sway-headless-m2.sh menu)
+#   all pixel audits + MENU_ACTIVATED printed, PASS emitted; outer
+#   timeout(400) hit the script's own slow cleanup afterwards on this
+#   shared host (RC=143 after PASS) — assertions unaffected.
+PASS
+# M2 harness notify (sway-headless-m2.sh notify)
+#   S1-S11 all pass incl. name-conflict grace exit + crash reactivation;
+#   PASS emitted; same post-PASS cleanup kill as above (RC=143).
+PASS
+# T5.3 ink audit (t53-ink-audit.sh, text-ink-audit)
+PASS
+# T5.4 settings harness (t54-settings.sh all: singleton/keys/i18n/save)
+PASS
+# T5.5 fault matrix (m3-fault-matrix.sh all: concurrent/enospc/rename-interrupt/future)
+PASS
+# T5.1/T5.5 m3 harness (sway-headless-m3.sh all: light/corrupt/future/clock12/live-theme)
+PASS
+# m3-measure stages (scripts/m3-measure.sh, release m0-settings 3124560 B)
+#   s1 settings warm  P50=45.273  P95=50.222   (budget 200/350) PASS
+#   s2 settings cold  P50=224.508 P95=282.120  (budget 500/800) PASS
+#   s3 settings PSS   Pss=23391 kB Rss=25536 kB (budget <=70 MiB) PASS
+#     clean exit via injected Escape: exit code 0, process gone PASS
+#   (per-stage files + verdicts in m3-numbers/s1-settings-warm,
+#    s2-settings-cold, s3-settings-pss)
+PASS
