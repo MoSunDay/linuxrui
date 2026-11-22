@@ -216,3 +216,52 @@ fn row_names_are_log_stable() {
     assert_eq!(on_off(true), "on");
     assert_eq!(on_off(false), "off");
 }
+
+#[test]
+fn diag_key_toggles_the_page_with_stable_tokens() {
+    let mut m = model();
+    m.diag = diag_rows("wlroots", &[], "/tmp/c.toml", 2, false);
+    let (open, e) = press(&m, Key::DiagToggle);
+    assert_eq!(open.page, Page::Diagnostics);
+    assert_eq!(tokens(&e), vec!["SETTINGS_DIAG page=open rows=4".to_string()]);
+    // Read-only page: focus keys are no-ops, d toggles back, Esc quits.
+    let (same, e2) = press(&open, Key::Down);
+    assert_eq!(same, open);
+    assert!(tokens(&e2).is_empty());
+    let (closed, e3) = press(&open, Key::DiagToggle);
+    assert_eq!(closed.page, Page::Settings);
+    assert_eq!(tokens(&e3), vec!["SETTINGS_DIAG page=closed".to_string()]);
+    let (quit, e4) = press(&open, Key::Escape);
+    assert!(quit.quit);
+    assert_eq!(tokens(&e4), vec!["SETTINGS_QUIT".to_string()]);
+}
+
+#[test]
+fn diag_rows_cap_protocol_entries_at_twelve() {
+    let many: Vec<(String, &'static str)> = (0..20)
+        .map(|i| (format!("proto_{i}"), "ok"))
+        .collect();
+    let rows = diag_rows("wlroots", &many, "/tmp/c.toml", 2, true);
+    // 1 family + 12 protocols + config + schema + saved.
+    assert_eq!(rows.len(), 1 + DIAG_PROTOCOL_CAP + 3);
+    assert_eq!(rows[1], DiagRow::Protocol { name: "proto_0".into(), tier: "ok" });
+    assert_eq!(
+        rows[DIAG_PROTOCOL_CAP],
+        DiagRow::Protocol { name: "proto_11".into(), tier: "ok" },
+        "first twelve in report order"
+    );
+    assert_eq!(
+        rows.last(),
+        Some(&DiagRow::Saved { unsaved: true }),
+        "cap truncates protocols, never the config rows"
+    );
+    assert_eq!(diag_rows("unknown", &[], "", 0, false).len(), 4);
+}
+
+#[test]
+fn tier_tokens_map_probe_statuses() {
+    use wayland_probe::ProtocolStatus;
+    assert_eq!(tier_token(ProtocolStatus::Ok), "ok");
+    assert_eq!(tier_token(ProtocolStatus::Outdated), "degraded");
+    assert_eq!(tier_token(ProtocolStatus::Missing), "missing");
+}

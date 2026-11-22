@@ -209,3 +209,28 @@ fn paint_never_panics_on_undersized_buffers_or_empty_stacks() {
     paint(&big, &DARK, &mut full); // tofu boxes, still no panic
     assert!(full.chunks_exact(4).any(|p| [p[2], p[1], p[0]] != DARK.bg));
 }
+
+#[test]
+fn flash_is_time_gated_only_when_animations_are_on() {
+    use crate::view::{flash_active, FLASH_MS};
+    use std::time::{Duration, Instant};
+    let t0 = Instant::now();
+    // Animations on: visible for FLASH_MS, then gone.
+    assert!(flash_active(Some(t0), t0, true));
+    assert!(flash_active(
+        Some(t0),
+        t0 + Duration::from_millis(FLASH_MS - 100),
+        true
+    ));
+    assert!(!flash_active(
+        Some(t0),
+        t0 + Duration::from_millis(FLASH_MS + 100),
+        true
+    ));
+    // Animations off: never time-gated ("clear instantly, no timing").
+    assert!(!flash_active(Some(t0), t0, false));
+    assert!(!flash_active(Some(t0), t0 + Duration::from_secs(1), false));
+    // No save: nothing to show in either mode.
+    assert!(!flash_active(None, t0, true));
+    assert!(!flash_active(None, t0, false));
+}

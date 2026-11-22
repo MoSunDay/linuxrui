@@ -24,3 +24,6 @@ zbus = { workspace = true }
 sys-locale = { workspace = true }
 icu_locale_fallback = { workspace = true }
 icu_locale_core = { workspace = true }
+# T5.5 diagnostics page: the probe's pure classify functions over the
+# live registry (path dep; no new external crates).
+wayland-probe = { path = "../wayland-probe" }

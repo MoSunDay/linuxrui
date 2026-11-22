@@ -329,3 +329,39 @@ fn fallback_kind_maps_every_variant_to_a_stable_token() {
         "invalid"
     );
 }
+
+#[test]
+fn watcher_rejects_missing_dir_watches_missing_file_and_fires_on_saves() {
+    use crate::watch::{Watcher, COALESCE_WINDOW};
+    use std::time::Instant;
+
+    let dir = temp_dir("watch");
+    // No parent dir: Err — the rename signal would be lost.
+    let nowhere = dir.join("no").join("such").join("config.toml");
+    assert!(Watcher::new(&nowhere).is_err());
+    // Existing dir, missing file: Ok — the dir watch covers a later save
+    // creating it (documented choice in watch.rs).
+    let path = dir.join("config.toml");
+    let mut w = Watcher::new(&path).expect("missing file is watchable");
+    assert!(!w.poll_change(Instant::now()));
+
+    // Real saves (temp+fsync+rename, exactly what settings does): the
+    // parent-dir IN_MOVED_TO of the config name must fire, the watch must
+    // re-arm over the replaced inode, and bursts must coalesce.
+    let cfg = sample();
+    save(&path, &cfg).expect("save");
+    let t0 = Instant::now();
+    assert!(w.poll_change(t0), "MOVED_TO must fire");
+    assert!(!w.poll_change(t0), "queue drained");
+    save(&path, &cfg).expect("save 2");
+    // Synthetic instants keep the window math deterministic: this save
+    // lands inside burst one's deadline.
+    assert!(
+        !w.poll_change(t0 + COALESCE_WINDOW / 2),
+        "coalesced into the first burst"
+    );
+    let t1 = t0 + COALESCE_WINDOW * 4;
+    save(&path, &cfg).expect("save 3");
+    assert!(w.poll_change(t1), "post-window burst fires");
+    assert!(!w.poll_change(t1), "drained again");
+}

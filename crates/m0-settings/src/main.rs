@@ -24,6 +24,7 @@ mod messages;
 mod model;
 #[cfg(test)]
 mod model_tests;
+mod save_once;
 mod seat;
 mod singleton;
 mod view;
@@ -41,6 +42,7 @@ const TICK: Duration = Duration::from_millis(50);
 const HELP_TEXT: &str = "m0-settings - settings window for the M0 desktop prototype (T5.4)
 
 Usage: m0-settings [--lang LANG] [--inject-keys SPEC] [--inject-delay-ms N]
+       m0-settings --save-once [--config PATH] [--set KEY=VALUE]...
 
 Maps an xdg-shell toplevel (480x420, app_id m0-settings) listing the
 editable schema-v2 settings rows: theme, panel height (Left/Right ±4 px,
@@ -50,6 +52,20 @@ focus, Esc quits. The display language follows $M0_LANG / the OS locale
 (en, zh_CN); CJK renders through the system Noto CJK font when present.
 Saving is atomic (config-core) and logs SETTINGS_SAVE_OK only — config
 content is never logged. The apply-to-panel loop is a later task.
+
+--save-once           non-interactive mode: no Wayland, no dbus, no
+                      window — apply the --set edits to the config and
+                      exit 0 (SETTINGS_SAVE_OK) / nonzero (ERR or
+                      REFUSED; a file this build cannot parse is never
+                      clobbered)
+--config PATH         config path override for --save-once
+--set KEY=VALUE       canned edit, repeatable: theme=light|dark|auto,
+                      hour12=0|1, height=N, position=top|bottom,
+                      animations=0|1
+
+Key d (or D) toggles a read-only protocol-diagnostics page
+(SETTINGS_DIAG page=open rows=N), built from the live registry via
+wayland-probe's pure classify functions.
 
 Only one settings window may exist per session: the process claims
 org.m0.Settings on the session bus before mapping; a second instance
@@ -70,6 +86,12 @@ struct Cli {
     lang: Option<String>,
     inject_keys: String,
     inject_delay_ms: u64,
+    /// `--save-once`: non-interactive single save (see save_once.rs).
+    save_once: bool,
+    /// `--config PATH` override (only meaningful with --save-once).
+    config: Option<PathBuf>,
+    /// Parsed `--set key=value` flags (validated at parse time).
+    sets: Vec<save_once::SetEdit>,
 }
 
 fn parse_args(args: &[String]) -> Result<Cli, String> {
@@ -77,11 +99,23 @@ fn parse_args(args: &[String]) -> Result<Cli, String> {
         lang: None,
         inject_keys: String::new(),
         inject_delay_ms: 800,
+        save_once: false,
+        config: None,
+        sets: Vec::new(),
     };
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--help" | "-h" => return Err(String::new()),
+            "--save-once" => cli.save_once = true,
+            "--config" => {
+                let value = it.next().ok_or("--config needs a value")?;
+                cli.config = Some(PathBuf::from(value));
+            }
+            "--set" => {
+                let value = it.next().ok_or("--set needs a value")?;
+                cli.sets.push(save_once::parse_set(value)?);
+            }
             "--lang" => {
                 let value = it.next().ok_or("--lang needs a value")?;
                 cli.lang = Some(value.to_string());
@@ -117,6 +151,12 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+
+    // --save-once: no Wayland, no dbus, no window (T5.5 fault-matrix
+    // entry point) — run before anything session-scoped happens.
+    if cli.save_once {
+        return ExitCode::from(save_once::run(cli.config.clone(), &cli.sets) as u8);
+    }
 
     // Singleton claim BEFORE the window maps (ADR 0007 pattern): a taken
     // name means another settings window is already serving the session.
@@ -160,6 +200,16 @@ fn main() -> ExitCode {
     let fonts = FontStack::from_paths(&font_refs);
 
     let (base, save_path) = load_config();
+    // T5.5 reduced motion: one stable startup line; the flash gate in
+    // the tick uses the same flag.
+    eprintln!(
+        "m0-settings: REDUCED_MOTION={}",
+        if base.animation.enable_animations {
+            "off"
+        } else {
+            "on"
+        }
+    );
     match run_window(&cli, lang, &fonts, &base, save_path) {
         Ok(code) => ExitCode::from(code as u8),
         Err(detail) => {
@@ -196,6 +246,48 @@ fn load_config() -> (Config, Option<PathBuf>) {
             (Config::default(), Some(path))
         }
     }
+}
+
+/// Collect the diagnostics rows (T5.5) from the live registry: reuse
+/// wayland-probe's pure classify pipeline (dedupe → family → report)
+/// over a fresh snapshot of the globals on this connection.
+fn diag_rows_for(
+    globals: &wayland_client::globals::GlobalList,
+    save_path: Option<&std::path::Path>,
+    base: &Config,
+    unsaved: bool,
+) -> Vec<model::DiagRow> {
+    let raw: Vec<wayland_probe::RawGlobal> = globals
+        .contents()
+        .clone_list()
+        .into_iter()
+        .map(|g| wayland_probe::RawGlobal {
+            id: g.name,
+            interface: g.interface,
+            version: g.version,
+        })
+        .collect();
+    let connection = wayland_probe::ConnectionInfo {
+        status: wayland_probe::ConnectionStatus::Connected,
+        wayland_display: std::env::var("WAYLAND_DISPLAY").ok(),
+        xdg_runtime_dir: std::env::var("XDG_RUNTIME_DIR").ok(),
+        error: None,
+    };
+    let report = wayland_probe::classify::build_report(connection, &raw);
+    let protocols: Vec<(String, &'static str)> = report
+        .required
+        .iter()
+        .chain(report.recommended.iter())
+        .chain(report.optional.iter())
+        .map(|e| (e.name.clone(), model::tier_token(e.status)))
+        .collect();
+    model::diag_rows(
+        &report.compositor.family,
+        &protocols,
+        &save_path.map(|p| p.display().to_string()).unwrap_or_default(),
+        base.schema_version,
+        unsaved,
+    )
 }
 
 /// Execute a Save effect: overlay the edits on the loaded base and
@@ -240,6 +332,11 @@ fn run_window(
     }
 
     let mut model = model::from_config(base);
+    // T5.5 diagnostics page: a fresh registry snapshot off the same
+    // connection, classified by wayland-probe's pure functions. Paths
+    // only — file content never enters the model or the log.
+    model.diag = diag_rows_for(&globals, save_path.as_deref(), base, model.dirty);
+    let mut flash_from: Option<Instant> = None;
     let mut injector: Option<input::Injector> = None;
     loop {
         if let Some(code) = app.quit {
@@ -286,10 +383,22 @@ fn run_window(
             for effect in effects {
                 match effect {
                     Effect::Token(token) => eprintln!("m0-settings: {token}"),
-                    Effect::Save => do_save(&save_path, base, &model.edits),
+                    Effect::Save => {
+                        do_save(&save_path, base, &model.edits);
+                        flash_from = Some(Instant::now());
+                    }
                     Effect::Quit => app.request_quit(0),
                 }
             }
+        }
+        // T5.5 reduced-motion flash gate: time-based only when
+        // animations are on; otherwise the next tick clears it.
+        if model.saved_flash
+            && !view::flash_active(flash_from, Instant::now(), model.edits.animations)
+        {
+            model.saved_flash = false;
+            flash_from = None;
+            app.dirty = true;
         }
         thread::sleep(TICK);
     }
@@ -312,7 +421,10 @@ mod tests {
             Cli {
                 lang: None,
                 inject_keys: String::new(),
-                inject_delay_ms: 800
+                inject_delay_ms: 800,
+                save_once: false,
+                config: None,
+                sets: Vec::new()
             }
         );
         assert_eq!(arg(&["--help"]), Err(String::new()));
@@ -333,5 +445,19 @@ mod tests {
         assert!(arg(&["--inject-keys", "Down,0.3,Escape"]).is_ok());
         assert!(arg(&["--inject-keys", "Sideways"]).is_err());
         assert!(arg(&["--inject-keys"]).is_err(), "missing value");
+        assert!(arg(&["--inject-keys", "d,0.2,d"]).is_ok(), "diag key");
+    }
+
+    #[test]
+    fn save_once_flags_parse_and_validate() {
+        let cli = arg(&["--save-once", "--set", "theme=dark", "--set", "height=64"]).expect("ok");
+        assert!(cli.save_once);
+        assert_eq!(cli.sets.len(), 2);
+        assert!(arg(&["--set", "bogus=1"]).is_err(), "unknown key");
+        assert!(arg(&["--set", "theme=blue"]).is_err(), "bad value");
+        assert!(arg(&["--set"]).is_err(), "missing value");
+        assert!(arg(&["--config"]).is_err(), "missing path value");
+        let with_path = arg(&["--save-once", "--config", "/tmp/x.toml"]).expect("ok");
+        assert_eq!(with_path.config, Some(PathBuf::from("/tmp/x.toml")));
     }
 }

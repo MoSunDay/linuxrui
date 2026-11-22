@@ -191,6 +191,14 @@ impl PanelState {
     }
 
     /// Apply a pending configure: drop the old buffer when the size changed.
+    ///
+    /// T5.5: on a size change the pool is **replaced**, not resized —
+    /// resizing the same pool after destroying a buffer the compositor
+    /// has committed trips libwayland 1.20's pool accounting
+    /// (`invalid width, height or stride` → fatal protocol error), which
+    /// live height/position edits used to hit every time. Repro and the
+    /// ordering matrix: `src/bin/t55-pool-repro.rs`
+    /// (destroy→resize fails; resize→destroy and fresh pool pass).
     pub fn apply_pending(&mut self) {
         if let Some(size) = self.pending_size.take() {
             if size != self.size {
@@ -199,6 +207,15 @@ impl PanelState {
                 }
                 self.attached = usize::MAX;
                 self.size = size;
+                let bytes = (size.0 as usize) * (size.1 as usize) * 4 * 2;
+                match RawPool::new(bytes, &self.shm) {
+                    Ok(pool) => self.pool = pool,
+                    Err(e) => {
+                        // Near-OOM only; keep the old pool so drawing (and
+                        // its resize) degrade the way they always have.
+                        eprintln!("m0-panel: POOL_RESET_ERR kind=io detail={e}");
+                    }
+                }
             }
             self.dirty = true;
         }

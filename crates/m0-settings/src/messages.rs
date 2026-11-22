@@ -41,6 +41,13 @@ pub enum MsgId {
     ValueOff,
     FooterHint,
     SavedFlash,
+    DiagTitle,
+    DiagCompositor,
+    DiagConfig,
+    DiagSchema,
+    DiagSavedState,
+    DiagStateClean,
+    DiagStateUnsaved,
 }
 
 /// All catalog ids in row order (test/completeness helper).
@@ -65,6 +72,13 @@ pub fn all_ids() -> Vec<MsgId> {
         M::ValueOff,
         M::FooterHint,
         M::SavedFlash,
+        M::DiagTitle,
+        M::DiagCompositor,
+        M::DiagConfig,
+        M::DiagSchema,
+        M::DiagSavedState,
+        M::DiagStateClean,
+        M::DiagStateUnsaved,
     ]
 }
 
@@ -91,6 +105,13 @@ pub fn t(lang: Lang, id: MsgId) -> &'static str {
         (L::En, M::ValueOff) => "Off",
         (L::En, M::FooterHint) => "Enter: change · Esc: exit",
         (L::En, M::SavedFlash) => "Saved",
+        (L::En, M::DiagTitle) => "Diagnostics",
+        (L::En, M::DiagCompositor) => "Compositor",
+        (L::En, M::DiagConfig) => "Config",
+        (L::En, M::DiagSchema) => "Schema",
+        (L::En, M::DiagSavedState) => "State",
+        (L::En, M::DiagStateClean) => "clean",
+        (L::En, M::DiagStateUnsaved) => "unsaved",
         // 简体中文 ------------------------------------------------------
         (L::ZhCn, M::Title) => "设置",
         (L::ZhCn, M::RowTheme) => "主题",
@@ -109,6 +130,13 @@ pub fn t(lang: Lang, id: MsgId) -> &'static str {
         (L::ZhCn, M::ValueOff) => "关",
         (L::ZhCn, M::FooterHint) => "Enter 更改 · Esc 退出",
         (L::ZhCn, M::SavedFlash) => "已保存",
+        (L::ZhCn, M::DiagTitle) => "诊断",
+        (L::ZhCn, M::DiagCompositor) => "合成器",
+        (L::ZhCn, M::DiagConfig) => "配置文件",
+        (L::ZhCn, M::DiagSchema) => "架构版本",
+        (L::ZhCn, M::DiagSavedState) => "状态",
+        (L::ZhCn, M::DiagStateClean) => "已同步",
+        (L::ZhCn, M::DiagStateUnsaved) => "有未保存修改",
     }
 }
 

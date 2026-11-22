@@ -39,6 +39,14 @@ pub fn save_token(path: &Path, result: &Result<(), ConfigError>) -> String {
     }
 }
 
+/// `--save-once` load decision (T5.5, pure): `Ok(base)` proceeds, any
+/// load error **refuses** the save (its stable kind rides the
+/// `SETTINGS_SAVE_REFUSED kind=…` token) — a future or corrupt file is
+/// never clobbered by a non-interactive edit.
+pub fn save_once_base(loaded: Result<Config, ConfigError>) -> Result<Config, &'static str> {
+    loaded.map_err(|e| e.fallback_kind())
+}
+
 /// Save `cfg` atomically (temp file + fsync + rename inside config-core),
 /// logging `SETTINGS_SAVE_OK/ERR` with the `m0-settings:` prefix. The
 /// schema guards live in config-core: a `schema_version` newer than this
@@ -163,6 +171,30 @@ mod tests {
             save_token(Path::new("/tmp/x.toml"), &Err(future)),
             "SETTINGS_SAVE_ERR kind=future"
         );
+    }
+
+    #[test]
+    fn save_once_refuses_future_files_without_touching_them() {
+        // The --save-once future rule: a load error of kind=future must
+        // refuse the save (never clobber), with the same stable kind the
+        // CONFIG_FALLBACK tokens use.
+        let path = scratch("save-once-future.toml");
+        std::fs::write(&path, "schema_version = 99\n").expect("write future file");
+        let loaded = config_core::io::load(&path);
+        let refusal = save_once_base(loaded).expect_err("future file must refuse");
+        assert_eq!(refusal, "future");
+        // And end-to-end through the real parser: bytes unchanged.
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "schema_version = 99\n"
+        );
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn save_once_base_passes_valid_loads_through() {
+        let cfg = Config::default();
+        assert_eq!(save_once_base(Ok(cfg.clone())), Ok(cfg));
     }
 
     #[test]

@@ -11,9 +11,14 @@
 #   clock12 v1 file (hour12 + legacy -> migrated to schema v2 in-process:
 #           animation.duration_ms)      CONFIG_LOADED (no fallback), 12h
 #                                       clock ink in the right-hand zone
+#   live-theme dark config at start, -> a light document swapped in
+#           then a cp+mv light swap     atomically mid-session: CONFIG_
+#           (the settings save shape)   RELOADED theme=light within 3s,
+#                                       light pixels on the next shot,
+#                                       REDUCED_MOTION exactly once
 #
 # Usage: scripts/sway-headless-m3.sh <panel-bin> <outdir> <state>
-#   state ∈ {light, corrupt, future, clock12, all}
+#   state ∈ {light, corrupt, future, clock12, live-theme, all}
 # Requires sway, swaymsg, grim, python3 with PIL; root runs as m0run
 # (same conventions as sway-headless-panel.sh / m2-harness-lib.sh).
 set -euo pipefail
@@ -38,7 +43,7 @@ PANEL_H=$(sed -n 's/^const PANEL_HEIGHT: u32 = \([0-9][0-9]*\);$/\1/p' "$SRC_MAI
 FAIL=0
 
 # ---------------------------------------------------------------- state ---
-run_state() { # run_state <light|corrupt|future|clock12>
+run_state() { # run_state <light|corrupt|future|clock12|live-theme>
   local state=$1
   local run=/tmp/m3-harness-$$-$state
   mkdir -p "$run/xdg" "$run/cfg/m0"
@@ -54,6 +59,19 @@ run_state() { # run_state <light|corrupt|future|clock12>
     # Deliberately a v1 document: the panel must exercise the T5.2
     # migration (duration_ms rename + [clock] section) on the way in.
     clock12) printf 'schema_version = 1\n[clock]\nhour12 = true\n[animation]\nenable_animations = true\nduration_ms = 250\n' > "$cfg_file" ;;
+    # T5.5 live apply: start dark with animations off (REDUCED_MOTION=on
+    # fires exactly once, at startup), then swap in a light document
+    # atomically once the panel is up — same cp+mv shape as a settings
+    # save — and demand CONFIG_RELOADED theme=light + light pixels.
+    # Both documents are written by m0-settings --save-once itself: the
+    # v2 loader is strict, and the swap file being byte-shaped like a
+    # real save is the point of the state.
+    live-theme)
+      local set_bin; set_bin="$(dirname "$BIN")/m0-settings"
+      [ -x "$set_bin" ] || { echo "missing $set_bin (build it next to the panel)" >&2; exit 1; }
+      "$set_bin" --save-once --config "$cfg_file" --set theme=dark --set animations=0 >/dev/null
+      "$set_bin" --save-once --config "$run/light.toml" --set theme=light --set animations=0 >/dev/null
+      ;;
   esac
   # Read-only protection evidence: hash before the panel ever opens it.
   local sha_before=""
@@ -124,8 +142,23 @@ CFG
     corrupt) want_token="CONFIG_FALLBACK kind=parse" ;;
     future)  want_token="CONFIG_FALLBACK kind=future" ;;
     clock12) want_token="CONFIG_LOADED" ;;
+    live-theme) want_token="CONFIG_LOADED" ;;
   esac
   if wait_log "$want_token" "$OUTDIR/panel-$state.log" 60; then token_ok=yes; fi
+
+  # live-theme: once startup settles, swap in the light document exactly
+  # the way settings saves (cp sibling + atomic mv over the path) and
+  # demand a CONFIG_RELOADED within ~3 s.
+  local reload_ok=n/a
+  if [ "$state" = live-theme ]; then
+    sleep 1
+    as_user cp "$run/light.toml" "$cfg_home/m0/.config.toml.harness"
+    as_user mv "$cfg_home/m0/.config.toml.harness" "$cfg_file"
+    reload_ok=no
+    if wait_log "CONFIG_RELOADED theme=light" "$OUTDIR/panel-$state.log" 12; then
+      reload_ok=yes
+    fi
+  fi
 
   # clock12 must render from the migrated file, never the fallback path.
   local fallback=no
@@ -167,7 +200,7 @@ dark_n = sum(1 for x, y in strip if near(im.getpixel((x, y)), dark_bg, 6))
 dark_wide = sum(1 for x, y in strip if near(im.getpixel((x, y)), dark_bg, 10))
 accent_row = sum(1 for x in range(0, w, 2)
                  if near(im.getpixel((x, panel_h - 2)), accent, 10))
-if state == "light":
+if state == "light" or state == "live-theme":
     checks = {"light_px": light_n > 1000, "no_dark_strip": dark_n < 25,
               "accent_row": accent_row > 200}
     extra = f"light_px={light_n},dark_px={dark_n},accent_px={accent_row}"
@@ -203,11 +236,24 @@ PY
     fi
   fi
 
+  # live-theme side tokens: REDUCED_MOTION fires once (startup, the
+  # dark file has animations off; the light file keeps them off, so the
+  # reload must not re-emit it) and the reload must not degrade.
+  local motion_note="" reload_err=""
+  if [ "$state" = live-theme ]; then
+    local motion_n
+    motion_n=$(grep -c "REDUCED_MOTION" "$OUTDIR/panel-$state.log" 2>/dev/null || true)
+    [ "${motion_n:-0}" -eq 1 ] || motion_note=" motion_count=${motion_n:-0}"
+    grep -q "CONFIG_RELOAD_ERR" "$OUTDIR/panel-$state.log" 2>/dev/null && reload_err=" reload_err=yes"
+  fi
+
   local verdict=fail why=""
   if [ "$token_ok" != yes ]; then
     why=" token=missing"
   elif [ "$fallback" = yes ]; then
     why=" fallback=yes"
+  elif [ "$reload_ok" = no ]; then
+    why=" reload=missing"
   elif [ "$alive" != yes ]; then
     why=" alive=no"
   elif [ "$shot" != yes ]; then
@@ -215,17 +261,18 @@ PY
   else
     verdict=${audit%%:*}
   fi
+  [ -z "$motion_note$reload_err" ] || { verdict=fail; why="$why$motion_note$reload_err"; }
   [ "$verdict" = pass ] || FAIL=1
-  echo "state=$state verdict=$verdict token=$token_ok alive=$alive${why} ${audit#*:}$readonly_note" \
+  echo "state=$state verdict=$verdict token=$token_ok alive=$alive reload=$reload_ok${why} ${audit#*:}$readonly_note" \
     | tee -a "$OUTDIR/summary.txt"
 
   cleanup_state
 }
 
 case "$STATE" in
-  light|corrupt|future|clock12) run_state "$STATE" ;;
-  all) for s in light corrupt future clock12; do run_state "$s"; done ;;
-  *) echo "unknown state '$STATE' (light|corrupt|future|clock12|all)" >&2; exit 2 ;;
+  light|corrupt|future|clock12|live-theme) run_state "$STATE" ;;
+  all) for s in light corrupt future clock12 live-theme; do run_state "$s"; done ;;
+  *) echo "unknown state '$STATE' (light|corrupt|future|clock12|live-theme|all)" >&2; exit 2 ;;
 esac
 
 if [ "$FAIL" -ne 0 ]; then

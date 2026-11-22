@@ -53,3 +53,8 @@ path = "src/bin/m2-sni-item.rs"
 name = "m2-notify-client"
 path = "src/bin/m2-notify-client.rs"
 
+
+# T5.5 debugging client: pool-resize lifecycle repro (no surface role).
+[[bin]]
+name = "t55-pool-repro"
+path = "src/bin/t55-pool-repro.rs"

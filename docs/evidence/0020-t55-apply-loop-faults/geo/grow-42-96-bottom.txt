@@ -1,0 +1,5 @@
+reload=yes
+m0-panel: CONFIG_LOADED path=/tmp/t55-geo-run/cfg/m0/config.toml theme=dark
+m0-panel: CONFIG_RELOADED theme=dark hour12=0
+before: size=1280x800 top42_dark=23798 bottom96_dark=0
+after: size=1280x800 top42_dark=0 bottom96_dark=58370

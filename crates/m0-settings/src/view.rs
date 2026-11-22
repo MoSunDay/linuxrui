@@ -7,11 +7,12 @@
 //! CJK-capable Noto family so the zh_CN catalog renders real strokes.
 
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use text_core::{FontStack, ShapedText};
 
 use crate::messages::{t, Lang, MsgId};
-use crate::model::{RowKind, SettingsModel};
+use crate::model::{DiagRow, Page, RowKind, SettingsModel};
 
 /// Palette — byte-identical to `m0-panel`'s `theme::DARK` (bg #16181d,
 /// accent #36689e, text #e8eaf0, dim #8c919b). Duplicated on purpose:
@@ -47,6 +48,22 @@ pub const VALUE_RIGHT_PAD: u32 = 16;
 pub const FOOTER_BOTTOM_PAD: u32 = 30;
 /// Width of the focused row's accent bar on the left edge.
 pub const FOCUS_BAR_W: u32 = 3;
+
+/// How long the "Saved" flash stays visible when animations are on
+/// (T5.5 reduced-motion gating); with animations off it clears on the
+/// next tick instead (no timing).
+pub const FLASH_MS: u64 = 1500;
+
+/// Pure flash gate: `Some(at)` while a save flash started at `at`.
+/// Animations on → visible for [`FLASH_MS`] ms; animations off → never
+/// time-gated (the save frame still draws it once, the next tick
+/// clears it — "clear instantly, no timing").
+pub fn flash_active(saved_at: Option<Instant>, now: Instant, animations_on: bool) -> bool {
+    match saved_at {
+        Some(at) if animations_on => now.duration_since(at) < Duration::from_millis(FLASH_MS),
+        _ => false,
+    }
+}
 
 /// Font family tiers in preference order: the CJK collection first (it
 /// covers Latin + Han), then the Latin-only Noto sans, then DejaVu.
@@ -233,6 +250,9 @@ pub fn layout_rows(
     width: u32,
     height: u32,
 ) -> Frame {
+    if model.page == Page::Diagnostics {
+        return layout_diag(model, lang, fonts, width, height);
+    }
     let header = centered(
         fonts.shape(t(lang, MsgId::Title), TEXT_PX + 4),
         PAD_X,
@@ -303,6 +323,77 @@ pub fn layout_rows(
         rows,
         footer,
         flash,
+    }
+}
+
+/// The read-only diagnostics page (T5.5): compositor family, protocol
+/// tiers, config path/schema/state. No focus bar; values right-aligned.
+fn layout_diag(
+    model: &SettingsModel,
+    lang: Lang,
+    fonts: &FontStack,
+    width: u32,
+    height: u32,
+) -> Frame {
+    let header = centered(
+        fonts.shape(t(lang, MsgId::DiagTitle), TEXT_PX + 4),
+        PAD_X,
+        HEADER_Y,
+        ROW_H,
+        DARK.text,
+    );
+    let mut rows = Vec::new();
+    for (index, row) in model.diag.iter().enumerate() {
+        let y = ROWS_Y0 + (index as u32) * ROW_H;
+        let (label, value): (String, String) = match row {
+            DiagRow::Compositor { family } => (t(lang, MsgId::DiagCompositor).to_string(), family.clone()),
+            DiagRow::Protocol { name, tier } => {
+                (name.clone(), format!("tier={tier}"))
+            }
+            DiagRow::Config { path } => (t(lang, MsgId::DiagConfig).to_string(), path.clone()),
+            DiagRow::Schema { version } => {
+                (t(lang, MsgId::DiagSchema).to_string(), format!("v{version}"))
+            }
+            DiagRow::Saved { unsaved } => (
+                t(lang, MsgId::DiagSavedState).to_string(),
+                t(
+                    lang,
+                    if *unsaved {
+                        MsgId::DiagStateUnsaved
+                    } else {
+                        MsgId::DiagStateClean
+                    },
+                )
+                .to_string(),
+            ),
+        };
+        let shaped = fonts.shape(&label, TEXT_PX);
+        let label = centered(shaped, PAD_X, y, ROW_H, DARK.text);
+        let shaped = fonts.shape(&value, TEXT_PX);
+        let x = width.saturating_sub(VALUE_RIGHT_PAD + shaped.width_px);
+        let value = centered(shaped, x, y, ROW_H, DARK.dim);
+        rows.push(RowLayout {
+            index,
+            label,
+            value: Some(value),
+            focused: false,
+            y,
+        });
+    }
+    let footer_y = height.saturating_sub(FOOTER_BOTTOM_PAD);
+    let footer = place(
+        fonts.shape(t(lang, MsgId::FooterHint), TEXT_PX - 3),
+        PAD_X,
+        footer_y,
+        DARK.dim,
+    );
+    Frame {
+        width,
+        height,
+        header,
+        rows,
+        footer,
+        flash: None,
     }
 }
 

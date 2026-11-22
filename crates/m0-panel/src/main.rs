@@ -12,13 +12,15 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use smithay_client_toolkit::reexports::client::globals::registry_queue_init;
-use smithay_client_toolkit::shell::wlr_layer::Anchor;
 use wayland_client::protocol::wl_shm;
 use wayland_client::Connection;
 
 mod render;
 mod state;
 mod theme;
+// T5.5 apply loop (ADR 0011): startup load + inotify self-reload; the
+// runtime struct carries everything derived from the config.
+mod reload;
 // T5.1 theme tokens: the config-driven palette every paint path draws
 // with (dark default; light flips bg/ink for the audits to see).
 // T4.1 pure decision layer, wired into the loop by T4.5 notifications
@@ -46,7 +48,6 @@ use state::{BufferSlot, PanelState};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use config_core::{Config, PanelPosition, ThemePreference};
 use theme::Palette;
 
 /// Panel height in logical pixels; the width follows the output.
@@ -129,40 +130,18 @@ fn run() -> Result<(), String> {
         .map_err(|e| format!("registry roundtrip failed: {e}"))?;
     let qh = event_queue.handle();
 
-    // T5.1 runtime config: one load at startup, log-stable CONFIG_*
-    // tokens, defaults on any failure — the panel must always draw, must
-    // never crash on a bad file and never logs raw file content.
-    let (cfg, cfg_from_file) = load_config();
-    // T5.2 clock settings: hour12 drives the bar clock's format. The
-    // timezone name is accepted by the schema but M3 renders system
-    // local time only (no tz-database dependency in the milestone);
-    // anything beyond the UTC default degrades with one stable token.
-    let hour12 = cfg.clock.hour12;
-    if !cfg.clock.timezone.is_empty() && cfg.clock.timezone != "UTC" {
-        eprintln!("m0-panel: CLOCK_TZ_UTC_ONLY");
+    // T5.1/T5.5 runtime config: one load at startup (log-stable CONFIG_*
+    // tokens, defaults on any failure), then a live self-reload loop via
+    // inotify (ADR 0011) — the panel must always draw, never crash on a
+    // bad file and never log raw file content.
+    let (cfg, cfg_from_file) = reload::load_config();
+    let (mut runtime, startup_tokens) = reload::PanelRuntime::new(cfg, cfg_from_file, PANEL_HEIGHT);
+    for token in startup_tokens {
+        eprintln!("m0-panel: {token}");
     }
-    if matches!(
-        cfg.panel.position,
-        PanelPosition::Left | PanelPosition::Right
-    ) {
-        // Vertical-only edges are not a bar this milestone: degrade to
-        // Top and keep serving (extra line, the CONFIG_LOADED line above
-        // still records what the file asked for).
-        eprintln!("m0-panel: CONFIG_FALLBACK kind=unsupported_position");
-    }
-    let anchor = panel_anchor(cfg.panel.position);
-    // A loaded (and validated) file's height wins; the shipped constant
-    // is the no-file fallback and documentation of the default bar.
-    let bar_height = if cfg_from_file {
-        cfg.panel.height_px
-    } else {
-        PANEL_HEIGHT
-    };
-    let palette = theme::from_preference(cfg.appearance.theme);
-    // Menus/notifications drop below a top bar, hang above a bottom bar.
-    let popup_above = matches!(cfg.panel.position, PanelPosition::Bottom);
+    let mut watch = reload::watch_startup();
 
-    let mut panel = PanelState::new(&globals, &qh, bar_height, anchor)?;
+    let mut panel = PanelState::new(&globals, &qh, runtime.bar_height, runtime.anchor)?;
     conn.flush()
         .map_err(|e| format!("initial flush failed: {e}"))?;
 
@@ -197,6 +176,12 @@ fn run() -> Result<(), String> {
 
     let mut drawn_second = u64::MAX;
     while !panel.closed {
+        // T5.5 apply loop (ADR 0011): coalesced inotify poll → reload →
+        // live apply. Failures keep the current config (one token), the
+        // file is never rewritten and the bar never crashes.
+        if let Some(w) = watch.as_mut() {
+            reload::poll_and_apply(w, &mut runtime, &mut panel);
+        }
         // Tasklist diagnostics are log-stable tokens (TASKLIST_*); drained
         // once per tick so bursts collapse into ordered lines.
         for line in panel.tasklist.take_log() {
@@ -236,8 +221,8 @@ fn run() -> Result<(), String> {
                                 &panel.shm,
                                 &qh,
                                 popup::Placement::BelowChip { x: chip_x },
-                                bar_height,
-                                popup_above,
+                                runtime.bar_height,
+                                runtime.popup_above,
                                 size,
                             ) {
                                 Ok(p) => {
@@ -268,7 +253,7 @@ fn run() -> Result<(), String> {
         // this is the event plumbing only.
         let samples = panel.take_pointer();
         if !samples.is_empty() {
-            let clock = render::clock_text(now, hour12);
+            let clock = render::clock_text(now, runtime.hour12);
             let chips = panel.tasklist.chips();
             let tray_menus = sni.tray_with_menus();
             let tray: Vec<String> = tray_menus.iter().map(|(t, _)| t.clone()).collect();
@@ -383,8 +368,8 @@ fn run() -> Result<(), String> {
                             &panel.shm,
                             &qh,
                             popup::Placement::BelowRightEdge,
-                            bar_height,
-                            popup_above,
+                            runtime.bar_height,
+                            runtime.popup_above,
                             size,
                         ) {
                             Ok(p) => {
@@ -425,7 +410,7 @@ fn run() -> Result<(), String> {
             let painted = panel.notify_popup.as_mut().map(|p| match &notify_view {
                 Some(v) => p.draw(
                     &qh,
-                    &render::notify_paint(p.size.0, p.size.1, &palette, v, notify_hover),
+                    &render::notify_paint(p.size.0, p.size.1, &runtime.palette, v, notify_hover),
                 ),
                 None => Ok(false),
             });
@@ -492,7 +477,7 @@ fn run() -> Result<(), String> {
             match panel.popup.as_mut().map(|p| {
                 p.draw(
                     &qh,
-                    &render::menu_paint(p.size.0, p.size.1, &palette, menu.items(), menu.hover()),
+                    &render::menu_paint(p.size.0, p.size.1, &runtime.palette, menu.items(), menu.hover()),
                 )
             }) {
                 Some(Ok(true)) => popup_dirty = false,
@@ -507,7 +492,7 @@ fn run() -> Result<(), String> {
         let second_changed = now != drawn_second;
         let buffer_free = has_free_slot(&panel);
         if redraw_due(panel.dirty, second_changed, buffer_free) && panel.size.0 > 0 {
-            draw(&conn, &sni, &qh, &mut panel, &palette, hour12, now)?;
+            draw(&conn, &sni, &qh, &mut panel, &runtime.palette, runtime.hour12, now)?;
             drawn_second = now;
             panel.dirty = false;
         }
@@ -591,57 +576,6 @@ fn run_notify_only() -> Result<(), String> {
     }
 }
 
-/// Resolve the startup config (T5.1): `$M0_CONFIG`, else the XDG
-/// location, else none. Exactly one `CONFIG_*` line is logged; any
-/// failure degrades to [`Config::default`] so the panel always draws.
-/// The bool says whether a real file produced the config (its validated
-/// `panel.height_px` then wins over the built-in fallback).
-fn load_config() -> (Config, bool) {
-    let Some(path) = config_core::io::default_path() else {
-        eprintln!("m0-panel: CONFIG_FALLBACK kind=missing");
-        return (Config::default(), false);
-    };
-    if !path.is_file() {
-        eprintln!("m0-panel: CONFIG_FALLBACK kind=missing");
-        return (Config::default(), false);
-    }
-    match config_core::io::load(&path) {
-        Ok(cfg) => {
-            eprintln!(
-                "m0-panel: CONFIG_LOADED path={} theme={}",
-                path.display(),
-                theme_name(cfg.appearance.theme)
-            );
-            (cfg, true)
-        }
-        Err(e) => {
-            // fallback_kind is a stable tag; the error detail itself
-            // never reaches the log (it may quote raw file content).
-            eprintln!("m0-panel: CONFIG_FALLBACK kind={}", e.fallback_kind());
-            (Config::default(), false)
-        }
-    }
-}
-
-/// Log-safe theme name for the CONFIG_LOADED token.
-fn theme_name(theme: ThemePreference) -> &'static str {
-    match theme {
-        ThemePreference::Light => "light",
-        ThemePreference::Dark => "dark",
-        ThemePreference::Auto => "auto",
-    }
-}
-
-/// Vertical layer-shell anchor for the configured position. Left/Right
-/// are not bars this milestone; the caller logs the fallback token.
-fn panel_anchor(position: PanelPosition) -> Anchor {
-    match position {
-        PanelPosition::Top => Anchor::TOP,
-        PanelPosition::Bottom => Anchor::BOTTOM,
-        PanelPosition::Left | PanelPosition::Right => Anchor::TOP,
-    }
-}
-
 /// Pure redraw gate: something must be due (dirty state or a clock flip)
 /// *and* the compositor must have released the previous buffer.
 fn redraw_due(dirty: bool, second_changed: bool, buffer_free: bool) -> bool {
@@ -719,9 +653,7 @@ fn draw(
 
 #[cfg(test)]
 mod tests {
-    use super::{panel_anchor, redraw_due, theme_name};
-    use config_core::{PanelPosition, ThemePreference};
-    use smithay_client_toolkit::shell::wlr_layer::Anchor;
+    use super::redraw_due;
 
     #[test]
     fn gate_requires_a_due_reason_and_a_free_buffer() {
@@ -740,19 +672,4 @@ mod tests {
         assert!(!redraw_due(false, true, false));
     }
 
-    #[test]
-    fn supported_positions_map_to_their_edges() {
-        assert_eq!(panel_anchor(PanelPosition::Top), Anchor::TOP);
-        assert_eq!(panel_anchor(PanelPosition::Bottom), Anchor::BOTTOM);
-        // Unsupported edges degrade to Top (the caller logs the token).
-        assert_eq!(panel_anchor(PanelPosition::Left), Anchor::TOP);
-        assert_eq!(panel_anchor(PanelPosition::Right), Anchor::TOP);
-    }
-
-    #[test]
-    fn theme_names_are_stable_tokens() {
-        assert_eq!(theme_name(ThemePreference::Light), "light");
-        assert_eq!(theme_name(ThemePreference::Dark), "dark");
-        assert_eq!(theme_name(ThemePreference::Auto), "auto");
-    }
 }

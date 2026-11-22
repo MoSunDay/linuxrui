@@ -32,6 +32,85 @@ pub enum Key {
     Space,
     Tab,
     Escape,
+    /// `d`/`D` — toggle the protocol-diagnostics page (T5.5).
+    DiagToggle,
+}
+
+/// Which page the window shows. The settings page edits schema-v2
+/// fields; the diagnostics page (T5.5) is read-only protocol/config
+/// introspection reusing wayland-probe's pure classify functions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Page {
+    Settings,
+    Diagnostics,
+}
+
+/// Stable token for the SETTINGS_DIAG page field.
+pub fn page_token(page: Page) -> &'static str {
+    match page {
+        Page::Settings => "closed",
+        Page::Diagnostics => "open",
+    }
+}
+
+/// One row of the diagnostics page (pure data; the view localizes).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DiagRow {
+    /// Compositor family heuristic (wayland-probe `compositor_family`).
+    Compositor { family: String },
+    /// `name tier=ok|degraded|missing`, capped to [`DIAG_PROTOCOL_CAP`].
+    Protocol { name: String, tier: &'static str },
+    /// Resolved config path (paths are logged elsewhere already; file
+    /// *content* never is).
+    Config { path: String },
+    /// Schema version of the in-session document.
+    Schema { version: i64 },
+    /// Whether unsaved edits exist.
+    Saved { unsaved: bool },
+}
+
+/// Maximum protocol rows on the diagnostics page (the window is 420 px
+/// tall; 12 rows at 26 px fit between header and footer).
+pub const DIAG_PROTOCOL_CAP: usize = 12;
+
+/// wayland-probe status → stable tier token for the diag rows.
+pub fn tier_token(status: wayland_probe::ProtocolStatus) -> &'static str {
+    use wayland_probe::ProtocolStatus;
+    match status {
+        ProtocolStatus::Ok => "ok",
+        ProtocolStatus::Outdated => "degraded",
+        ProtocolStatus::Missing => "missing",
+    }
+}
+
+/// Build the diagnostics rows (pure; unit-tested): compositor family,
+/// up to [`DIAG_PROTOCOL_CAP`] protocol entries in report order
+/// (required before recommended before optional), then the config
+/// path/schema/save-state rows.
+pub fn diag_rows(
+    family: &str,
+    protocols: &[(String, &'static str)],
+    config_path: &str,
+    schema_version: i64,
+    unsaved: bool,
+) -> Vec<DiagRow> {
+    let mut rows = vec![DiagRow::Compositor {
+        family: family.to_string(),
+    }];
+    for (name, tier) in protocols.iter().take(DIAG_PROTOCOL_CAP) {
+        rows.push(DiagRow::Protocol {
+            name: name.clone(),
+            tier,
+        });
+    }
+    rows.push(DiagRow::Config {
+        path: config_path.to_string(),
+    });
+    rows.push(DiagRow::Schema {
+        version: schema_version,
+    });
+    rows.push(DiagRow::Saved { unsaved });
+    rows
 }
 
 /// Side effects the reducer requests; the glue executes them.
@@ -74,6 +153,11 @@ pub struct SettingsModel {
     pub focus: usize,
     pub rows: Vec<RowKind>,
     pub edits: Edits,
+    /// Which page is visible (T5.5 diagnostics).
+    pub page: Page,
+    /// Diagnostics rows snapshot (filled by the glue at startup from
+    /// the live registry; pure data afterwards).
+    pub diag: Vec<DiagRow>,
     /// Any edit not saved yet (drives the save row's emphasis).
     pub dirty: bool,
     /// Brief "saved" acknowledgement state after Effect::Save.
@@ -156,6 +240,8 @@ pub fn from_config(cfg: &Config) -> SettingsModel {
             hour12: cfg.clock.hour12,
             animations: cfg.animation.enable_animations,
         },
+        page: Page::Settings,
+        diag: Vec::new(),
         dirty: false,
         saved_flash: false,
         quit: false,
@@ -167,6 +253,23 @@ pub fn key_action(model: &SettingsModel, key: Key) -> (SettingsModel, Vec<Effect
     let mut next = model.clone();
     let mut effects = Vec::new();
     let len = next.rows.len().max(1);
+    // The diagnostics page is read-only: `d`/`D` leaves it, Esc still
+    // quits, everything else is a no-op (no focus to move).
+    if next.page == Page::Diagnostics {
+        match key {
+            Key::DiagToggle => {
+                next.page = Page::Settings;
+                next.dirty = true;
+                effects.push(Effect::Token(format!(
+                    "SETTINGS_DIAG page={}",
+                    page_token(next.page)
+                )));
+            }
+            Key::Escape => request_quit(&mut next, &mut effects),
+            _ => {}
+        }
+        return (next, effects);
+    }
     match key {
         Key::Up => {
             next.focus = (next.focus + len - 1) % len;
@@ -175,6 +278,15 @@ pub fn key_action(model: &SettingsModel, key: Key) -> (SettingsModel, Vec<Effect
         Key::Down | Key::Tab => {
             next.focus = (next.focus + 1) % len;
             focus_token(&mut effects, next.focus);
+        }
+        Key::DiagToggle => {
+            next.page = Page::Diagnostics;
+            next.dirty = true;
+            effects.push(Effect::Token(format!(
+                "SETTINGS_DIAG page={} rows={}",
+                page_token(next.page),
+                next.diag.len()
+            )));
         }
         Key::Escape => request_quit(&mut next, &mut effects),
         Key::Enter | Key::Space => activate(&mut next, &mut effects),

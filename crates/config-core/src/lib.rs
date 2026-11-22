@@ -295,6 +295,7 @@ pub(crate) fn classify_message(detail: String) -> ConfigError {
 
 pub mod io;
 pub mod migrate;
+pub mod watch;
 
 #[cfg(test)]
 mod tests;

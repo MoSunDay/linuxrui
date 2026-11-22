@@ -1,0 +1,38 @@
+# t55-pool-repro ordering matrix (sway 1.7 + libwayland 1.20, 2026-11-22)
+# All modes: create pool 64k -> resize 430080 -> two 1280x42 buffers ->
+# attach+commit slot0. Then, per mode, switch to 1280x96:
+#   attach       destroy both buffers, RESIZE same pool, create    -> protocol error
+#   attach-rf    RESIZE first, then destroy, then create          -> ok
+#   attach-fresh destroy both, FRESH pool (what m0-panel now does)  -> ok
+#   attach-hold  keep buffers, resize, create                     -> ok
+
+== mode=attach
+POOL_REPRO phase1=ok (two 1280x42 buffers)
+POOL_REPRO phase1b=ok (slot0 attached+committed)
+POOL_REPRO_ERR mode=attach err=Backend error: Protocol error 1 on object wl_shm_pool@5: invalid width, height or stride (1280x96, 5120)
+== mode=attach-rf
+POOL_REPRO phase1=ok (two 1280x42 buffers)
+POOL_REPRO phase1b=ok (slot0 attached+committed)
+POOL_REPRO_OK mode=attach-rf
+== mode=attach-fresh
+POOL_REPRO phase1=ok (two 1280x42 buffers)
+POOL_REPRO phase1b=ok (slot0 attached+committed)
+POOL_REPRO_OK mode=attach-fresh
+== mode=attach-hold
+POOL_REPRO phase1=ok (two 1280x42 buffers)
+POOL_REPRO phase1b=ok (slot0 attached+committed)
+POOL_REPRO_OK mode=attach-hold
+[ 516134.494][rs] -> wl_shm_pool@5.resize(983040)
+[ 516134.560][rs] -> wl_shm_pool@5.create_buffer(wl_buffer@9, 0, 1280, 96, 5120, 1)
+[ 516134.604][rs] -> wl_shm_pool@5.create_buffer(wl_buffer@10, 491520, 1280, 96, 5120, 1)
+[ 516134.657][rs] -> wl_display@1.sync(wl_callback@11)
+[ 516134.773][rs] <- wl_display@1.delete_id, (6)
+[ 516133.798][rs] -> wl_shm_pool@5.create_buffer(wl_buffer@6, 0, 1280, 42, 5120, 1)
+[ 516133.843][rs] -> wl_shm_pool@5.create_buffer(wl_buffer@7, 215040, 1280, 42, 5120, 1)
+[ 516134.494][rs] -> wl_shm_pool@5.resize(983040)
+[ 516134.560][rs] -> wl_shm_pool@5.create_buffer(wl_buffer@9, 0, 1280, 96, 5120, 1)
+[ 516134.604][rs] -> wl_shm_pool@5.create_buffer(wl_buffer@10, 491520, 1280, 96, 5120, 1)
+Protocol error 1 on object wl_shm_pool@5: invalid width, height or stride (1280x96, 5120)
+POOL_REPRO_ERR mode=attach err=Backend error: Protocol error 1 on object wl_shm_pool@5: invalid width, height or stride (1280x96, 5120)
+
+# (excerpt from attach.log: resize+create are in order, the server still errors)

@@ -9,3 +9,7 @@ license.workspace = true
 [dependencies]
 serde = { workspace = true }
 toml = { workspace = true }
+# T5.5 apply-loop change notification (ADR 0011): raw inotify wrapper.
+# Already vendored (pulled in transitively by the lock); pinned to the
+# exact version the lock carries so the offline snapshot stays closed.
+libc = "=0.2.191"

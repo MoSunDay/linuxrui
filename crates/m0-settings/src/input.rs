@@ -22,6 +22,8 @@ const XK_RETURN: u32 = 0xff0d;
 const XK_KP_ENTER: u32 = 0xff8d;
 const XK_ESCAPE: u32 = 0xff1b;
 const XK_SPACE: u32 = 0x0020;
+const XK_LOWER_D: u32 = 0x0064;
+const XK_UPPER_D: u32 = 0x0044;
 
 /// Map a raw keysym to a UI key, if the settings UI cares about it.
 /// Modifier-only keysyms are ignored by design (no shortcuts yet).
@@ -35,6 +37,7 @@ pub fn action_from_keysym(keysym: u32) -> Option<Key> {
         XK_RETURN | XK_KP_ENTER => Some(Key::Enter),
         XK_ESCAPE => Some(Key::Escape),
         XK_SPACE => Some(Key::Space),
+        XK_LOWER_D | XK_UPPER_D => Some(Key::DiagToggle),
         _ => None,
     }
 }
@@ -75,6 +78,7 @@ fn key_from_name(name: &str) -> Result<Key, String> {
         "enter" | "return" => Ok(Key::Enter),
         "escape" | "esc" => Ok(Key::Escape),
         "space" => Ok(Key::Space),
+        "d" => Ok(Key::DiagToggle),
         _ => Err(format!("unknown key name '{name}'")),
     }
 }
@@ -152,6 +156,8 @@ mod tests {
         assert_eq!(action_from_keysym(0xff1b), Some(Key::Escape));
         assert_eq!(action_from_keysym(0x0020), Some(Key::Space));
         assert_eq!(action_from_keysym(0x0061), None); // 'a'
+        assert_eq!(action_from_keysym(0x0064), Some(Key::DiagToggle)); // 'd'
+        assert_eq!(action_from_keysym(0x0044), Some(Key::DiagToggle)); // 'D'
         assert_eq!(action_from_keysym(0xffe1), None); // Shift_L
     }
 

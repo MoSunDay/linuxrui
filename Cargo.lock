@@ -741,6 +741,7 @@ dependencies = [
 name = "config-core"
 version = "0.1.0"
 dependencies = [
+ "libc",
  "serde",
  "toml 0.9.12+spec-1.1.0",
 ]
@@ -2441,6 +2442,7 @@ dependencies = [
  "sys-locale",
  "text-core",
  "wayland-client",
+ "wayland-probe",
  "zbus",
 ]
 

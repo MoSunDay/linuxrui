@@ -180,12 +180,15 @@ pub fn run(options: RunOptions) -> Result<i32, String> {
             .map_err(|e| format!("singleton fd: {e}"))?,
     )?;
 
+    // T5.5 apply loop (ADR 0011): same watch module as the panel; the
+    // 50 ms tick below polls it.
+    let mut watch = crate::reload::watch_startup();
     let mut quit: Option<i32> = None;
     while quit.is_none() {
         event_loop
             .dispatch(Some(Duration::from_millis(250)), &mut app)
             .map_err(|e| format!("event loop: {e}"))?;
-        tick(&mut app, &options, &mut injection);
+        tick(&mut app, &options, &mut injection, &mut watch);
         quit = app.quit;
     }
     // Owner cleanup (§5.3): release the singleton key on clean exit; a
@@ -241,9 +244,20 @@ fn install_sources(
 
 /// One housekeeping pass: state sync, slint input dispatch, UI actions,
 /// reaping, focus badge sync, injection, and (under the buffer gate) render.
-fn tick(app: &mut App, options: &RunOptions, injection: &mut Injection) {
+fn tick(
+    app: &mut App,
+    options: &RunOptions,
+    injection: &mut Injection,
+    watch: &mut Option<crate::reload::ConfigWatch>,
+) {
     app.apply_pending();
     slint::platform::update_timers_and_animations();
+    // T5.5 apply loop (ADR 0011): coalesced config poll; a successful
+    // reload replaces the session config (see reload.rs for what the
+    // launcher honestly applies).
+    if let Some(w) = watch.as_mut() {
+        crate::reload::poll_reload(w, &mut app.session.config);
+    }
 
     // Build the injection schedules once the popup actually mapped; input
     // then flows through the exact path real wl_keyboard keys take.
