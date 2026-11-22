@@ -1,7 +1,7 @@
-# Example desktop entry for m0-settings (plan §10.3 deployment list).
-# EXAMPLE ONLY — not installed by any package yet; icon strategy is TBD M4
-# (no icon theme dependency claimed in M3; the file intentionally has no
-# Icon= line so broken-icon fallbacks stay visible rather than implied).
+# m0-settings desktop entry — installed by the m0-shell packages
+# (deb: /usr/share/applications, rpm: %{_datadir}/applications).
+# Only settings gets a menu entry; the panel/launcher no-entry
+# decision is recorded in deploy/README.md (§10.3 checklist).
 [Desktop Entry]
 Type=Application
 Version=1.0
@@ -12,6 +12,7 @@ Comment[zh_CN]=打开 M0 设置窗口（主题、时钟、动画、诊断）
 # m0-settings is a session singleton (org.m0.Settings, ADR 0007): a second
 # launch forwards/exits 0 while the first window keeps serving.
 Exec=m0-settings
+Icon=m0-settings
 Terminal=false
 Categories=Settings;
 StartupWMClass=m0-settings

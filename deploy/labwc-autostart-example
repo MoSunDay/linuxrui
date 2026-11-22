@@ -1,0 +1,23 @@
+# Example labwc autostart lines (M4 packaging-era addition; sway in
+# ../sway-autostart-example stays the PRIMARY reference path, §10.3).
+# Copy what you want into ~/.config/labwc/autostart — labwc runs each
+# line through the shell once at session start. Environment
+# prerequisites are identical to the sway path and are provided by the
+# session/seat, not by this file:
+#   WAYLAND_DISPLAY          labwc's wayland socket (set by labwc itself)
+#   XDG_RUNTIME_DIR          per-user runtime dir holding that socket
+#   DBUS_SESSION_BUS_ADDRESS a session bus — without it the panel
+#                            degrades (no tray/notifications) and
+#                            m0-settings falls back to an unenforced
+#                            singleton; dbus-run-session provides one.
+#
+#   m0-panel &               # resident bar: tasklist/tray/notifications
+#
+# On-demand components (NOT autostarted), via ~/.config/labwc/rc.xml
+# keybinds — syntax per the labwc docs, examples:
+#   <keybind key="W-s">
+#     <action name="Execute"><command>m0-settings</command></action>
+#   </keybind>
+#   <keybind key="W-Space">
+#     <action name="Execute"><command>m0-launcher</command></action>
+#   </keybind>

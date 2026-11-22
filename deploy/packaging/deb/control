@@ -1,0 +1,26 @@
+# m0-shell Debian control TEMPLATE (deploy/packaging/deb/control).
+# @PKG_VERSION@ / @PKG_RELEASE@ / @PKG_ARCH@ are substituted by
+# scripts/m4/pkg-build.sh at staging time; this file alone is not a
+# valid installed control.
+#
+# Depends rationale (re-check at VM packaging time, plan §10.2):
+# `dpkg-deb --build` does not run dpkg-shlibdeps, so no automatic
+# soname dependencies are generated. This static line covers the
+# DT_NEEDED closure observed on the release binaries so far
+# (libm/libpthread/libdl fold into libc6 on glibc >= 2.34;
+# libgcc_s rides in transitively via libc6 -> libgcc-s1).
+# 2.36 = the Debian 12 build-VM glibc (§9.1 fixed environment).
+# pkg-build.sh prints the live closure of whatever it stages, so the
+# final VM-binary packaging pass has the review data in its log.
+Package: m0-shell
+Version: @PKG_VERSION@-@PKG_RELEASE@
+Architecture: @PKG_ARCH@
+Section: x11
+Priority: optional
+Depends: libc6 (>= 2.36), libxkbcommon0, libfontconfig1
+Maintainer: m0-shell maintainers <m0-shell@packages.invalid>
+Description: Lightweight Wayland desktop shell: panel, launcher, settings
+ Three Wayland-native desktop components from one package: the resident
+ layer-shell panel (tasklist, SNI tray, org.freedesktop.Notifications),
+ a compositor-hotkey application launcher, and the settings app.
+ Pure-Rust UI stack, no GTK.

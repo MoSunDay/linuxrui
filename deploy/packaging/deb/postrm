@@ -1,0 +1,10 @@
+#!/bin/sh
+# m0-shell postrm (T6.6) — intentional no-op body. The
+# update-desktop-database / gtk-update-icon-cache non-calls and the
+# no-trigger decision are documented in postinst (same rationale:
+# no MimeType= entries to index, no GTK stack to serve an icon cache).
+# Nothing in /etc is shipped (config lives under $XDG_CONFIG_HOME),
+# so there are no conffiles or orphaned state to clean either.
+set -e
+
+exit 0

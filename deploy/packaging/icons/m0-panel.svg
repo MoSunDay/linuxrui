@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <!-- m0-panel: original artwork for the m0-shell packaging set
+       (T6.6) — abstract horizontal bar: one status dot, two task
+       buttons, one accent (tray) slot. Own flat geometry; not
+       derived from any icon set. -->
+  <rect x="4" y="17" width="40" height="14" rx="7" fill="#3b4252"/>
+  <circle cx="12" cy="24" r="2.6" fill="#a3be8c"/>
+  <rect x="19" y="21" width="6" height="6" rx="1.5" fill="#d8dee9"/>
+  <rect x="27" y="21" width="6" height="6" rx="1.5" fill="#d8dee9"/>
+  <rect x="35" y="21" width="6" height="6" rx="1.5" fill="#5e81ac"/>
+</svg>

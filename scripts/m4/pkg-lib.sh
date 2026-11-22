@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Shared helpers for the m0-shell packaging scripts (T6.6 scaffolding).
+# Sourced (never executed directly) by pkg-build.sh / pkg-verify.sh.
+# Pure functions only: state enters via arguments/env, leaves via stdout.
+set -euo pipefail
+
+# Canonical package identity. The user-facing name "m0-shell" is the
+# option ADR 0009 left open for M4 packaging: one package carries all
+# three components because plan §10.3 ships them as a single
+# deployment list; the binary names stay m0-panel/m0-launcher/
+# m0-settings so no harness/doc reference churns.
+M4_PKG_NAME=m0-shell
+M4_PKG_BINARIES="m0-launcher m0-panel m0-settings"
+
+# ---- version policy (single source; rationale in deploy/README.md) ----
+# Resolution order for the package version:
+#   1. $PKG_VER (env override) — must match ^[0-9]+\.[0-9]+\.[0-9]+$
+#   2. nearest `v*` git tag: `git describe --tags --abbrev=0 --match 'v*'`
+#      with the leading v and any -mN milestone suffix stripped
+#      (v1.2.0-m3 -> 1.2.0; milestone-suffixed dev states inherit the
+#      milestone's version until the next release tag lands)
+#   3. fallback 1.2.0 (last release tag v1.2.0-m3) if git/tags absent
+# [workspace.package] version in Cargo.toml (0.1.0) is deliberately
+# NOT read: it is a pre-release placeholder never bumped through
+# M1-M3 — the v* tag line is the actual release history. When M4
+# bumps and tags v1.3.0*, rule 2 picks that up with no script change;
+# preview the bump early with PKG_VER=1.3.0.
+M4_PKG_VER_FALLBACK=1.2.0
+
+m4_pkg_version() {  # <repo-dir> -> X.Y.Z
+  local repo=$1 tag
+  if [ -n "${PKG_VER:-}" ]; then
+    printf '%s\n' "$PKG_VER"
+    return 0
+  fi
+  tag=$(git -C "$repo" describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
+  case "$tag" in
+    v*) printf '%s\n' "$tag" | cut -d- -f1 | sed 's/^v//' ;;
+    *) printf '%s\n' "$M4_PKG_VER_FALLBACK" ;;
+  esac
+}
+
+m4_pkg_validate_semver() {  # <str> -> 0 iff X.Y.Z
+  [[ ${1:-} =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+}
+
+m4_pkg_release() { printf '%s\n' "${PKG_REL:-1}"; }     # packaging release
+m4_pkg_arch_deb() { printf '%s\n' "${PKG_ARCH:-amd64}"; }
+m4_pkg_arch_rpm() { printf 'x86_64\n'; }  # pinned via BuildArch in the spec
+
+# Canonical shipped paths (relative, no leading slash). Single source
+# for the staging loop (pkg-build.sh) and the coverage assertions
+# (pkg-verify.sh); format-specific license/doc extras are separate.
+m4_pkg_files() {
+  local b
+  for b in $M4_PKG_BINARIES; do
+    printf 'usr/bin/%s\n' "$b"
+    printf 'usr/share/icons/hicolor/scalable/apps/%s.svg\n' "$b"
+  done
+  printf '%s\n' \
+    usr/share/applications/m0-settings.desktop \
+    usr/share/dbus-1/services/org.freedesktop.Notifications.service
+}
+
+m4_pkg_deb_extra_files() { printf 'usr/share/doc/m0-shell/copyright\n'; }
+m4_pkg_rpm_extra_files() { printf 'usr/share/licenses/m0-shell/LICENSE\n'; }
+
+m4_pkg_file_source() {  # <binaries-dir> <packaging-dir> <rel> -> repo path
+  local bindir=$1 packdir=$2 rel=$3 base=${rel##*/}
+  case "$rel" in
+    usr/bin/*)                   printf '%s/%s\n' "$bindir" "$base" ;;
+    usr/share/icons/*)           printf '%s/icons/%s\n' "$packdir" "$base" ;;
+    usr/share/applications/*)    printf '%s/desktop/%s\n' "$packdir" "$base" ;;
+    usr/share/dbus-1/services/*) printf '%s/dbus/%s\n' "$packdir" "$base" ;;
+    *) echo "m4_pkg_file_source: unmapped path '$rel'" >&2; return 2 ;;
+  esac
+}
+
+m4_pkg_file_mode() {  # <rel> -> install mode
+  case "$1" in
+    usr/bin/*) echo 0755 ;;
+    *) echo 0644 ;;
+  esac
+}
+
+# <mode 0755/0644> -> ls-style mode string used by dpkg-deb -c
+m4_pkg_file_lsmod() {
+  case "$1" in
+    0755) echo '-rwxr-xr-x' ;;
+    0644) echo '-rw-r--r--' ;;
+    *) echo "m4_pkg_file_lsmod: unknown mode '$1'" >&2; return 2 ;;
+  esac
+}
+
+m4_needed_sonames() {  # <dir with ELF files> -> sorted unique sonames
+  local f
+  command -v readelf >/dev/null || return 0
+  for f in "$1"/*; do
+    # Locale-proof: key on the stable (NEEDED) token, capture [soname].
+    readelf -d "$f" 2>/dev/null \
+      | sed -n 's/.*(NEEDED).*\[\([^]]*\)\].*/\1/p'
+  done | sort -u
+}

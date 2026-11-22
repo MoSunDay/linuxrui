@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <!-- m0-settings: original artwork for the m0-shell packaging set
+       (T6.6) — three sliders at different positions (theme / clock /
+       animations domains). Own flat geometry; not derived from any
+       icon set. -->
+  <g stroke="#3b4252" stroke-width="3" stroke-linecap="round">
+    <line x1="8" y1="13" x2="40" y2="13"/>
+    <line x1="8" y1="24" x2="40" y2="24"/>
+    <line x1="8" y1="35" x2="40" y2="35"/>
+  </g>
+  <circle cx="16" cy="13" r="4.5" fill="#5e81ac"/>
+  <circle cx="30" cy="24" r="4.5" fill="#5e81ac"/>
+  <circle cx="22" cy="35" r="4.5" fill="#5e81ac"/>
+</svg>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <!-- m0-launcher: original artwork for the m0-shell packaging set
+       (T6.6) — a 2x2 app grid with one highlighted cell, swept by a
+       magnifier. Own flat geometry; not derived from any icon set. -->
+  <g fill="#3b4252">
+    <rect x="6" y="6" width="10" height="10" rx="2.5"/>
+    <rect x="6" y="21" width="10" height="10" rx="2.5"/>
+    <rect x="21" y="6" width="10" height="10" rx="2.5"/>
+  </g>
+  <rect x="21" y="21" width="10" height="10" rx="2.5" fill="#5e81ac"/>
+  <circle cx="30" cy="30" r="8.5" fill="none" stroke="#2e3440" stroke-width="3.5"/>
+  <line x1="36.5" y1="36.5" x2="43" y2="43" stroke="#2e3440" stroke-width="4" stroke-linecap="round"/>
+</svg>

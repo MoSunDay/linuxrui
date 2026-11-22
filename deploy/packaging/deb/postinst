@@ -1,0 +1,20 @@
+#!/bin/sh
+# m0-shell postinst (T6.6) — intentional no-op body; both "obvious"
+# post-install hooks are deliberately NOT called:
+#
+# * update-desktop-database: the single shipped desktop file
+#   (m0-settings.desktop) declares no MimeType= keys, so the MIME
+#   index under /usr/share/applications gains nothing; application
+#   menus re-scan that directory themselves.
+#
+# * gtk-update-icon-cache: this package installs no GTK stack
+#   (pure-Rust UI, ADR 0010), and the hicolor icon cache is a
+#   GTK/GIO read-side optimization — icon lookup falls back to
+#   direct SVG file access. Refreshing a cache none of our
+#   consumers read would be pure churn and would drag GTK tooling
+#   into the dependency picture for nothing. No dpkg triggers are
+#   registered on /usr/share/applications or .../hicolor for the
+#   same reason.
+set -e
+
+exit 0

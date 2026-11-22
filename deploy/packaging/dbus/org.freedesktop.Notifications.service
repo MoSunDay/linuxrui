@@ -1,0 +1,11 @@
+# org.freedesktop.Notifications session-bus activation (plan §10.3,
+# ADR 0009): the resident m0-panel hosts the Notifications service
+# in-process. If a panel already owns the name, D-Bus never runs
+# Exec; if none does, activation launches the full panel
+# (tasklist + tray + notifications) — that is the designed topology,
+# not a second lifecycle path.
+# No SystemdService= line: we ship no user unit on purpose (single
+# reference startup path = compositor exec, see deploy/README.md).
+[D-BUS Service]
+Name=org.freedesktop.Notifications
+Exec=/usr/bin/m0-panel
