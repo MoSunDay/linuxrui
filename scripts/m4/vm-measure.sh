@@ -23,8 +23,9 @@ scp -i "$KEY" -P "$PORT" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/
   "$REPO"/scripts/m1-measure.sh "$REPO"/scripts/m2-measure.sh "$REPO"/scripts/m3-measure.sh \
   "$REPO"/scripts/headless-session.sh \
   "$DIR"/m4-idle-600.sh "$DIR"/m4-cycles-100.sh "$DIR"/m4-settings-pages.sh \
+  "$DIR"/idle-attribution.py \
   m4@127.0.0.1:m4-scripts-incoming/
-"${SSH[@]}" m4@127.0.0.1 'cp ~/m4-scripts-incoming/*.sh ~/m4-scripts/ && chmod +x ~/m4-scripts/*.sh && sed -i s/1280x800/1920x1080/ ~/m4-scripts/m1-measure.sh ~/m4-scripts/m2-measure.sh ~/m4-scripts/m3-measure.sh'
+"${SSH[@]}" m4@127.0.0.1 'cp ~/m4-scripts-incoming/* ~/m4-scripts/ && chmod +x ~/m4-scripts/*.sh && sed -i s/1280x800/1920x1080/ ~/m4-scripts/m1-measure.sh ~/m4-scripts/m2-measure.sh ~/m4-scripts/m3-measure.sh'
 "${SSH[@]}" m4@127.0.0.1 'sudo bash -s' < "$DIR/vm-measure-vm.sh"
 "${SSH[@]}" m4@127.0.0.1 'cat ~/m4-measure.tar.gz' > /data/caches/m4/measure-$NAME.tar.gz
 echo MEASURE-ORCHESTRATION-DONE
