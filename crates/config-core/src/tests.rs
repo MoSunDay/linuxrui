@@ -49,7 +49,9 @@ fn valid_document_parses_with_defaults() {
     let cfg = parse("schema_version = 1\n").expect("minimal doc parses");
     assert_eq!(cfg.schema_version, 1);
     assert_eq!(cfg.appearance.theme, ThemePreference::Auto);
-    assert_eq!(cfg.panel.position, PanelPosition::Bottom);
+    // T5.1: schema defaults mirror the shipped panel (top bar, 42 px).
+    assert_eq!(cfg.panel.position, PanelPosition::Top);
+    assert_eq!(cfg.panel.height_px, 42);
     assert!(!cfg.launcher.remember_search_history);
     assert!(cfg.notification.privacy.show_body);
 }
@@ -180,5 +182,88 @@ fn save_refuses_future_version_struct() {
     assert!(
         !path.exists(),
         "refused save must not touch the target file"
+    );
+}
+
+#[test]
+fn default_path_prefers_m0_config_then_xdg_then_home() {
+    use crate::io::default_path_from;
+    use std::collections::HashMap;
+    use std::ffi::OsString;
+    let env = |pairs: &[(&str, &str)]| {
+        let map: HashMap<String, OsString> = pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), OsString::from(v)))
+            .collect();
+        move |key: &str| map.get(key).cloned()
+    };
+    // M0_CONFIG wins outright (used verbatim, even when relative).
+    assert_eq!(
+        default_path_from(env(&[
+            ("M0_CONFIG", "/run/m0.toml"),
+            ("XDG_CONFIG_HOME", "/xdg")
+        ])),
+        Some(PathBuf::from("/run/m0.toml"))
+    );
+    // XDG_CONFIG_HOME next, empty values ignored like the spec says.
+    assert_eq!(
+        default_path_from(env(&[("XDG_CONFIG_HOME", "/xdg"), ("HOME", "/home/u")])),
+        Some(PathBuf::from("/xdg/m0/config.toml"))
+    );
+    assert_eq!(
+        default_path_from(env(&[("XDG_CONFIG_HOME", ""), ("HOME", "/home/u")])),
+        Some(PathBuf::from("/home/u/.config/m0/config.toml"))
+    );
+    assert_eq!(default_path_from(env(&[])), None);
+}
+
+#[test]
+fn fallback_kind_maps_every_variant_to_a_stable_token() {
+    use crate::ConfigError;
+    assert_eq!(ConfigError::MissingSchemaVersion.fallback_kind(), "parse");
+    assert_eq!(
+        ConfigError::InvalidSchemaVersion { value: "x".into() }.fallback_kind(),
+        "parse"
+    );
+    assert_eq!(
+        ConfigError::Parse {
+            detail: String::new(),
+        }
+        .fallback_kind(),
+        "parse"
+    );
+    assert_eq!(
+        ConfigError::Io {
+            path: String::new(),
+            source: String::new(),
+        }
+        .fallback_kind(),
+        "io"
+    );
+    assert_eq!(
+        ConfigError::FutureVersion {
+            found: 99,
+            supported: 1
+        }
+        .fallback_kind(),
+        "future"
+    );
+    assert_eq!(
+        ConfigError::UnknownVersion { found: 0 }.fallback_kind(),
+        "unknown"
+    );
+    assert_eq!(
+        ConfigError::UnknownField {
+            detail: String::new(),
+        }
+        .fallback_kind(),
+        "unknown_field"
+    );
+    assert_eq!(
+        ConfigError::Invalid {
+            detail: String::new(),
+        }
+        .fallback_kind(),
+        "invalid"
     );
 }

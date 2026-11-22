@@ -25,13 +25,19 @@ pub enum UiAction {
 }
 
 /// Per-run UI session state owned by the wayland `App`: the IME guard,
-/// the filtered view over `rows` (indices, in rank order) and the
-/// in-memory launch frequencies (never persisted, ADR 0005).
+/// the filtered view over `rows` (indices, in rank order), the
+/// in-memory launch frequencies (never persisted, ADR 0005) and the
+/// startup config (T5.1). `launcher.remember_search_history` is carried
+/// here for later milestones: no query history is persisted today, so
+/// there is nothing to gate yet — the flag must be in place before any
+/// persistence lands.
 #[derive(Debug, Default)]
 pub struct SessionState {
     pub ime: ImeGuard,
     pub filtered: Vec<usize>,
     pub freq: FrequencyTable,
+    /// Config loaded once at startup (T5.1); defaults on any failure.
+    pub config: config_core::Config,
 }
 
 /// Shared cell; cloned into slint callback closures.

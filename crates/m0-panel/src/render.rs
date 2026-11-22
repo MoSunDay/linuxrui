@@ -1,18 +1,12 @@
 //! Pure software rendering for the m0-panel bar.
 //!
 //! Everything here is side-effect free: `paint` builds the pixel buffer for a
-//! panel frame from (width, height, label, clock), and the 5x7 bitmap font is
-//! a plain lookup table. The Wayland-facing code only feeds in measurements
-//! and uploads the returned bytes.
+//! panel frame from (width, height, palette, label, clock), and the 5x7
+//! bitmap font is a plain lookup table. The Wayland-facing code only feeds in
+//! measurements and uploads the returned bytes. Colors come from the
+//! caller's [`Palette`] (see `theme.rs`), never from constants here.
 
-/// Panel background, matching the m0-prototype shell chrome (#16181d).
-pub const BG: [u8; 3] = [22, 24, 29];
-/// Xfce-blue accent line (#36689e), the same accent used by the shell UI.
-pub const ACCENT: [u8; 3] = [54, 104, 158];
-/// Foreground text color (#e8eaf0).
-pub const TEXT: [u8; 3] = [232, 234, 240];
-/// Dim text color for the trailing launcher note (#8c919b).
-pub const DIM: [u8; 3] = [140, 145, 155];
+use crate::theme::Palette;
 
 /// Thickness of the accent strip along the panel bottom edge.
 pub const ACCENT_ROWS: u32 = 3;
@@ -270,6 +264,7 @@ pub fn text_top(height: u32) -> u32 {
 pub fn paint(
     width: u32,
     height: u32,
+    palette: &Palette,
     label: &str,
     clock: &str,
     chips: &[(String, bool)],
@@ -278,39 +273,57 @@ pub fn paint(
     let mut buf = vec![0u8; (width * height * 4) as usize];
     // Background fill.
     for px in buf.chunks_exact_mut(4) {
-        px[0] = BG[2];
-        px[1] = BG[1];
-        px[2] = BG[0];
+        px[0] = palette.bg[2];
+        px[1] = palette.bg[1];
+        px[2] = palette.bg[0];
     }
     // Accent strip along the bottom edge.
     for y in height.saturating_sub(ACCENT_ROWS)..height {
         for x in 0..width {
             let off = ((y * width + x) * 4) as usize;
-            buf[off] = ACCENT[2];
-            buf[off + 1] = ACCENT[1];
-            buf[off + 2] = ACCENT[0];
+            buf[off] = palette.accent[2];
+            buf[off + 1] = palette.accent[1];
+            buf[off + 2] = palette.accent[0];
         }
     }
     if let Some((label_x, clock_x, _)) = layout(width, label, clock) {
         let y = text_top(height);
-        draw_text(&mut buf, width, height, label, label_x, y, SCALE, TEXT);
-        draw_text(&mut buf, width, height, clock, clock_x, y, SCALE, DIM);
+        draw_text(
+            &mut buf,
+            width,
+            height,
+            label,
+            label_x,
+            y,
+            SCALE,
+            palette.text,
+        );
+        draw_text(
+            &mut buf,
+            width,
+            height,
+            clock,
+            clock_x,
+            y,
+            SCALE,
+            palette.dim,
+        );
         // Tasklist chips (T4.2): underline sits just above the accent strip.
         if let Some(placed) = chip_layout(width, label, clock, chips) {
             let under_top = height
                 .saturating_sub(ACCENT_ROWS + 1)
                 .saturating_sub(CHIP_ACTIVE_ROWS);
             for ((text, active), &(x, w, is_active)) in chips.iter().zip(placed.iter()) {
-                let ink = if *active { TEXT } else { DIM };
+                let ink = if *active { palette.text } else { palette.dim };
                 draw_text(&mut buf, width, height, text, x + CHIP_PAD, y, SCALE, ink);
                 if is_active {
                     for uy in under_top..under_top + CHIP_ACTIVE_ROWS {
                         for ux in x..x + w {
                             let off = ((uy * width + ux) * 4) as usize;
                             if off + 2 < buf.len() {
-                                buf[off] = ACCENT[2];
-                                buf[off + 1] = ACCENT[1];
-                                buf[off + 2] = ACCENT[0];
+                                buf[off] = palette.accent[2];
+                                buf[off + 1] = palette.accent[1];
+                                buf[off + 2] = palette.accent[0];
                             }
                         }
                     }
@@ -330,7 +343,7 @@ pub fn paint(
                 tx + CHIP_PAD,
                 y,
                 SCALE,
-                ACCENT,
+                palette.accent,
             );
         }
     }
@@ -362,15 +375,21 @@ fn set(buf: &mut [u8], width: u32, x: u32, y: u32, rgb: [u8; 3]) {
 /// Render the tray-menu popup (T4.4): BG panel with an ACCENT border,
 /// one text row per DBusMenu item; the hovered enabled row gets an
 /// ACCENT band, disabled rows use DIM ink.
-pub fn menu_paint(width: u32, height: u32, items: &[MenuItem], hover: Option<usize>) -> Vec<u8> {
+pub fn menu_paint(
+    width: u32,
+    height: u32,
+    palette: &Palette,
+    items: &[MenuItem],
+    hover: Option<usize>,
+) -> Vec<u8> {
     use crate::menu_model::{MENU_PAD_H, MENU_PAD_V, MENU_ROW_H, MENU_SCALE};
     let mut buf = vec![0u8; (width * height * 4) as usize];
-    fill(&mut buf, width, height, BG);
+    fill(&mut buf, width, height, palette.bg);
     // Border: 1px ACCENT outline so audits can find the popup.
     for x in 0..width {
         for y in 0..height {
             if x == 0 || y == 0 || x == width - 1 || y == height - 1 {
-                set(&mut buf, width, x, y, ACCENT);
+                set(&mut buf, width, x, y, palette.accent);
             }
         }
     }
@@ -379,11 +398,15 @@ pub fn menu_paint(width: u32, height: u32, items: &[MenuItem], hover: Option<usi
         if hover == Some(row) && item.enabled {
             for y in y0..y0 + MENU_ROW_H {
                 for x in 1..width - 1 {
-                    set(&mut buf, width, x, y, ACCENT);
+                    set(&mut buf, width, x, y, palette.accent);
                 }
             }
         }
-        let ink = if item.enabled { TEXT } else { DIM };
+        let ink = if item.enabled {
+            palette.text
+        } else {
+            palette.dim
+        };
         let text_top = y0 + (MENU_ROW_H - 7 * MENU_SCALE) / 2;
         draw_text(
             &mut buf,
@@ -469,13 +492,19 @@ pub fn notify_action_at(view: &NotifyView, y: f64) -> Option<usize> {
 /// Render the notification popup (T4.5): BG card with a 1px ACCENT
 /// border, summary in TEXT at scale 3, body lines in TEXT at scale 2,
 /// action rows DIM with an ACCENT band when hovered.
-pub fn notify_paint(width: u32, height: u32, view: &NotifyView, hover: Option<usize>) -> Vec<u8> {
+pub fn notify_paint(
+    width: u32,
+    height: u32,
+    palette: &Palette,
+    view: &NotifyView,
+    hover: Option<usize>,
+) -> Vec<u8> {
     let mut buf = vec![0u8; (width * height * 4) as usize];
-    fill(&mut buf, width, height, BG);
+    fill(&mut buf, width, height, palette.bg);
     for x in 0..width {
         for y in 0..height {
             if x == 0 || y == 0 || x == width - 1 || y == height - 1 {
-                set(&mut buf, width, x, y, ACCENT);
+                set(&mut buf, width, x, y, palette.accent);
             }
         }
     }
@@ -487,7 +516,7 @@ pub fn notify_paint(width: u32, height: u32, view: &NotifyView, hover: Option<us
         NOTIFY_PAD_H,
         NOTIFY_PAD_V,
         3,
-        TEXT,
+        palette.text,
     );
     let (_, _, actions_y0) = notify_layout(view);
     let body_w = NOTIFY_W - 2 * NOTIFY_PAD_H;
@@ -504,7 +533,7 @@ pub fn notify_paint(width: u32, height: u32, view: &NotifyView, hover: Option<us
             NOTIFY_PAD_H,
             NOTIFY_PAD_V + NOTIFY_SUMMARY_H + NOTIFY_GAP + i as u32 * NOTIFY_BODY_LINE_H,
             2,
-            TEXT,
+            palette.text,
         );
     }
     for (row, (_, label)) in view.actions.iter().enumerate() {
@@ -512,11 +541,15 @@ pub fn notify_paint(width: u32, height: u32, view: &NotifyView, hover: Option<us
         if hover == Some(row) {
             for y in y0..y0 + NOTIFY_ACTION_H {
                 for x in 1..width - 1 {
-                    set(&mut buf, width, x, y, ACCENT);
+                    set(&mut buf, width, x, y, palette.accent);
                 }
             }
         }
-        let ink = if hover == Some(row) { TEXT } else { DIM };
+        let ink = if hover == Some(row) {
+            palette.text
+        } else {
+            palette.dim
+        };
         let text_top = y0 + (NOTIFY_ACTION_H - 7 * 2) / 2;
         draw_text(
             &mut buf,
@@ -550,6 +583,11 @@ use crate::notify_model::{
 mod tests {
     use super::*;
 
+    /// The shipped dark chrome; render tests assert against its tokens.
+    fn dark() -> Palette {
+        crate::theme::from_preference(config_core::ThemePreference::Dark)
+    }
+
     fn px(buf: &[u8], width: u32, x: u32, y: u32) -> [u8; 3] {
         let off = ((y * width + x) * 4) as usize;
         [buf[off + 2], buf[off + 1], buf[off]] // back to RGB
@@ -579,26 +617,40 @@ mod tests {
     #[test]
     fn paint_fills_background_accent_and_text() {
         let (w, h) = (1280u32, 42u32);
-        let buf = paint(w, h, "M0 PANEL", "03:04:05 UTC", &[], &[]);
+        let pal = dark();
+        let buf = paint(w, h, &pal, "M0 PANEL", "03:04:05 UTC", &[], &[]);
         // Background in an untouched region.
-        assert_eq!(px(&buf, w, 640, 0), BG);
+        assert_eq!(px(&buf, w, 640, 0), pal.bg);
         // Accent strip on the bottom row, background just above it.
-        assert_eq!(px(&buf, w, 640, h - 1), ACCENT);
-        assert_eq!(px(&buf, w, 640, h - ACCENT_ROWS - 1), BG);
+        assert_eq!(px(&buf, w, 640, h - 1), pal.accent);
+        assert_eq!(px(&buf, w, 640, h - ACCENT_ROWS - 1), pal.bg);
         // A '0' glyph at scale 2 has ink at the left edge of the clock box.
         let (_, clock_x, _) = layout(w, "M0 PANEL", "03:04:05 UTC").unwrap();
-        let found_text = (0..w).any(|x| px(&buf, w, x, text_top(h)) == TEXT);
+        let found_text = (0..w).any(|x| px(&buf, w, x, text_top(h)) == pal.text);
         assert!(found_text, "text ink expected somewhere on the panel");
         // The clock is drawn in DIM; its first glyph pixel sits at clock_x+2.
-        assert_eq!(px(&buf, w, clock_x + 2, text_top(h)), DIM);
+        assert_eq!(px(&buf, w, clock_x + 2, text_top(h)), pal.dim);
     }
 
     #[test]
     fn paint_on_narrow_panels_still_draws_chrome() {
         let (w, h) = (40u32, 42u32);
-        let buf = paint(w, h, "APPLICATIONS", "12:00:00 UTC", &[], &[]);
-        assert_eq!(px(&buf, w, 20, 5), BG);
-        assert_eq!(px(&buf, w, 20, h - 1), ACCENT);
+        let pal = dark();
+        let buf = paint(w, h, &pal, "APPLICATIONS", "12:00:00 UTC", &[], &[]);
+        assert_eq!(px(&buf, w, 20, 5), pal.bg);
+        assert_eq!(px(&buf, w, 20, h - 1), pal.accent);
+    }
+
+    #[test]
+    fn paint_respects_the_supplied_palette() {
+        // T5.1: the same paint path must draw the light chrome when the
+        // caller passes the light palette (theme threading end-to-end).
+        let (w, h) = (256u32, 42u32);
+        let light = crate::theme::from_preference(config_core::ThemePreference::Light);
+        let buf = paint(w, h, &light, "M0", "03:04:05 UTC", &[], &[]);
+        assert_eq!(px(&buf, w, w / 2, 0), light.bg);
+        assert_eq!(px(&buf, w, w / 2, h - 1), light.accent);
+        assert_ne!(px(&buf, w, w / 2, 0), dark().bg);
     }
 
     #[test]
@@ -630,33 +682,35 @@ mod tests {
     fn activated_chip_paints_text_and_accent_underline() {
         let (w, h) = (1280u32, 42u32);
         let chips = vec![("EDITOR".to_string(), true)];
-        let buf = paint(w, h, "APPLICATIONS", "12:00:00 UTC", &chips, &[]);
+        let pal = dark();
+        let buf = paint(w, h, &pal, "APPLICATIONS", "12:00:00 UTC", &chips, &[]);
         let placed = chip_layout(w, "APPLICATIONS", "12:00:00 UTC", &chips).unwrap();
         let (x, cw, _) = placed[0];
         // Chip text ink (TEXT, not DIM) inside the chip box...
         let y = text_top(h);
-        let text_ink = (x..x + cw).any(|tx| px(&buf, w, tx, y) == TEXT);
+        let text_ink = (x..x + cw).any(|tx| px(&buf, w, tx, y) == pal.text);
         assert!(text_ink, "activated chip must use TEXT ink");
         // ...and an accent underline directly above the strip.
         // Underline rows sit directly above the accent strip's gap row.
         let strip_top = h - ACCENT_ROWS; // 39 on a 42px bar
-        assert_eq!(px(&buf, w, x + CHIP_PAD, strip_top - 1), BG, "gap row");
-        assert_eq!(px(&buf, w, x + CHIP_PAD, strip_top - 2), ACCENT);
-        assert_eq!(px(&buf, w, x + CHIP_PAD, strip_top - 3), ACCENT);
-        assert_eq!(px(&buf, w, x + CHIP_PAD, strip_top - 4), BG, "bounded");
+        assert_eq!(px(&buf, w, x + CHIP_PAD, strip_top - 1), pal.bg, "gap row");
+        assert_eq!(px(&buf, w, x + CHIP_PAD, strip_top - 2), pal.accent);
+        assert_eq!(px(&buf, w, x + CHIP_PAD, strip_top - 3), pal.accent);
+        assert_eq!(px(&buf, w, x + CHIP_PAD, strip_top - 4), pal.bg, "bounded");
     }
 
     #[test]
     fn inactive_chip_uses_dim_ink_without_underline() {
         let (w, h) = (1280u32, 42u32);
         let chips = vec![("EDITOR".to_string(), false)];
-        let buf = paint(w, h, "APPLICATIONS", "12:00:00 UTC", &chips, &[]);
+        let pal = dark();
+        let buf = paint(w, h, &pal, "APPLICATIONS", "12:00:00 UTC", &chips, &[]);
         let placed = chip_layout(w, "APPLICATIONS", "12:00:00 UTC", &chips).unwrap();
         let (x, _, _) = placed[0];
         let y = text_top(h);
-        assert!((x..x + 100).any(|tx| px(&buf, w, tx, y) == DIM));
+        assert!((x..x + 100).any(|tx| px(&buf, w, tx, y) == pal.dim));
         let under = h - ACCENT_ROWS - 1;
-        assert_eq!(px(&buf, w, x + CHIP_PAD, under), BG, "no underline");
+        assert_eq!(px(&buf, w, x + CHIP_PAD, under), pal.bg, "no underline");
     }
 
     #[test]
@@ -664,7 +718,8 @@ mod tests {
         let (w, h) = (1280u32, 42u32);
         let chips = vec![("EDITOR".to_string(), true)];
         let tray = vec!["NET".to_string(), "VOL".to_string()];
-        let buf = paint(w, h, "APPLICATIONS", "12:00:00 UTC", &chips, &tray);
+        let pal = dark();
+        let buf = paint(w, h, &pal, "APPLICATIONS", "12:00:00 UTC", &chips, &tray);
         let placed = tray_layout(w, "APPLICATIONS", "12:00:00 UTC", &chips, &tray);
         assert_eq!(placed.len(), 2);
         let (chip_end, _) = chip_layout(w, "APPLICATIONS", "12:00:00 UTC", &chips)
@@ -676,7 +731,7 @@ mod tests {
         let y = text_top(h);
         let (x, _) = placed[0];
         assert!(
-            (x..x + 40).any(|tx| px(&buf, w, tx, y) == ACCENT),
+            (x..x + 40).any(|tx| px(&buf, w, tx, y) == pal.accent),
             "tray chip must use ACCENT ink"
         );
     }
@@ -693,30 +748,27 @@ mod tests {
 
     #[test]
     fn menu_paint_renders_rows_hover_band_and_border() {
+        fn item(id: i32, label: &str, enabled: bool) -> crate::menu_model::MenuItem {
+            crate::menu_model::MenuItem {
+                id,
+                label: label.into(),
+                enabled,
+            }
+        }
         let (w, h) = (200u32, 30 * 2 + 16);
-        let items = vec![
-            crate::menu_model::MenuItem {
-                id: 1,
-                label: "OPEN".into(),
-                enabled: true,
-            },
-            crate::menu_model::MenuItem {
-                id: 2,
-                label: "NOPE".into(),
-                enabled: false,
-            },
-        ];
-        let buf = menu_paint(w, h, &items, Some(0));
+        let items = vec![item(1, "OPEN", true), item(2, "NOPE", false)];
+        let pal = dark();
+        let buf = menu_paint(w, h, &pal, &items, Some(0));
         // Border visible in all four directions.
-        assert_eq!(px(&buf, w, 0, 0), ACCENT);
-        assert_eq!(px(&buf, w, w - 1, h - 1), ACCENT);
+        assert_eq!(px(&buf, w, 0, 0), pal.accent);
+        assert_eq!(px(&buf, w, w - 1, h - 1), pal.accent);
         // Hover band fills row 0 behind the (TEXT) label.
         let band_y = crate::menu_model::MENU_PAD_V + 3;
-        assert_eq!(px(&buf, w, w / 2, band_y), ACCENT, "hover band");
+        assert_eq!(px(&buf, w, w / 2, band_y), pal.accent, "hover band");
         // Row 1 is DIM text on plain background between border columns.
         let row1 = crate::menu_model::MENU_PAD_V + crate::menu_model::MENU_ROW_H + 5;
         assert!(
-            (crate::menu_model::MENU_PAD_H..w - 4).any(|x| px(&buf, w, x, row1) == DIM),
+            (crate::menu_model::MENU_PAD_H..w - 4).any(|x| px(&buf, w, x, row1) == pal.dim),
             "disabled row uses DIM ink"
         );
     }
@@ -735,28 +787,13 @@ mod tests {
     #[test]
     fn tray_chip_at_hits_first_chip_band() {
         let tray = vec!["MOCK".to_string()];
+        let hit = |x: u32| tray_chip_at(1280, "APPLICATIONS", "12:00:00 UTC", &[], &tray, x);
         let rects = tray_layout(1280, "APPLICATIONS", "12:00:00 UTC", &[], &tray);
         assert!(!rects.is_empty());
         let (x0, w0) = rects[0];
-        assert_eq!(
-            tray_chip_at(1280, "APPLICATIONS", "12:00:00 UTC", &[], &tray, x0 + 2),
-            Some((0, x0, w0))
-        );
-        // One past the chip's right edge misses; the gap before the chip misses.
-        assert_eq!(
-            tray_chip_at(1280, "APPLICATIONS", "12:00:00 UTC", &[], &tray, x0 + w0),
-            None
-        );
-        assert_eq!(
-            tray_chip_at(
-                1280,
-                "APPLICATIONS",
-                "12:00:00 UTC",
-                &[],
-                &tray,
-                x0.saturating_sub(2)
-            ),
-            None
-        );
+        assert_eq!(hit(x0 + 2), Some((0, x0, w0)));
+        // One past the chip's right edge misses; the gap before it too.
+        assert_eq!(hit(x0 + w0), None);
+        assert_eq!(hit(x0.saturating_sub(2)), None);
     }
 }

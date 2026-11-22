@@ -29,6 +29,8 @@ wayland-protocols = { workspace = true, default-features = false, features = [
 # (workspace crates; no new external packages).
 desktop-entry = { path = "../desktop-entry" }
 launch-core = { path = "../launch-core" }
+# T5.1 runtime configuration: theme palette, bar height/position.
+config-core = { path = "../config-core" }
 
 # T4.2 harness client: a deterministic xdg toplevel the tasklist can track.
 [[bin]]

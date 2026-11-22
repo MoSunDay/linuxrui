@@ -18,13 +18,14 @@ use wayland_client::QueueHandle;
 
 use crate::state::{BufferSlot, PanelState};
 
-/// Where a popup sits below the bar (T4.4 menus pin under their tray
-/// chip; T4.5 notifications pin to the right edge).
+/// Where a popup sits relative to the bar's horizontal span (T4.4 menus
+/// pin under their tray chip; T4.5 notifications pin to the right edge).
+/// The vertical side (below/above) comes from the bar's own anchor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Placement {
-    /// Top|LEFT pinned `x` logical pixels from the output's left edge.
+    /// Left-pinned, `x` logical pixels from the output's left edge.
     BelowChip { x: u32 },
-    /// Top|RIGHT pinned to the output's right edge.
+    /// Right-pinned to the output's right edge.
     BelowRightEdge,
 }
 
@@ -57,7 +58,10 @@ pub struct PopupSurface {
 
 impl PopupSurface {
     /// Map a popup whose top-left sits at (chip_x, bar_height) of the
-    /// output, overlaying everything (exclusive zone -1).
+    /// output, overlaying everything (exclusive zone -1). `above_bar`
+    /// flips the vertical side (T5.1): a Top bar drops popups below it,
+    /// a Bottom bar hangs them above; the margin keeps the bar's own
+    /// height clear either way.
     pub fn new(
         compositor: &CompositorState,
         layer_shell: &LayerShell,
@@ -65,6 +69,7 @@ impl PopupSurface {
         qh: &QueueHandle<PanelState>,
         placement: Placement,
         bar_height: u32,
+        above_bar: bool,
         size: (u32, u32),
     ) -> Result<Self, String> {
         let surface = compositor.create_surface(qh);
@@ -75,15 +80,18 @@ impl PopupSurface {
             Some(placement.namespace()),
             None,
         );
-        let (anchor, margin) = match placement {
-            Placement::BelowChip { x } => (
-                Anchor::TOP | Anchor::LEFT,
-                (bar_height as i32, 0, 0, x as i32),
-            ),
-            Placement::BelowRightEdge => {
-                (Anchor::TOP | Anchor::RIGHT, (bar_height as i32, 0, 0, 0))
-            }
+        // Vertical side from the bar's own anchor; horizontal side (and
+        // left margin) from the placement.
+        let (v_anchor, top_m, bottom_m) = if above_bar {
+            (Anchor::BOTTOM, 0, bar_height as i32)
+        } else {
+            (Anchor::TOP, bar_height as i32, 0)
         };
+        let (anchor, left_m) = match placement {
+            Placement::BelowChip { x } => (Anchor::LEFT | v_anchor, x as i32),
+            Placement::BelowRightEdge => (Anchor::RIGHT | v_anchor, 0),
+        };
+        let margin = (top_m, 0, bottom_m, left_m);
         layer.set_anchor(anchor);
         layer.set_exclusive_zone(-1);
         layer.set_keyboard_interactivity(KeyboardInteractivity::None);

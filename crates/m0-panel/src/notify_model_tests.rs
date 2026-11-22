@@ -264,15 +264,16 @@ mod render_notify {
     fn paint_marks_border_and_hover_band() {
         let v = view("SUM", "body text", &[("open", "Open")]);
         let (w, h) = crate::render::notify_size(&v);
-        let px = crate::render::notify_paint(w, h, &v, Some(0));
+        let pal = crate::theme::from_preference(config_core::ThemePreference::Dark);
+        let px = crate::render::notify_paint(w, h, &pal, &v, Some(0));
         let at = |x: u32, y: u32| {
             let o = ((y * w + x) * 4) as usize;
             [px[o + 2], px[o + 1], px[o]]
         };
-        assert_eq!(at(0, 0), crate::render::ACCENT);
-        assert_eq!(at(w - 1, h - 1), crate::render::ACCENT);
+        assert_eq!(at(0, 0), pal.accent);
+        assert_eq!(at(w - 1, h - 1), pal.accent);
         let (_, _, y0) = crate::render::notify_layout(&v);
-        assert_eq!(at(w / 2, y0 + 10), crate::render::ACCENT); // hover band
-        assert_eq!(at(w / 2, 5), crate::render::BG); // interior
+        assert_eq!(at(w / 2, y0 + 10), pal.accent); // hover band
+        assert_eq!(at(w / 2, 5), pal.bg); // interior
     }
 }

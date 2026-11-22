@@ -11,11 +11,15 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use smithay_client_toolkit::reexports::client::globals::registry_queue_init;
+use smithay_client_toolkit::shell::wlr_layer::Anchor;
 use wayland_client::protocol::wl_shm;
 use wayland_client::Connection;
 
 mod render;
 mod state;
+mod theme;
+// T5.1 theme tokens: the config-driven palette every paint path draws
+// with (dark default; light flips bg/ink for the audits to see).
 // T4.1 pure decision layer, wired into the loop by T4.5 notifications
 // (ADR 0009): the grace/exit tokens below are its log surface.
 mod lifecycle;
@@ -41,7 +45,13 @@ use state::{BufferSlot, PanelState};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+use config_core::{Config, PanelPosition, ThemePreference};
+use theme::Palette;
+
 /// Panel height in logical pixels; the width follows the output.
+/// Documentation/fallback only since T5.1 — a loaded config file's
+/// `panel.height_px` wins (scripts/m2-harness extracts this constant for
+/// audit geometry, so it stays at the shipped default).
 const PANEL_HEIGHT: u32 = 42;
 /// Label shown on the left side of the bar.
 const LABEL: &str = "M0 PANEL :: HEADLESS-CORE LAUNCHER";
@@ -118,7 +128,32 @@ fn run() -> Result<(), String> {
         .map_err(|e| format!("registry roundtrip failed: {e}"))?;
     let qh = event_queue.handle();
 
-    let mut panel = PanelState::new(&globals, &qh, PANEL_HEIGHT)?;
+    // T5.1 runtime config: one load at startup, log-stable CONFIG_*
+    // tokens, defaults on any failure — the panel must always draw, must
+    // never crash on a bad file and never logs raw file content.
+    let (cfg, cfg_from_file) = load_config();
+    if matches!(
+        cfg.panel.position,
+        PanelPosition::Left | PanelPosition::Right
+    ) {
+        // Vertical-only edges are not a bar this milestone: degrade to
+        // Top and keep serving (extra line, the CONFIG_LOADED line above
+        // still records what the file asked for).
+        eprintln!("m0-panel: CONFIG_FALLBACK kind=unsupported_position");
+    }
+    let anchor = panel_anchor(cfg.panel.position);
+    // A loaded (and validated) file's height wins; the shipped constant
+    // is the no-file fallback and documentation of the default bar.
+    let bar_height = if cfg_from_file {
+        cfg.panel.height_px
+    } else {
+        PANEL_HEIGHT
+    };
+    let palette = theme::from_preference(cfg.appearance.theme);
+    // Menus/notifications drop below a top bar, hang above a bottom bar.
+    let popup_above = matches!(cfg.panel.position, PanelPosition::Bottom);
+
+    let mut panel = PanelState::new(&globals, &qh, bar_height, anchor)?;
     conn.flush()
         .map_err(|e| format!("initial flush failed: {e}"))?;
 
@@ -192,7 +227,8 @@ fn run() -> Result<(), String> {
                                 &panel.shm,
                                 &qh,
                                 popup::Placement::BelowChip { x: chip_x },
-                                PANEL_HEIGHT,
+                                bar_height,
+                                popup_above,
                                 size,
                             ) {
                                 Ok(p) => {
@@ -338,7 +374,8 @@ fn run() -> Result<(), String> {
                             &panel.shm,
                             &qh,
                             popup::Placement::BelowRightEdge,
-                            PANEL_HEIGHT,
+                            bar_height,
+                            popup_above,
                             size,
                         ) {
                             Ok(p) => {
@@ -379,7 +416,7 @@ fn run() -> Result<(), String> {
             let painted = panel.notify_popup.as_mut().map(|p| match &notify_view {
                 Some(v) => p.draw(
                     &qh,
-                    &render::notify_paint(p.size.0, p.size.1, v, notify_hover),
+                    &render::notify_paint(p.size.0, p.size.1, &palette, v, notify_hover),
                 ),
                 None => Ok(false),
             });
@@ -446,7 +483,7 @@ fn run() -> Result<(), String> {
             match panel.popup.as_mut().map(|p| {
                 p.draw(
                     &qh,
-                    &render::menu_paint(p.size.0, p.size.1, menu.items(), menu.hover()),
+                    &render::menu_paint(p.size.0, p.size.1, &palette, menu.items(), menu.hover()),
                 )
             }) {
                 Some(Ok(true)) => popup_dirty = false,
@@ -461,7 +498,7 @@ fn run() -> Result<(), String> {
         let second_changed = now != drawn_second;
         let buffer_free = has_free_slot(&panel);
         if redraw_due(panel.dirty, second_changed, buffer_free) && panel.size.0 > 0 {
-            draw(&conn, &sni, &qh, &mut panel, now)?;
+            draw(&conn, &sni, &qh, &mut panel, &palette, now)?;
             drawn_second = now;
             panel.dirty = false;
         }
@@ -545,6 +582,57 @@ fn run_notify_only() -> Result<(), String> {
     }
 }
 
+/// Resolve the startup config (T5.1): `$M0_CONFIG`, else the XDG
+/// location, else none. Exactly one `CONFIG_*` line is logged; any
+/// failure degrades to [`Config::default`] so the panel always draws.
+/// The bool says whether a real file produced the config (its validated
+/// `panel.height_px` then wins over the built-in fallback).
+fn load_config() -> (Config, bool) {
+    let Some(path) = config_core::io::default_path() else {
+        eprintln!("m0-panel: CONFIG_FALLBACK kind=missing");
+        return (Config::default(), false);
+    };
+    if !path.is_file() {
+        eprintln!("m0-panel: CONFIG_FALLBACK kind=missing");
+        return (Config::default(), false);
+    }
+    match config_core::io::load(&path) {
+        Ok(cfg) => {
+            eprintln!(
+                "m0-panel: CONFIG_LOADED path={} theme={}",
+                path.display(),
+                theme_name(cfg.appearance.theme)
+            );
+            (cfg, true)
+        }
+        Err(e) => {
+            // fallback_kind is a stable tag; the error detail itself
+            // never reaches the log (it may quote raw file content).
+            eprintln!("m0-panel: CONFIG_FALLBACK kind={}", e.fallback_kind());
+            (Config::default(), false)
+        }
+    }
+}
+
+/// Log-safe theme name for the CONFIG_LOADED token.
+fn theme_name(theme: ThemePreference) -> &'static str {
+    match theme {
+        ThemePreference::Light => "light",
+        ThemePreference::Dark => "dark",
+        ThemePreference::Auto => "auto",
+    }
+}
+
+/// Vertical layer-shell anchor for the configured position. Left/Right
+/// are not bars this milestone; the caller logs the fallback token.
+fn panel_anchor(position: PanelPosition) -> Anchor {
+    match position {
+        PanelPosition::Top => Anchor::TOP,
+        PanelPosition::Bottom => Anchor::BOTTOM,
+        PanelPosition::Left | PanelPosition::Right => Anchor::TOP,
+    }
+}
+
 /// Pure redraw gate: something must be due (dirty state or a clock flip)
 /// *and* the compositor must have released the previous buffer.
 fn redraw_due(dirty: bool, second_changed: bool, buffer_free: bool) -> bool {
@@ -568,6 +656,7 @@ fn draw(
     sni: &sni::SniHandle,
     qh: &wayland_client::QueueHandle<PanelState>,
     panel: &mut PanelState,
+    palette: &Palette,
     now: u64,
 ) -> Result<(), String> {
     let (w, h) = panel.size;
@@ -603,7 +692,7 @@ fn draw(
     let clock = render::clock_text(now);
     let chips = panel.tasklist.chips();
     let tray = sni.tray_chips();
-    let pixels = render::paint(w, h, LABEL, &clock, &chips, &tray);
+    let pixels = render::paint(w, h, palette, LABEL, &clock, &chips, &tray);
 
     // Copy exactly one frame worth of bytes into this slot's pool range.
     let n = pixels.len().min(frame_bytes);
@@ -620,7 +709,9 @@ fn draw(
 
 #[cfg(test)]
 mod tests {
-    use super::redraw_due;
+    use super::{panel_anchor, redraw_due, theme_name};
+    use config_core::{PanelPosition, ThemePreference};
+    use smithay_client_toolkit::shell::wlr_layer::Anchor;
 
     #[test]
     fn gate_requires_a_due_reason_and_a_free_buffer() {
@@ -637,5 +728,21 @@ mod tests {
         assert!(!redraw_due(true, false, false));
         assert!(!redraw_due(true, true, false));
         assert!(!redraw_due(false, true, false));
+    }
+
+    #[test]
+    fn supported_positions_map_to_their_edges() {
+        assert_eq!(panel_anchor(PanelPosition::Top), Anchor::TOP);
+        assert_eq!(panel_anchor(PanelPosition::Bottom), Anchor::BOTTOM);
+        // Unsupported edges degrade to Top (the caller logs the token).
+        assert_eq!(panel_anchor(PanelPosition::Left), Anchor::TOP);
+        assert_eq!(panel_anchor(PanelPosition::Right), Anchor::TOP);
+    }
+
+    #[test]
+    fn theme_names_are_stable_tokens() {
+        assert_eq!(theme_name(ThemePreference::Light), "light");
+        assert_eq!(theme_name(ThemePreference::Dark), "dark");
+        assert_eq!(theme_name(ThemePreference::Auto), "auto");
     }
 }

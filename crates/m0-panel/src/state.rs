@@ -127,8 +127,15 @@ fn merged_size(current: (u32, u32), incoming: (u32, u32), output_width: u32) -> 
 }
 
 impl PanelState {
-    /// Bind every global the panel needs and create the top layer surface.
-    pub fn new(globals: &GlobalList, qh: &QueueHandle<Self>, height: u32) -> Result<Self, String> {
+    /// Bind every global the panel needs and create the edge-anchored
+    /// layer surface. `edge` is the vertical edge (Top or Bottom, T5.1);
+    /// the bar always spans the full output width.
+    pub fn new(
+        globals: &GlobalList,
+        qh: &QueueHandle<Self>,
+        height: u32,
+        edge: Anchor,
+    ) -> Result<Self, String> {
         let registry = RegistryState::new(globals);
         let output_state = OutputState::new(globals, qh);
         let compositor = CompositorState::bind(globals, qh)
@@ -146,7 +153,7 @@ impl PanelState {
             Some("m0-panel"),
             None,
         );
-        layer.set_anchor(Anchor::TOP | Anchor::LEFT | Anchor::RIGHT);
+        layer.set_anchor(edge | Anchor::LEFT | Anchor::RIGHT);
         layer.set_exclusive_zone(height as i32);
         layer.set_keyboard_interactivity(KeyboardInteractivity::None);
         layer.set_size(0, height);

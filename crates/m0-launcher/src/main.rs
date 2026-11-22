@@ -249,6 +249,11 @@ fn main() -> ExitCode {
         }
     };
 
+    // T5.1 runtime config: same token scheme as the panel, loaded once
+    // before any surface exists; every failure degrades to defaults (the
+    // popup must always open, a bad file must never crash it).
+    let config = load_config();
+
     let options = runner::RunOptions {
         rows,
         mode: cli.mode,
@@ -257,12 +262,47 @@ fn main() -> ExitCode {
         inject_delay_ms: cli.inject_delay_ms,
         singleton,
         close_on_focus_loss: cli.close_on_focus_loss,
+        config,
     };
     match runner::run(options) {
         Ok(code) => ExitCode::from(code as u8),
         Err(msg) => {
             eprintln!("m0-launcher: {msg}");
             ExitCode::FAILURE
+        }
+    }
+}
+
+/// Resolve the startup config (T5.1): `$M0_CONFIG`, else the XDG
+/// location, else none. Exactly one `CONFIG_*` line; any failure falls
+/// back to [`config_core::Config::default`] — never raw file content in
+/// the log, never a crash. Mirrors m0-panel's scheme with this binary's
+/// prefix.
+fn load_config() -> config_core::Config {
+    let Some(path) = config_core::io::default_path() else {
+        eprintln!("m0-launcher: CONFIG_FALLBACK kind=missing");
+        return config_core::Config::default();
+    };
+    if !path.is_file() {
+        eprintln!("m0-launcher: CONFIG_FALLBACK kind=missing");
+        return config_core::Config::default();
+    }
+    match config_core::io::load(&path) {
+        Ok(cfg) => {
+            eprintln!(
+                "m0-launcher: CONFIG_LOADED path={} theme={}",
+                path.display(),
+                match cfg.appearance.theme {
+                    config_core::ThemePreference::Light => "light",
+                    config_core::ThemePreference::Dark => "dark",
+                    config_core::ThemePreference::Auto => "auto",
+                }
+            );
+            cfg
+        }
+        Err(e) => {
+            eprintln!("m0-launcher: CONFIG_FALLBACK kind={}", e.fallback_kind());
+            config_core::Config::default()
         }
     }
 }

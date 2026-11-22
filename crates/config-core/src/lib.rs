@@ -78,6 +78,24 @@ impl fmt::Display for ConfigError {
 
 impl std::error::Error for ConfigError {}
 
+impl ConfigError {
+    /// Stable diagnostics kind for the shell apps' `CONFIG_FALLBACK`
+    /// tokens (T5.1). Apps log this tag instead of the error detail so
+    /// fallback lines stay greppable and never echo raw file content.
+    pub fn fallback_kind(&self) -> &'static str {
+        match self {
+            ConfigError::Io { .. } => "io",
+            ConfigError::Parse { .. }
+            | ConfigError::MissingSchemaVersion
+            | ConfigError::InvalidSchemaVersion { .. } => "parse",
+            ConfigError::FutureVersion { .. } => "future",
+            ConfigError::UnknownVersion { .. } => "unknown",
+            ConfigError::UnknownField { .. } => "unknown_field",
+            ConfigError::Invalid { .. } => "invalid",
+        }
+    }
+}
+
 /// Root configuration document. Sections cover launcher / panel /
 /// notification / settings surfaces minimally but usefully.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -144,9 +162,12 @@ pub struct PanelConfig {
 
 impl Default for PanelConfig {
     fn default() -> Self {
+        // T5.1: schema defaults track the shipped panel reality — a top
+        // bar 42 px tall is what every M2 harness assumes (and what
+        // main.rs drew hardcoded before config wiring existed).
         Self {
-            position: PanelPosition::Bottom,
-            height_px: 28,
+            position: PanelPosition::Top,
+            height_px: 42,
             modules: vec!["clock".into()],
         }
     }
@@ -194,8 +215,8 @@ pub enum ThemePreference {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum PanelPosition {
-    Top,
     #[default]
+    Top,
     Bottom,
     Left,
     Right,

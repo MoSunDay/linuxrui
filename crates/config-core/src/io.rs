@@ -37,6 +37,33 @@ pub fn load(path: &Path) -> Result<Config, ConfigError> {
     parse(&text)
 }
 
+/// Default config path, no I/O: `$M0_CONFIG` wins (used verbatim), then
+/// `$XDG_CONFIG_HOME/m0/config.toml`, then `$HOME/.config/m0/config.toml`;
+/// `None` when nothing points anywhere. Empty variables are ignored like
+/// the XDG spec treats them.
+pub fn default_path() -> Option<PathBuf> {
+    default_path_from(|key| std::env::var_os(key))
+}
+
+/// Pure core of [`default_path`] over an environment lookup so the
+/// precedence order is unit-testable without touching process state.
+pub(crate) fn default_path_from(
+    lookup: impl Fn(&str) -> Option<std::ffi::OsString>,
+) -> Option<PathBuf> {
+    if let Some(custom) = lookup("M0_CONFIG").filter(|v| !v.is_empty()) {
+        return Some(PathBuf::from(custom));
+    }
+    if let Some(xdg) = lookup("XDG_CONFIG_HOME").filter(|v| !v.is_empty()) {
+        return Some(PathBuf::from(xdg).join("m0").join("config.toml"));
+    }
+    lookup("HOME").filter(|v| !v.is_empty()).map(|home| {
+        PathBuf::from(home)
+            .join(".config")
+            .join("m0")
+            .join("config.toml")
+    })
+}
+
 /// Serialize, validate and atomically replace the config file at `path`.
 ///
 /// Refuses configs whose `schema_version` is newer than this build so an old

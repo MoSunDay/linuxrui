@@ -2392,6 +2392,7 @@ version = "0.1.0"
 dependencies = [
  "calloop 0.13.0",
  "calloop-wayland-source",
+ "config-core",
  "desktop-entry",
  "launch-core",
  "slint",
@@ -2407,6 +2408,7 @@ dependencies = [
 name = "m0-panel"
 version = "0.1.0"
 dependencies = [
+ "config-core",
  "desktop-entry",
  "launch-core",
  "smithay-client-toolkit",

@@ -9,6 +9,9 @@ license.workspace = true
 [dependencies]
 desktop-entry = { path = "../desktop-entry" }
 launch-core = { path = "../launch-core" }
+# T5.1 runtime configuration (theme/history flags); loaded once at
+# startup, defaults on any failure — never blocks the popup.
+config-core = { path = "../config-core" }
 # Slint facade pinned like the rest of the workspace; the popup installs its
 # own Platform (software renderer, no winit) before any component is created.
 slint = { workspace = true }

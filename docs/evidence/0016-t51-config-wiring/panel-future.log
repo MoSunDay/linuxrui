@@ -1,0 +1,8 @@
+m0-panel: CONFIG_FALLBACK kind=future
+m0-panel: TASKLIST_OK n=0
+m0-panel: SNI_DISABLED reason=no-session-bus
+m0-panel: MENU_DISABLED reason=no-session-bus
+m0-panel: NOTIFYD_DISABLED reason=no-session-bus
+Io error: Broken pipe (os error 32)
+m0-panel: LIFECYCLE exit=disconnected
+m0-panel: roundtrip failed: Backend error: Io error: Broken pipe (os error 32)

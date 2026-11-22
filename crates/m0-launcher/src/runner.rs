@@ -55,6 +55,9 @@ pub struct RunOptions {
     pub singleton: Option<singleton::Owner>,
     /// §6.1 configurable close-on-focus-loss; default off (conservative).
     pub close_on_focus_loss: bool,
+    /// Startup config (T5.1): loaded once in `main`, carried in the
+    /// session (`App::session.config`) for this and later milestones.
+    pub config: config_core::Config,
 }
 
 /// Both injection seams (`--inject-keys`, `--inject-text`) share one delay
@@ -92,6 +95,10 @@ pub fn run(options: RunOptions) -> Result<i32, String> {
     // Enter before any typing must activate the first row, so the
     // filtered view starts as the identity mapping (the empty query).
     app.session.filtered = view::filter_indices(&options.rows, "", &app.session.freq);
+    // T5.1: the startup config rides on the session (theme/history
+    // flags for later milestones; nothing gates on it yet). `options`
+    // stays borrowed by the tick loop, so clone the small document.
+    app.session.config = options.config.clone();
 
     // The component stays alive for the whole run (also reachable through
     // App for property syncs such as the FOCUS badge).
