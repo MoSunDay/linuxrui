@@ -5,6 +5,9 @@
 #
 # Usage: scripts/sway-headless-panel.sh <binary> <outdir>
 # Requires sway, swaymsg, grim, and python3 with PIL (pixel audit).
+#
+# T6.3: the session bootstrap (run dir, config, m0run user, sway launch,
+# socket discovery, teardown) is delegated to scripts/headless-session.sh.
 set -euo pipefail
 
 BIN=${1:?usage: sway-headless-panel.sh <binary> <outdir>}
@@ -18,66 +21,24 @@ SRC_MAIN="$(dirname "$0")/../crates/m0-panel/src/main.rs"
 PANEL_H=$(sed -n 's/^const PANEL_HEIGHT: u32 = \([0-9][0-9]*\);$/\1/p' "$SRC_MAIN" | head -1)
 [ -n "$PANEL_H" ] || { echo "cannot extract PANEL_HEIGHT from $SRC_MAIN" >&2; exit 1; }
 
-RUN=/tmp/m0-panel-run-$$
-mkdir -p "$RUN/xdg"
-chmod 700 "$RUN/xdg"
+# shellcheck source=scripts/headless-session.sh
+. "$(dirname "$(readlink -f "$0")")/headless-session.sh"
+
+hs_init "$OUTDIR" 1280x800 "m0-panel-run-$$" "m0-sway-$$"
 cp "$BIN" "$RUN/panel"
-cat > "$RUN/config" <<'CFG'
-output HEADLESS-1 mode 1280x800
-CFG
 
-XDG="$RUN/xdg"
-SOCK="$XDG/sway-ipc.sock"
-DISPLAY_NAME="m0-sway-$$"
+as_user() { hs_as_user "$@"; }
+trap hs_stop EXIT
 
-if [ "$(id -u)" -eq 0 ]; then
-  id m0run >/dev/null 2>&1 || useradd -m -s /usr/sbin/nologin m0run
-  chown -R m0run:m0run "$RUN" "$OUTDIR"
-  as_user() {
-    runuser -u m0run -- env \
-      XDG_RUNTIME_DIR="$XDG" \
-      WLR_BACKENDS=headless \
-      WLR_LIBINPUT_NO_DEVICES=1 \
-      WLR_RENDERER=pixman \
-      SWAYSOCK="$SOCK" \
-      WAYLAND_DISPLAY="${WL_SOCK:-$DISPLAY_NAME}" \
-      "$@"
-  }
-else
-  as_user() {
-    env \
-      XDG_RUNTIME_DIR="$XDG" \
-      WLR_BACKENDS=headless \
-      WLR_LIBINPUT_NO_DEVICES=1 \
-      WLR_RENDERER=pixman \
-      SWAYSOCK="$SOCK" \
-      WAYLAND_DISPLAY="${WL_SOCK:-$DISPLAY_NAME}" \
-      "$@"
-  }
-fi
-
-cleanup() {
-  kill "${PANEL_PID:-0}" 2>/dev/null || true
-  as_user swaymsg -q exit 2>/dev/null || true
-  sleep 1
-  rm -rf "$RUN"
-}
-trap cleanup EXIT
-
-as_user sway --unsupported-gpu -c "$RUN/config" >"$OUTDIR/sway.log" 2>&1 &
-SWAY_PID=$!
-
-for _ in $(seq 1 150); do
-  [ -S "$SOCK" ] && break
-  sleep 0.1
-done
-[ -S "$SOCK" ] || { echo "sway socket never appeared" | tee "$OUTDIR/summary.txt"; cat "$OUTDIR/sway.log" >&2; exit 1; }
-
-WL_SOCK=$(ls "$XDG" | grep -m1 '^wayland-' || true)
-[ -n "$WL_SOCK" ] || { echo "no wayland socket in $XDG" | tee -a "$OUTDIR/summary.txt"; exit 1; }
+HS_RC=0
+hs_start "$OUTDIR/sway.log" || HS_RC=$?
+[ "$HS_RC" -eq 1 ] && { echo "sway socket never appeared" | tee "$OUTDIR/summary.txt"; cat "$OUTDIR/sway.log" >&2; exit 1; }
+[ "$HS_RC" -eq 2 ] && { echo "no wayland socket in $XDG" | tee -a "$OUTDIR/summary.txt"; exit 1; }
+WL_SOCK=$HS_WL_SOCK
 
 as_user "$RUN/panel" >"$OUTDIR/panel.log" 2>&1 &
 PANEL_PID=$!
+hs_register_pids "$PANEL_PID"
 
 sleep 4
 
@@ -85,7 +46,7 @@ as_user swaymsg -t get_tree > "$OUTDIR/session-tree.json" 2>/dev/null || true
 TREE_HIT=$(grep -c 'm0-panel' "$OUTDIR/session-tree.json" 2>/dev/null || true)
 
 SHOT=no
-as_user grim -o HEADLESS-1 "$OUTDIR/panel.png" 2>>"$OUTDIR/sway.log" && SHOT=yes
+hs_shot "$OUTDIR/panel.png" && SHOT=yes
 
 AUDIT=unknown
 if [ "$SHOT" = yes ]; then

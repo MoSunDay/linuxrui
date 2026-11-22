@@ -1,0 +1,4 @@
+STAGE singleton: pass — owner lived, second exited 0, nodbus degraded+mapped
+STAGE keys: pass — ordered tokens, rc=0
+STAGE i18n: pass — pass:en_ink=ok,en_header=ok,en_focus=ok,en_window=ok,zh_ink=ok,zh_header=ok,localized=ok,en_ink_px=233,zh_ink_px=162,diff_px=896
+STAGE save: pass — theme light->dark saved, schema v2, height+modules kept, reload parses

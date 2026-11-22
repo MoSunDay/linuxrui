@@ -9,6 +9,9 @@
 #   - session-tree.json   swaymsg -t get_tree output containing our window
 #   - window.png          screenshot taken while the window is mapped
 #   - summary.txt         verdict lines (MAPPED=yes etc.)
+#
+# T6.3: the session bootstrap (run dir, config, m0run user, sway launch,
+# socket discovery, teardown) is delegated to scripts/headless-session.sh.
 set -euo pipefail
 
 BIN=${1:?usage: sway-headless-run.sh <binary> <outdir>}
@@ -16,73 +19,24 @@ OUTDIR=${2:?usage: sway-headless-run.sh <binary> <outdir>}
 BIN=$(readlink -f "$BIN")
 mkdir -p "$OUTDIR"
 
-RUN=/tmp/m0-sway-run-$$
-mkdir -p "$RUN/xdg"
-chmod 700 "$RUN/xdg"
+# shellcheck source=scripts/headless-session.sh
+. "$(dirname "$(readlink -f "$0")")/headless-session.sh"
+
+hs_init "$OUTDIR" 1280x800 "m0-sway-run-$$" "m0-sway-$$"
 cp "$BIN" "$RUN/app"
-cat > "$RUN/config" <<'CFG'
-output HEADLESS-1 mode 1280x800
-CFG
-XDG="$RUN/xdg"
-SOCK="$XDG/sway-ipc.sock"
-DISPLAY_NAME="m0-sway-$$"
 
-if [ "$(id -u)" -eq 0 ]; then
-  # sway refuses to run as root; delegate the whole session to an
-  # unprivileged user when we happen to be root (bare-metal host).
-  id m0run >/dev/null 2>&1 || useradd -m -s /usr/sbin/nologin m0run
-  chown -R m0run:m0run "$RUN" "$OUTDIR"
-  # shellcheck disable=SC2016  (vars must expand for the root shell here)
-  as_user() {
-    runuser -u m0run -- env \
-      XDG_RUNTIME_DIR="$XDG" \
-      WLR_BACKENDS=headless \
-      WLR_LIBINPUT_NO_DEVICES=1 \
-      WLR_RENDERER=pixman \
-      SWAYSOCK="$SOCK" \
-      WAYLAND_DISPLAY="${WL_SOCK:-$DISPLAY_NAME}" \
-      "$@"
-  }
-else
-  # CI runners are unprivileged already; run as the current user.
-  as_user() {
-    env \
-      XDG_RUNTIME_DIR="$XDG" \
-      WLR_BACKENDS=headless \
-      WLR_LIBINPUT_NO_DEVICES=1 \
-      WLR_RENDERER=pixman \
-      SWAYSOCK="$SOCK" \
-      WAYLAND_DISPLAY="${WL_SOCK:-$DISPLAY_NAME}" \
-      "$@"
-  }
-fi
+as_user() { hs_as_user "$@"; }
+trap hs_stop EXIT
 
-cleanup() {
-  kill "${APP_PID:-0}" 2>/dev/null || true
-  as_user swaymsg -q exit 2>/dev/null || true
-  sleep 1
-  rm -rf "$RUN"
-}
-trap cleanup EXIT
-
-# headless+pixman never touches the GPU, but sway refuses to start on hosts
-# with the proprietary nvidia driver unless told we know what we are doing.
-as_user sway --unsupported-gpu -c "$RUN/config" >"$OUTDIR/sway.log" 2>&1 &
-SWAY_PID=$!
-
-for _ in $(seq 1 150); do
-  [ -S "$SOCK" ] && break
-  sleep 0.1
-done
-[ -S "$SOCK" ] || { echo "sway socket never appeared" | tee "$OUTDIR/summary.txt"; cat "$OUTDIR/sway.log" >&2; exit 1; }
-
-# sway names its wayland socket wayland-N; discover the actual name instead of
-# guessing, so clients connect to the compositor the session really created.
-WL_SOCK=$(ls "$XDG" | grep -m1 '^wayland-' || true)
-[ -n "$WL_SOCK" ] || { echo "no wayland socket in $XDG" | tee -a "$OUTDIR/summary.txt"; exit 1; }
+HS_RC=0
+hs_start "$OUTDIR/sway.log" || HS_RC=$?
+[ "$HS_RC" -eq 1 ] && { echo "sway socket never appeared" | tee "$OUTDIR/summary.txt"; cat "$OUTDIR/sway.log" >&2; exit 1; }
+[ "$HS_RC" -eq 2 ] && { echo "no wayland socket in $XDG" | tee -a "$OUTDIR/summary.txt"; exit 1; }
+WL_SOCK=$HS_WL_SOCK
 
 as_user "$RUN/app" >"$OUTDIR/app.log" 2>&1 &
 APP_PID=$!
+hs_register_pids "$APP_PID"
 
 # poll the compositor tree until our window shows up (max ~15s)
 MAPPED=no
@@ -100,7 +54,7 @@ as_user swaymsg -t get_tree > "$OUTDIR/session-tree.json" 2>/dev/null || true
 sleep 1
 
 SHOT=no
-if [ "$MAPPED" = yes ] && as_user grim -o HEADLESS-1 "$OUTDIR/window.png" 2>>"$OUTDIR/sway.log"; then
+if [ "$MAPPED" = yes ] && hs_shot "$OUTDIR/window.png"; then
   SHOT=yes
 fi
 

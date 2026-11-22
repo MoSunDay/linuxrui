@@ -71,9 +71,17 @@ done
 OUT_W=1280
 OUT_H=800
 
-RUN=/tmp/m0-launcher-run-$$
-mkdir -p "$RUN/xdg" "$RUN/apps"
-chmod 700 "$RUN/xdg"
+# T6.3: the session bootstrap (run dir, config, m0run user, sway launch,
+# socket discovery, teardown) is delegated to headless-session.sh; the
+# run bodies below are unchanged.
+# shellcheck source=scripts/headless-session.sh
+. "$(dirname "$(readlink -f "$0")")/headless-session.sh"
+
+hs_init "$OUTDIR" "${OUT_W}x${OUT_H}" "m0-launcher-run-$$"
+# sway boots before WL_SOCK is known; this harness's convention was a
+# literal wayland-0 fallback rather than a display name.
+HS_WL_FALLBACK=wayland-0
+mkdir -p "$RUN/apps"
 cp "$BIN" "$RUN/launcher"
 
 # Fixture entries. Names are chosen so the marker app sits at row index 2:
@@ -126,57 +134,25 @@ env > "$RUN/term-env.txt"
 EOF
 chmod 755 "$RUN/fake-term"
 
-echo "output HEADLESS-1 mode ${OUT_W}x${OUT_H}" > "$RUN/config"
+# (sway config — "output HEADLESS-1 mode ${OUT_W}x${OUT_H}" — is written
+# by hs_init; XDG/SOCK/USR aliases come from there too.)
 
-XDG="$RUN/xdg"
-SOCK="$XDG/sway-ipc.sock"
-
-if [ "$(id -u)" -eq 0 ]; then
-  id m0run >/dev/null 2>&1 || useradd -m -s /usr/sbin/nologin m0run
-  chown -R m0run:m0run "$RUN" "$OUTDIR"
-  as_user() {
-    runuser -u m0run -- env \
-      XDG_RUNTIME_DIR="$XDG" \
-      WLR_BACKENDS=headless \
-      WLR_LIBINPUT_NO_DEVICES=1 \
-      WLR_RENDERER=pixman \
-      SWAYSOCK="$SOCK" \
-      WAYLAND_DISPLAY="${WL_SOCK:-wayland-0}" \
-      "$@"
-  }
-else
-  as_user() {
-    env \
-      XDG_RUNTIME_DIR="$XDG" \
-      WLR_BACKENDS=headless \
-      WLR_LIBINPUT_NO_DEVICES=1 \
-      WLR_RENDERER=pixman \
-      SWAYSOCK="$SOCK" \
-      WAYLAND_DISPLAY="${WL_SOCK:-wayland-0}" \
-      "$@"
-  }
-fi
+as_user() { hs_as_user "$@"; }
 
 cleanup() {
-  kill "${LAUNCHER_PID:-0}" 2>/dev/null || true
-  [ -n "${SWAY_PID:-}" ] && kill "$SWAY_PID" 2>/dev/null || true
-  sleep 1
-  rm -rf "$RUN"
+  hs_register_pids "${LAUNCHER_PID:-}"
+  hs_stop
 }
 trap cleanup EXIT
 
-as_user sway --unsupported-gpu -c "$RUN/config" >"$OUTDIR/sway.log" 2>&1 &
-SWAY_PID=$!
-for _ in $(seq 1 150); do
-  [ -S "$SOCK" ] && break
-  sleep 0.1
-done
-[ -S "$SOCK" ] || { echo "sway socket never appeared" | tee "$OUTDIR/summary.txt"; cat "$OUTDIR/sway.log" >&2; exit 1; }
-WL_SOCK=$(ls "$XDG" | grep -m1 '^wayland-' || true)
-[ -n "$WL_SOCK" ] || { echo "no wayland socket in $XDG" | tee "$OUTDIR/summary.txt"; exit 1; }
+HS_RC=0
+hs_start "$OUTDIR/sway.log" || HS_RC=$?
+[ "$HS_RC" -eq 1 ] && { echo "sway socket never appeared" | tee "$OUTDIR/summary.txt"; cat "$OUTDIR/sway.log" >&2; exit 1; }
+[ "$HS_RC" -eq 2 ] && { echo "no wayland socket in $XDG" | tee "$OUTDIR/summary.txt"; exit 1; }
+WL_SOCK=$HS_WL_SOCK
 
 shot() { # shot <outfile>
-  as_user grim -o HEADLESS-1 "$1" 2>>"$OUTDIR/sway.log"
+  hs_shot "$1"
 }
 
 # ---- Run A: navigate Down, Down, Enter ------------------------------------

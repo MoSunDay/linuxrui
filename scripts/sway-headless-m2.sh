@@ -32,9 +32,13 @@ mkdir -p "$OUTDIR"
 OUTDIR=$(readlink -f "$OUTDIR")
 PANEL_H=42
 
-RUN=/tmp/m2-harness-$$
-mkdir -p "$RUN/xdg"
-chmod 700 "$RUN/xdg"
+# T6.3: the session bootstrap (run dir, config, m0run user, sway launch,
+# socket discovery, teardown) is delegated to headless-session.sh; the
+# segment bodies below are unchanged.
+# shellcheck source=scripts/headless-session.sh
+. "$(dirname "$(readlink -f "$0")")/headless-session.sh"
+
+hs_init "$OUTDIR" 1280x800 "m2-harness-$$" "m2-sway-$$"
 cp "$PANEL_BIN" "$RUN/panel"
 cp "$CLIENT_BIN" "$RUN/client"
 # Segment-local copies carry the harness pid in their comm names so
@@ -42,58 +46,23 @@ cp "$CLIENT_BIN" "$RUN/client"
 PANEL_A="$RUN/pa$$"
 PANEL_B="$RUN/pb$$"
 SNI_ITEM_BIN="$RUN/itm$$"
-USR=m0run
-[ "$(id -u)" -eq 0 ] || USR=$(id -un)
-cat > "$RUN/config" <<'CFG'
-output HEADLESS-1 mode 1280x800
-CFG
 
-XDG="$RUN/xdg"
-SOCK="$XDG/sway-ipc.sock"
-DISPLAY_NAME="m2-sway-$$"
-
-if [ "$(id -u)" -eq 0 ]; then
-  id m0run >/dev/null 2>&1 || useradd -m -s /usr/sbin/nologin m0run
-  chown -R m0run:m0run "$RUN" "$OUTDIR"
-  as_user() {
-    runuser -u m0run -- env \
-      XDG_RUNTIME_DIR="$XDG" \
-      WLR_BACKENDS=headless \
-      WLR_LIBINPUT_NO_DEVICES=1 \
-      WLR_RENDERER=pixman \
-      SWAYSOCK="$SOCK" \
-      WAYLAND_DISPLAY="${WL_SOCK:-$DISPLAY_NAME}" \
-      "$@"
-  }
-else
-  as_user() {
-    env XDG_RUNTIME_DIR="$XDG" WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
-      WLR_RENDERER=pixman SWAYSOCK="$SOCK" WAYLAND_DISPLAY="${WL_SOCK:-$DISPLAY_NAME}" "$@"
-  }
-fi
+as_user() { hs_as_user "$@"; }
 
 cleanup() {
-  kill "${PANEL_PID:-0}" "${PANEL_B_PID:-0}" "${ITEM_PID:-0}" \
-    "${ITEM2_PID:-0}" "${DBUS_PID:-0}" "${DBUS2_PID:-0}" "${CLI1_PID:-0}" \
-    "${CLI2_PID:-0}" "${NCA_PID:-0}" "${NCB_PID:-0}" \
-    "${CURSOR_PID:-0}" 2>/dev/null || true
-  pkill -u "$USR" -x "pa$$" 2>/dev/null || true
-  pkill -u "$USR" -x "pb$$" 2>/dev/null || true
-  pkill -u "$USR" -x "itm$$" 2>/dev/null || true
-  pkill -u "$USR" -x "nca$$" 2>/dev/null || true
-  pkill -u "$USR" -x "ncb$$" 2>/dev/null || true
-  as_user swaymsg -q exit 2>/dev/null || true
-  sleep 1
-  rm -rf "$RUN"
+  hs_register_pids "${PANEL_PID:-}" "${PANEL_B_PID:-}" "${ITEM_PID:-}" \
+    "${ITEM2_PID:-}" "${DBUS_PID:-}" "${DBUS2_PID:-}" "${CLI1_PID:-}" \
+    "${CLI2_PID:-}" "${NCA_PID:-}" "${NCB_PID:-}" "${CURSOR_PID:-}"
+  hs_register_comms "pa$$" "pb$$" "itm$$" "nca$$" "ncb$$"
+  hs_stop
 }
 trap cleanup EXIT
 
-as_user sway --unsupported-gpu -c "$RUN/config" >"$OUTDIR/sway.log" 2>&1 &
-SWAY_PID=$!
-for _ in $(seq 1 150); do [ -S "$SOCK" ] && break; sleep 0.1; done
-[ -S "$SOCK" ] || { echo "sway socket never appeared" | tee "$OUTDIR/summary.txt"; exit 1; }
-WL_SOCK=$(ls "$XDG" | grep -m1 '^wayland-' || true)
-[ -n "$WL_SOCK" ] || { echo "no wayland socket" | tee -a "$OUTDIR/summary.txt"; exit 1; }
+HS_RC=0
+hs_start "$OUTDIR/sway.log" || HS_RC=$?
+[ "$HS_RC" -eq 1 ] && { echo "sway socket never appeared" | tee "$OUTDIR/summary.txt"; exit 1; }
+[ "$HS_RC" -eq 2 ] && { echo "no wayland socket" | tee -a "$OUTDIR/summary.txt"; exit 1; }
+WL_SOCK=$HS_WL_SOCK
 
 # Shared harness helpers (log waits, screenshots, pixel audits).
 # shellcheck source=scripts/m2-harness-lib.sh

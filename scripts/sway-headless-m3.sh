@@ -40,18 +40,28 @@ PANEL_H=$(sed -n 's/^const PANEL_HEIGHT: u32 = \([0-9][0-9]*\);$/\1/p' "$SRC_MAI
 # shellcheck source=scripts/m2-harness-lib.sh
 . "$(dirname "$(readlink -f "$0")")/m2-harness-lib.sh"
 
+# T6.3: the per-state session bootstrap (run dir, config, m0run user,
+# sway launch, socket discovery, teardown) is delegated to
+# headless-session.sh; the state bodies below are unchanged. XDG_CONFIG_HOME
+# rides HS_EXTRA_ENV so every hs_as_user call sees this state's config dir.
+# shellcheck source=scripts/headless-session.sh
+. "$(dirname "$(readlink -f "$0")")/headless-session.sh"
+
+as_user() { hs_as_user "$@"; }
+
 FAIL=0
 
 # ---------------------------------------------------------------- state ---
 run_state() { # run_state <light|corrupt|future|clock12|live-theme>
   local state=$1
-  local run=/tmp/m3-harness-$$-$state
-  mkdir -p "$run/xdg" "$run/cfg/m0"
-  chmod 700 "$run/xdg"
+  hs_init "$OUTDIR" 1280x800 "m3-harness-$$-$state" "m0-sway-$$-$state"
+  local run=$RUN
+  mkdir -p "$run/cfg/m0"
   cp "$BIN" "$run/panel"
 
   # Per-run XDG_CONFIG_HOME so the panel resolves exactly this file.
-  local xdg="$run/xdg" cfg_home="$run/cfg" cfg_file="$run/cfg/m0/config.toml"
+  local cfg_home="$run/cfg" cfg_file="$run/cfg/m0/config.toml"
+  HS_EXTRA_ENV=("XDG_CONFIG_HOME=$cfg_home")
   case "$state" in
     light)   printf 'schema_version = 1\n[appearance]\ntheme = "light"\n' > "$cfg_file" ;;
     corrupt) printf 'schema_version = 1\n[appearance\ntheme = ' > "$cfg_file" ;;
@@ -77,63 +87,32 @@ run_state() { # run_state <light|corrupt|future|clock12|live-theme>
   local sha_before=""
   [ "$state" = future ] && sha_before=$(sha256sum "$cfg_file" | cut -d' ' -f1)
 
-  cat > "$run/config" <<CFG
-output HEADLESS-1 mode 1280x800
-CFG
+  # hs_init chowned the run dir before the config files were written, so
+  # they are root-owned; the live-theme swap (as_user cp+mv into cfg/m0)
+  # needs the config tree writable by the session user.
+  [ "$(id -u)" -eq 0 ] && chown -R "$USR":"$USR" "$run/cfg" || true
 
-  local sock="$xdg/sway-ipc.sock" display="m0-sway-$$-$state"
-  if [ "$(id -u)" -eq 0 ]; then
-    id m0run >/dev/null 2>&1 || useradd -m -s /usr/sbin/nologin m0run
-    chown -R m0run:m0run "$run" "$OUTDIR"
-    as_user() {
-      runuser -u m0run -- env \
-        XDG_RUNTIME_DIR="$xdg" \
-        XDG_CONFIG_HOME="$cfg_home" \
-        WLR_BACKENDS=headless \
-        WLR_LIBINPUT_NO_DEVICES=1 \
-        WLR_RENDERER=pixman \
-        SWAYSOCK="$sock" \
-        WAYLAND_DISPLAY="${WL_SOCK:-$display}" \
-        "$@"
-    }
-  else
-    as_user() {
-      env \
-        XDG_RUNTIME_DIR="$xdg" \
-        XDG_CONFIG_HOME="$cfg_home" \
-        WLR_BACKENDS=headless \
-        WLR_LIBINPUT_NO_DEVICES=1 \
-        WLR_RENDERER=pixman \
-        SWAYSOCK="$sock" \
-        WAYLAND_DISPLAY="${WL_SOCK:-$display}" \
-        "$@"
-    }
-  fi
+  # (sway config — "output HEADLESS-1 mode 1280x800" — was written by hs_init)
 
-  local panel_pid=0 sway_pid=0
   cleanup_state() {
-    kill "$panel_pid" 2>/dev/null || true
-    as_user swaymsg -q exit 2>/dev/null || true
-    sleep 1
-    rm -rf "$run"
+    hs_stop
   }
 
-  as_user sway --unsupported-gpu -c "$run/config" >"$OUTDIR/sway-$state.log" 2>&1 &
-  sway_pid=$!
-  local i
-  for i in $(seq 1 150); do [ -S "$sock" ] && break; sleep 0.1; done
-  if [ ! -S "$sock" ]; then
+  local hs_rc=0 panel_pid=0
+  hs_start "$OUTDIR/sway-$state.log" || hs_rc=$?
+  if [ "$hs_rc" -eq 1 ]; then
     echo "state=$state verdict=fail reason=no-sway-socket" | tee -a "$OUTDIR/summary.txt"
     cleanup_state; FAIL=1; return
   fi
-  WL_SOCK=$(ls "$xdg" | grep -m1 '^wayland-' || true)
-  if [ -z "$WL_SOCK" ]; then
+  if [ "$hs_rc" -eq 2 ]; then
     echo "state=$state verdict=fail reason=no-wayland-socket" | tee -a "$OUTDIR/summary.txt"
     cleanup_state; FAIL=1; return
   fi
+  WL_SOCK=$HS_WL_SOCK
 
   as_user "$run/panel" >"$OUTDIR/panel-$state.log" 2>&1 &
   panel_pid=$!
+  hs_register_pids "$panel_pid"
 
   # Wait for the state's startup token before anything else.
   local want_token token_ok=no
