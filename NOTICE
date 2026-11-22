@@ -1,0 +1,75 @@
+m0-shell — lightweight Linux GUI prototype
+Copyright (c) 2026 The rust-lightweight-linux-gui project authors.
+
+This product is licensed to you under the MIT License; see LICENSE.
+This NOTICE fulfills the attribution/disclosure requirements for the
+third-party components below. Full machine-checkable inventory:
+docs/sbom/ (cargo-tree.txt, licenses.txt, native-libs.md).
+
+=====================================================================
+1. Rust dependencies (statically linked into the release binaries)
+=====================================================================
+Built offline with --locked from Cargo.lock (540 packages: 531 from
+crates.io + 9 first-party workspace crates under crates/, all MIT).
+
+License summary of the vendored set (per-crate list with exact SPDX
+expressions: docs/sbom/licenses.txt):
+
+  MIT / Apache-2.0 (dual, in either separator form)   — majority
+  Apache-2.0 WITH LLVM-exception (7 crates, OR-branch)
+  Unicode-3.0 (unicode-ident family)   Zlib   BSD-3-Clause   BSD-2-Clause
+  Unlicense (OR MIT)   BSL-1.0   ISC   CC0-1.0 (OR Apache-2.0)   0BSD
+
+  r-efi 5.3.0 / 6.0.0 are "MIT OR Apache-2.0 OR LGPL-2.1-or-later";
+  the MIT branch applies. They are UEFI-target-gated and are NOT
+  linked into the x86_64-unknown-linux-gnu release binaries.
+
+Per the MIT / Apache-2.0 / BSD / Zlib / ISC terms, each crate's
+copyright and license text is retained in its source archive of the
+corresponding release source bundle (vendored crates.io snapshot).
+
+=====================================================================
+2. Slint UI toolkit — license election (ADR 0012)
+=====================================================================
+This product includes 13 crates of the Slint UI toolkit, version
+1.18.1 (slint, slint-build, slint-macros, i-slint-*):
+  i-slint-backend-linuxkms, i-slint-backend-selector,
+  i-slint-backend-testing, i-slint-backend-winit, i-slint-common,
+  i-slint-compiler, i-slint-core, i-slint-core-macros,
+  i-slint-renderer-skia, i-slint-renderer-software, slint,
+  slint-build, slint-macros.
+
+Copyright (c) SixtyFPS GmbH <info@slint.dev>. Slint 1.18.1 is
+triple-licensed; the recipient may choose
+  GPL-3.0-only OR
+  Slint Royalty-Free License 2.0 OR
+  Slint Software License 3.0.
+For the binaries and source distributed by this project the Slint
+Royalty-Free License 2.0 is elected (docs/adr/0012-slint-license-election.md).
+License text:
+https://github.com/slint-ui/slint/blob/master/LICENSES/LICENSE-Slint-Royalty-free-2.0.md
+
+=====================================================================
+3. Native shared libraries (dynamically linked at runtime)
+=====================================================================
+The release binaries are otherwise pure-Rust/static. Dynamic closure
+(linux-vdso excluded; exact per-binary lists: docs/sbom/native-libs.md):
+
+  m0-panel:    libc, libgcc_s
+  m0-settings: libxkbcommon, libgcc_s, libc
+  m0-launcher: libxkbcommon, libfontconfig, libfreetype, libexpat,
+               libpng16, libz, libbrotli(dec/common), libgcc_s, libm, libc
+
+These are provided by the host distribution (declared as soname
+requirements by the packages in deploy/packaging/), not bundled:
+
+  glibc (libc/libm/ld)        LGPL-2.1-or-later (dynamic-link exception)
+  libgcc_s                    GPL-3.0-or-later WITH GCC runtime
+                              library exception 3.1
+  libxkbcommon                MIT
+  libfontconfig               MIT
+  freetype (libfreetype)      FreeType License (BSD-style) OR GPL-2.0-only
+  expat (libexpat)            MIT
+  libpng                      PNG Reference Library License v2 (Zlib-like)
+  zlib (libz)                 Zlib
+  brotli                      MIT

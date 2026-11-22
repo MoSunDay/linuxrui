@@ -1,0 +1,19 @@
+# cargo-audit policy (T6.7). Full triage record with exposure analysis:
+# docs/verification/2026-11-22-t67-supply-chain.md
+[advisories]
+ignore = [
+  # quick-xml 0.37.5 (RUSTSEC-2026-0195/-0194, both 7.5): reachable ONLY
+  # through wayland-scanner 0.31.7, a BUILD-TIME proc-macro that parses
+  # the vendored, checksummed Wayland protocol XML — no untrusted XML at
+  # build or run time. wayland-scanner pins quick-xml "0.37.0", so the
+  # 0.41 fix is blocked upstream; drop these ignores when sctk/wayland-rs
+  # moves to quick-xml >= 0.41.
+  "RUSTSEC-2026-0195",
+  "RUSTSEC-2026-0194",
+  # memmap2 0.8.0 (RUSTSEC-2026-0186, unsound): pulled only by xkbcommon
+  # 0.7.0 (runtime keymap mmap of compositor-provided, trusted fds — not
+  # attacker-controlled mappings/offsets as in the advisory). memmap2
+  # 0.9.12 is already in-graph for the non-xkbcommon path; the 0.8 -> 0.9
+  # move is blocked on xkbcommon 0.8 / sctk. Re-check on dependency bump.
+  "RUSTSEC-2026-0186",
+]

@@ -1,0 +1,1161 @@
+0config-core v0.1.0 (/data2/linuxrui/crates/config-core)
+1libc v0.2.191
+1serde v1.0.229
+2serde_core v1.0.229
+2serde_derive v1.0.229 (proc-macro)
+3proc-macro2 v1.0.107
+4unicode-ident v1.0.27
+3quote v1.0.47
+4proc-macro2 v1.0.107 (*)
+3syn v3.0.10
+4proc-macro2 v1.0.107 (*)
+4quote v1.0.47 (*)
+4unicode-ident v1.0.27
+1toml v0.9.12+spec-1.1.0
+2serde_core v1.0.229
+2serde_spanned v1.1.3
+3serde_core v1.0.229
+2toml_datetime v0.7.5+spec-1.1.0
+3serde_core v1.0.229
+2toml_parser v1.1.5+spec-1.1.0
+3winnow v1.0.5
+2toml_writer v1.2.0+spec-1.1.0
+2winnow v0.7.15
+
+0desktop-entry v0.1.0 (/data2/linuxrui/crates/desktop-entry)
+
+0launch-core v0.1.0 (/data2/linuxrui/crates/launch-core)
+
+0m0-launcher v0.1.0 (/data2/linuxrui/crates/m0-launcher)
+1calloop v0.13.0
+2bitflags v2.13.2
+2log v0.4.35
+2polling v3.11.0
+3cfg-if v1.0.5
+3rustix v1.1.6
+4bitflags v2.13.2
+4linux-raw-sys v0.12.1
+2rustix v0.38.44
+3bitflags v2.13.2
+3linux-raw-sys v0.4.15
+2slab v0.4.12
+2thiserror v1.0.69
+3thiserror-impl v1.0.69 (proc-macro)
+4proc-macro2 v1.0.107 (*)
+4quote v1.0.47 (*)
+4syn v2.0.119
+5proc-macro2 v1.0.107 (*)
+5quote v1.0.47 (*)
+5unicode-ident v1.0.27
+1calloop-wayland-source v0.3.0
+2calloop v0.13.0 (*)
+2rustix v0.38.44 (*)
+2wayland-backend v0.3.17
+3downcast-rs v1.2.1
+3rustix v1.1.6 (*)
+3scoped-tls v1.0.1
+3smallvec v1.16.4
+3wayland-sys v0.31.11
+4dlib v0.5.3
+5libloading v0.8.9
+6cfg-if v1.0.5
+4log v0.4.35
+4once_cell v1.21.4
+5critical-section v1.2.0
+5portable-atomic v1.15.0
+6critical-section v1.2.0
+2wayland-client v0.31.11
+3bitflags v2.13.2
+3rustix v1.1.6 (*)
+3wayland-backend v0.3.17 (*)
+3wayland-scanner v0.31.7 (proc-macro)
+4proc-macro2 v1.0.107 (*)
+4quick-xml v0.37.5
+5memchr v2.8.3
+4quote v1.0.47 (*)
+1config-core v0.1.0 (/data2/linuxrui/crates/config-core) (*)
+1desktop-entry v0.1.0 (/data2/linuxrui/crates/desktop-entry)
+1launch-core v0.1.0 (/data2/linuxrui/crates/launch-core)
+1slint v1.18.1
+2const-field-offset v0.2.1
+3const-field-offset-macro v0.2.1 (proc-macro)
+4proc-macro2 v1.0.107 (*)
+4quote v1.0.47 (*)
+4syn v3.0.10 (*)
+3field-offset v0.3.6
+4memoffset v0.9.1
+2i-slint-backend-selector v1.18.1
+3cfg-if v1.0.5
+3i-slint-backend-winit v1.18.1
+4accesskit v0.24.1
+5uuid v1.29.2
+6serde_core v1.0.229
+4accesskit_winit v0.33.2
+5accesskit v0.24.1 (*)
+5accesskit_unix v0.22.1
+6accesskit v0.24.1 (*)
+6accesskit_atspi_common v0.19.1
+7accesskit v0.24.1 (*)
+7accesskit_consumer v0.38.0
+8accesskit v0.24.1 (*)
+8hashbrown v0.16.1
+9allocator-api2 v0.2.21
+9equivalent v1.0.3
+9foldhash v0.2.0
+7atspi-common v0.13.0
+8enumflags2 v0.7.12
+9enumflags2_derive v0.7.12 (proc-macro)
+10proc-macro2 v1.0.107 (*)
+10quote v1.0.47 (*)
+10syn v2.0.119 (*)
+9serde v1.0.229 (*)
+8serde v1.0.229 (*)
+8static_assertions v1.1.0
+8zbus v5.19.0
+9async-broadcast v0.7.2
+10event-listener v5.4.2
+11parking v2.2.1
+11pin-project-lite v0.2.17
+10event-listener-strategy v0.5.4
+11event-listener v5.4.2 (*)
+11pin-project-lite v0.2.17
+10futures-core v0.3.34
+10pin-project-lite v0.2.17
+9async-executor v1.14.1
+10async-task v4.7.1
+10concurrent-queue v2.5.0
+11crossbeam-utils v0.8.23
+10fastrand v2.5.0
+10futures-lite v2.6.1
+11fastrand v2.5.0
+11futures-core v0.3.34
+11futures-io v0.3.34
+11parking v2.2.1
+11pin-project-lite v0.2.17
+10pin-project-lite v0.2.17
+10slab v0.4.12
+9async-io v2.6.0
+10cfg-if v1.0.5
+10concurrent-queue v2.5.0 (*)
+10futures-io v0.3.34
+10futures-lite v2.6.1 (*)
+10parking v2.2.1
+10polling v3.11.0 (*)
+10rustix v1.1.6 (*)
+10slab v0.4.12
+9async-lock v3.5.0
+10event-listener v5.4.2 (*)
+10event-listener-strategy v0.5.4 (*)
+10pin-project-lite v0.2.17
+9async-process v2.5.0
+10async-channel v2.5.0
+11concurrent-queue v2.5.0 (*)
+11event-listener-strategy v0.5.4 (*)
+11futures-core v0.3.34
+11pin-project-lite v0.2.17
+10async-io v2.6.0 (*)
+10async-lock v3.5.0 (*)
+10async-signal v0.2.14
+11async-io v2.6.0 (*)
+11cfg-if v1.0.5
+11futures-core v0.3.34
+11futures-io v0.3.34
+11rustix v1.1.6 (*)
+11signal-hook-registry v1.4.8
+12errno v0.3.14
+13libc v0.2.191
+12libc v0.2.191
+10async-task v4.7.1
+10cfg-if v1.0.5
+10event-listener v5.4.2 (*)
+10futures-lite v2.6.1 (*)
+10rustix v1.1.6 (*)
+9async-recursion v1.2.0 (proc-macro)
+10proc-macro2 v1.0.107 (*)
+10quote v1.0.47 (*)
+10syn v3.0.10 (*)
+9async-task v4.7.1
+9async-trait v0.1.92 (proc-macro)
+10proc-macro2 v1.0.107 (*)
+10quote v1.0.47 (*)
+10syn v3.0.10 (*)
+9blocking v1.7.0
+10async-channel v2.5.0 (*)
+10async-task v4.7.1
+10futures-io v0.3.34
+10futures-lite v2.6.1 (*)
+10piper v0.2.5
+11atomic-waker v1.1.2
+11fastrand v2.5.0
+11futures-io v0.3.34
+9enumflags2 v0.7.12 (*)
+9event-listener v5.4.2 (*)
+9futures-core v0.3.34
+9futures-lite v2.6.1 (*)
+9hex v0.4.3
+9libc v0.2.191
+9ordered-stream v0.2.0
+10futures-core v0.3.34
+10pin-project-lite v0.2.17
+9rustix v1.1.6 (*)
+9serde v1.0.229 (*)
+9serde_repr v0.1.21 (proc-macro)
+10proc-macro2 v1.0.107 (*)
+10quote v1.0.47 (*)
+10syn v3.0.10 (*)
+9tracing v0.1.44
+10pin-project-lite v0.2.17
+10tracing-attributes v0.1.31 (proc-macro)
+11proc-macro2 v1.0.107 (*)
+11quote v1.0.47 (*)
+11syn v2.0.119 (*)
+10tracing-core v0.1.36
+11once_cell v1.21.4 (*)
+9uuid v1.29.2 (*)
+9winnow v1.0.5
+9zbus_macros v5.19.0 (proc-macro)
+10proc-macro-crate v3.5.0
+11toml_edit v0.25.19+spec-1.1.0
+12indexmap v2.14.2
+13equivalent v1.0.3
+13hashbrown v0.17.1
+14foldhash v0.2.0
+12toml_datetime v1.1.3+spec-1.1.0
+12toml_parser v1.1.5+spec-1.1.0
+13winnow v1.0.5
+12toml_writer v1.2.0+spec-1.1.0
+12winnow v1.0.5
+10proc-macro2 v1.0.107 (*)
+10quote v1.0.47 (*)
+10syn v3.0.10 (*)
+10zbus_names v4.3.5
+11serde v1.0.229
+12serde_core v1.0.229
+12serde_derive v1.0.229 (proc-macro) (*)
+11winnow v1.0.5
+11zvariant v5.15.1
+12endi v1.1.1
+12enumflags2 v0.7.12
+13enumflags2_derive v0.7.12 (proc-macro) (*)
+13serde v1.0.229 (*)
+12serde v1.0.229 (*)
+12winnow v1.0.5
+12zcheapstr v1.2.0
+13serde v1.0.229 (*)
+12zvariant_derive v5.15.1 (proc-macro)
+13proc-macro-crate v3.5.0 (*)
+13proc-macro2 v1.0.107 (*)
+13quote v1.0.47 (*)
+13syn v3.0.10 (*)
+13zvariant_utils v4.2.0
+14proc-macro2 v1.0.107 (*)
+14quote v1.0.47 (*)
+14serde v1.0.229 (*)
+14syn v3.0.10 (*)
+14winnow v1.0.5
+12zvariant_utils v4.2.0 (*)
+10zvariant v5.15.1 (*)
+10zvariant_utils v4.2.0 (*)
+9zbus_names v4.3.5
+10serde v1.0.229 (*)
+10winnow v1.0.5
+10zvariant v5.15.1
+11endi v1.1.1
+11enumflags2 v0.7.12 (*)
+11serde v1.0.229 (*)
+11winnow v1.0.5
+11zcheapstr v1.2.0
+12serde v1.0.229 (*)
+11zvariant_derive v5.15.1 (proc-macro) (*)
+11zvariant_utils v4.2.0
+12proc-macro2 v1.0.107
+13unicode-ident v1.0.27
+12quote v1.0.47
+13proc-macro2 v1.0.107 (*)
+12serde v1.0.229 (*)
+12syn v3.0.10
+13proc-macro2 v1.0.107 (*)
+13quote v1.0.47 (*)
+13unicode-ident v1.0.27
+12winnow v1.0.5
+9zvariant v5.15.1 (*)
+8zbus-lockstep v0.5.2
+9zbus_xml v5.2.1
+10serde v1.0.229 (*)
+10winnow v1.0.5
+10zbus_names v4.3.5 (*)
+10zvariant v5.15.1 (*)
+9zvariant v5.15.1 (*)
+8zbus-lockstep-macros v0.5.2 (proc-macro)
+9proc-macro2 v1.0.107 (*)
+9quote v1.0.47 (*)
+9syn v2.0.119 (*)
+9zbus-lockstep v0.5.2
+10zbus_xml v5.2.1
+11serde v1.0.229 (*)
+11winnow v1.0.5
+11zbus_names v4.3.5 (*)
+11zvariant v5.15.1 (*)
+10zvariant v5.15.1 (*)
+9zbus_xml v5.2.1 (*)
+9zvariant v5.15.1 (*)
+8zbus_names v4.3.5 (*)
+8zvariant v5.15.1 (*)
+7phf v0.13.1
+8phf_macros v0.13.1 (proc-macro)
+9phf_generator v0.13.1
+10fastrand v2.5.0
+10phf_shared v0.13.1
+11siphasher v1.0.4
+9phf_shared v0.13.1 (*)
+9proc-macro2 v1.0.107 (*)
+9quote v1.0.47 (*)
+9syn v2.0.119 (*)
+8phf_shared v0.13.1
+9siphasher v1.0.4
+7serde v1.0.229 (*)
+7zvariant v5.15.1 (*)
+6async-channel v2.5.0 (*)
+6async-executor v1.14.1 (*)
+6async-task v4.7.1
+6atspi v0.29.0
+7atspi-common v0.13.0 (*)
+7atspi-proxies v0.13.0
+8atspi-common v0.13.0 (*)
+8serde v1.0.229 (*)
+8zbus v5.19.0 (*)
+6futures-lite v2.6.1 (*)
+6futures-util v0.3.34
+7futures-channel v0.3.34
+8futures-core v0.3.34
+8futures-sink v0.3.34
+7futures-core v0.3.34
+7futures-io v0.3.34
+7futures-macro v0.3.34 (proc-macro)
+8proc-macro2 v1.0.107 (*)
+8quote v1.0.47 (*)
+8syn v3.0.10 (*)
+7futures-sink v0.3.34
+7futures-task v0.3.34
+7memchr v2.8.3
+7pin-project-lite v0.2.17
+7slab v0.4.12
+6serde v1.0.229 (*)
+6zbus v5.19.0 (*)
+5raw-window-handle v0.6.2
+5winit v0.30.13
+6ahash v0.8.12
+7cfg-if v1.0.5
+7getrandom v0.3.4
+8cfg-if v1.0.5
+8libc v0.2.191
+7once_cell v1.21.4 (*)
+7zerocopy v0.8.63
+6bitflags v2.13.2
+6calloop v0.13.0 (*)
+6cursor-icon v1.2.0
+6dpi v0.1.2
+6libc v0.2.191
+6memmap2 v0.9.12
+7libc v0.2.191
+6raw-window-handle v0.6.2
+6rustix v0.38.44 (*)
+6sctk-adwaita v0.10.1
+7ab_glyph v0.2.32
+8ab_glyph_rasterizer v0.1.10
+8owned_ttf_parser v0.25.1
+9ttf-parser v0.25.1
+7log v0.4.35
+7memmap2 v0.9.12 (*)
+7smithay-client-toolkit v0.19.2
+8bitflags v2.13.2
+8bytemuck v1.25.2
+9bytemuck_derive v1.12.1 (proc-macro)
+10proc-macro2 v1.0.107 (*)
+10quote v1.0.47 (*)
+10syn v3.0.10 (*)
+8calloop v0.13.0 (*)
+8calloop-wayland-source v0.3.0 (*)
+8cursor-icon v1.2.0
+8libc v0.2.191
+8log v0.4.35
+8memmap2 v0.9.12 (*)
+8rustix v0.38.44 (*)
+8thiserror v1.0.69 (*)
+8wayland-backend v0.3.17 (*)
+8wayland-client v0.31.11 (*)
+8wayland-csd-frame v0.3.0
+9bitflags v2.13.2
+9cursor-icon v1.2.0
+9wayland-backend v0.3.17 (*)
+8wayland-cursor v0.31.11
+9rustix v1.1.6 (*)
+9wayland-client v0.31.11 (*)
+9xcursor v0.3.11
+8wayland-protocols v0.32.9
+9bitflags v2.13.2
+9wayland-backend v0.3.17 (*)
+9wayland-client v0.31.11 (*)
+9wayland-scanner v0.31.7 (proc-macro) (*)
+8wayland-protocols-wlr v0.3.9
+9bitflags v2.13.2
+9wayland-backend v0.3.17 (*)
+9wayland-client v0.31.11 (*)
+9wayland-protocols v0.32.9 (*)
+9wayland-scanner v0.31.7 (proc-macro) (*)
+8wayland-scanner v0.31.7 (proc-macro) (*)
+8xkbcommon v0.7.0
+9libc v0.2.191
+9memmap2 v0.8.0
+10libc v0.2.191
+9xkeysym v0.2.1
+10bytemuck v1.25.2 (*)
+8xkeysym v0.2.1 (*)
+7tiny-skia v0.11.4
+8arrayref v0.3.9
+8arrayvec v0.7.8
+8bytemuck v1.25.2 (*)
+8cfg-if v1.0.5
+8log v0.4.35
+8tiny-skia-path v0.11.4
+9arrayref v0.3.9
+9bytemuck v1.25.2 (*)
+9strict-num v0.1.1
+10float-cmp v0.9.0
+6smithay-client-toolkit v0.19.2 (*)
+6smol_str v0.2.2
+6tracing v0.1.44 (*)
+6wayland-backend v0.3.17 (*)
+6wayland-client v0.31.11 (*)
+6wayland-protocols v0.32.9 (*)
+6wayland-protocols-plasma v0.3.9
+7bitflags v2.13.2
+7wayland-backend v0.3.17 (*)
+7wayland-client v0.31.11 (*)
+7wayland-protocols v0.32.9 (*)
+7wayland-scanner v0.31.7 (proc-macro) (*)
+6xkbcommon-dl v0.4.2
+7bitflags v2.13.2
+7dlib v0.5.3 (*)
+7log v0.4.35
+7once_cell v1.21.4 (*)
+7xkeysym v0.2.1 (*)
+4arboard v3.7.0
+5log v0.4.35
+5parking_lot v0.12.5
+6lock_api v0.4.14
+7scopeguard v1.2.0
+6parking_lot_core v0.9.12
+7cfg-if v1.0.5
+7libc v0.2.191
+7smallvec v1.16.4
+5percent-encoding v2.3.2
+5wl-clipboard-rs v0.9.5
+6libc v0.2.191
+6log v0.4.35
+6os_pipe v1.2.3
+7libc v0.2.191
+6rustix v1.1.6 (*)
+6thiserror v2.0.21
+7thiserror-impl v2.0.21 (proc-macro)
+8proc-macro2 v1.0.107 (*)
+8quote v1.0.47 (*)
+8syn v3.0.10 (*)
+6tree_magic_mini v3.2.2
+7memchr v2.8.3
+7nom v8.0.0
+8memchr v2.8.3
+7petgraph v0.8.3
+8fixedbitset v0.5.9
+8hashbrown v0.15.5
+9foldhash v0.1.5
+8indexmap v2.14.2
+9equivalent v1.0.3
+9hashbrown v0.17.1
+10foldhash v0.2.0
+6wayland-backend v0.3.17 (*)
+6wayland-client v0.31.11 (*)
+6wayland-protocols v0.32.9 (*)
+6wayland-protocols-wlr v0.3.9 (*)
+5x11rb v0.13.2
+6gethostname v1.1.0
+7rustix v1.1.6 (*)
+6rustix v1.1.6 (*)
+6x11rb-protocol v0.13.2
+4bytemuck v1.25.2 (*)
+4cfg-if v1.0.5
+4futures v0.3.34
+5futures-channel v0.3.34 (*)
+5futures-core v0.3.34
+5futures-executor v0.3.34
+6futures-core v0.3.34
+6futures-task v0.3.34
+6futures-util v0.3.34 (*)
+5futures-io v0.3.34
+5futures-sink v0.3.34
+5futures-task v0.3.34
+5futures-util v0.3.34 (*)
+4i-slint-common v1.18.1
+5derive_more v2.1.1
+6derive_more-impl v2.1.1 (proc-macro)
+7convert_case v0.10.0
+8unicode-segmentation v1.13.3
+7proc-macro2 v1.0.107 (*)
+7quote v1.0.47 (*)
+7syn v2.0.119 (*)
+7unicode-xid v0.2.6
+5fontique v0.11.1
+6hashbrown v0.17.1 (*)
+6linebender_resource_handle v0.1.1
+6memmap2 v0.9.12 (*)
+6parlance v0.1.1
+6read-fonts v0.41.0
+7bytemuck v1.25.2 (*)
+7font-types v0.12.7
+8bytemuck v1.25.2 (*)
+7once_cell v1.21.4 (*)
+6smallvec v1.16.4
+6yeslogic-fontconfig-sys v6.0.1
+7dlib v0.5.3 (*)
+7once_cell v1.21.4 (*)
+5htmlparser v0.2.1
+5icu_decimal v2.4.0
+6displaydoc v0.2.7 (proc-macro)
+7proc-macro2 v1.0.107 (*)
+7quote v1.0.47 (*)
+7syn v3.0.10 (*)
+6fixed_decimal v0.7.3
+7displaydoc v0.2.7 (proc-macro) (*)
+7smallvec v1.16.4
+7writeable v0.6.4
+6icu_decimal_data v2.4.0
+6icu_locale_core v2.4.0
+7displaydoc v0.2.7 (proc-macro) (*)
+7litemap v0.8.3
+7tinystr v0.8.5
+8displaydoc v0.2.7 (proc-macro) (*)
+8zerovec v0.11.9
+9yoke v0.8.4
+10stable_deref_trait v1.2.1
+10yoke-derive v0.8.4 (proc-macro)
+11proc-macro2 v1.0.107 (*)
+11quote v1.0.47 (*)
+11syn v3.0.10 (*)
+11synstructure v0.14.0
+12proc-macro2 v1.0.107 (*)
+12quote v1.0.47 (*)
+12syn v3.0.10 (*)
+10zerofrom v0.1.8
+11zerofrom-derive v0.1.8 (proc-macro)
+12proc-macro2 v1.0.107 (*)
+12quote v1.0.47 (*)
+12syn v3.0.10 (*)
+12synstructure v0.14.0 (*)
+9zerofrom v0.1.8 (*)
+9zerovec-derive v0.11.7 (proc-macro)
+10proc-macro2 v1.0.107 (*)
+10quote v1.0.47 (*)
+10syn v3.0.10 (*)
+7writeable v0.6.4
+7zerovec v0.11.9 (*)
+6icu_locale_fallback v2.4.0
+7icu_locale_core v2.4.0 (*)
+7icu_locale_fallback_data v2.4.0
+7icu_provider v2.4.0
+8displaydoc v0.2.7 (proc-macro) (*)
+8icu_locale_core v2.4.0 (*)
+8stable_deref_trait v1.2.1
+8writeable v0.6.4
+8yoke v0.8.4 (*)
+8zerofrom v0.1.8 (*)
+8zerotrie v0.2.5
+9displaydoc v0.2.7 (proc-macro) (*)
+9yoke v0.8.4 (*)
+9zerofrom v0.1.8 (*)
+8zerovec v0.11.9 (*)
+7potential_utf v0.1.6
+8writeable v0.6.4
+8zerovec v0.11.9 (*)
+7tinystr v0.8.5 (*)
+7zerovec v0.11.9 (*)
+6icu_provider v2.4.0 (*)
+6writeable v0.6.4
+6zerovec v0.11.9 (*)
+5icu_locale_core v2.4.0 (*)
+5icu_provider v2.4.0 (*)
+5pulldown-cmark v0.13.6
+6bitflags v2.13.2
+6memchr v2.8.3
+6unicase v2.10.0
+5resvg v0.48.1
+6bytemuck v1.25.2 (*)
+6gif v0.14.2
+7color_quant v1.1.0
+7weezl v0.1.12
+6image-webp v0.2.4
+7byteorder-lite v0.1.0
+7quick-error v2.0.1
+6log v0.4.35
+6pico-args v0.5.0
+6rgb v0.8.53
+7bytemuck v1.25.2 (*)
+6svgtypes v0.16.2
+7kurbo v0.13.1
+8arrayvec v0.7.8
+8polycool v0.4.0
+9arrayvec v0.7.8
+8smallvec v1.16.4
+7siphasher v1.0.4
+6tiny-skia v0.12.0
+7arrayref v0.3.9
+7arrayvec v0.7.8
+7bytemuck v1.25.2 (*)
+7cfg-if v1.0.5
+7log v0.4.35
+7png v0.18.1
+8bitflags v2.13.2
+8crc32fast v1.5.5
+9cfg-if v1.0.5
+8fdeflate v0.3.7
+9simd-adler32 v0.3.10
+8flate2 v1.1.11
+9crc32fast v1.5.5 (*)
+9miniz_oxide v0.9.1
+10adler2 v2.0.1
+10simd-adler32 v0.3.10
+8miniz_oxide v0.8.9
+9adler2 v2.0.1
+9simd-adler32 v0.3.10
+7tiny-skia-path v0.12.0
+8arrayref v0.3.9
+8bytemuck v1.25.2 (*)
+8strict-num v0.1.1 (*)
+6usvg v0.48.1
+7base64 v0.23.1
+7data-url v0.3.2
+7flate2 v1.1.11 (*)
+7fontdb v0.24.0
+8log v0.4.35
+8slotmap v1.1.1
+8tinyvec v1.13.3
+7harfrust v0.12.0
+8bitflags v2.13.2
+8bytemuck v1.25.2 (*)
+8read-fonts v0.41.0 (*)
+8smallvec v1.16.4
+7imagesize v0.15.0
+7kurbo v0.13.1 (*)
+7log v0.4.35
+7pico-args v0.5.0
+7roxmltree v0.21.2
+8memchr v2.8.3
+7simplecss v0.2.2
+8log v0.4.35
+7siphasher v1.0.4
+7skrifa v0.44.0
+8bytemuck v1.25.2 (*)
+8read-fonts v0.41.0 (*)
+7strict-num v0.1.1 (*)
+7svgtypes v0.16.2 (*)
+7tiny-skia-path v0.12.0 (*)
+7unicode-bidi v0.3.18
+7unicode-script v0.5.9
+7unicode-vo v0.1.0
+7xmlwriter v0.1.0
+6zune-jpeg v0.5.15
+7zune-core v0.5.3
+5skrifa v0.44.0 (*)
+4i-slint-core v1.18.1
+5accesskit v0.24.1 (*)
+5bitflags v2.13.2
+5cfg-if v1.0.5
+5chrono v0.4.45
+6iana-time-zone v0.1.65
+6num-traits v0.2.19
+7libm v0.2.16
+5clru v0.6.3
+6hashbrown v0.16.1 (*)
+5const-field-offset v0.2.1 (*)
+5derive_more v2.1.1 (*)
+5euclid v0.22.14
+6num-traits v0.2.19 (*)
+5i-slint-common v1.18.1 (*)
+5i-slint-core-macros v1.18.1 (proc-macro)
+6quote v1.0.47 (*)
+6serde_json v1.0.154
+7itoa v1.0.18
+7memchr v2.8.3
+7serde_core v1.0.229
+7zmij v1.0.23
+6syn v3.0.10 (*)
+5icu_normalizer v2.4.0
+6icu_collections v2.4.0
+7displaydoc v0.2.7 (proc-macro) (*)
+7potential_utf v0.1.6 (*)
+7utf8_iter v1.1.0
+8utf_types v1.0.0
+7yoke v0.8.4 (*)
+7zerofrom v0.1.8 (*)
+7zerovec v0.11.9 (*)
+6icu_normalizer_data v2.4.0
+6icu_provider v2.4.0 (*)
+6smallvec v1.16.4
+6zerovec v0.11.9 (*)
+5image v0.25.10
+6bytemuck v1.25.2 (*)
+6byteorder-lite v0.1.0
+6moxcms v0.8.1
+7num-traits v0.2.19 (*)
+7pxfm v0.1.30
+6num-traits v0.2.19 (*)
+6png v0.18.1 (*)
+6zune-core v0.5.3
+6zune-jpeg v0.5.15 (*)
+5lyon_algorithms v1.0.22
+6lyon_path v1.0.19
+7lyon_geom v1.0.20
+8arrayvec v0.7.8
+8euclid v0.22.14 (*)
+8num-traits v0.2.19 (*)
+7num-traits v0.2.19 (*)
+6num-traits v0.2.19 (*)
+5lyon_extra v1.1.0
+6lyon_path v1.0.19 (*)
+6thiserror v2.0.21 (*)
+5lyon_geom v1.0.20 (*)
+5lyon_path v1.0.19 (*)
+5num-traits v0.2.19 (*)
+5once_cell v1.21.4 (*)
+5parley v0.11.1
+6accesskit v0.24.1 (*)
+6fontique v0.11.1 (*)
+6harfrust v0.12.0 (*)
+6hashbrown v0.17.1 (*)
+6icu_normalizer v2.4.0 (*)
+6icu_properties v2.4.0
+7displaydoc v0.2.7 (proc-macro) (*)
+7icu_collections v2.4.0 (*)
+7icu_locale_core v2.4.0 (*)
+7icu_properties_data v2.4.0
+7icu_provider v2.4.0 (*)
+7zerotrie v0.2.5 (*)
+7zerovec v0.11.9 (*)
+6icu_segmenter v2.4.0
+7icu_collections v2.4.0 (*)
+7icu_locale_fallback v2.4.0 (*)
+7icu_provider v2.4.0 (*)
+7icu_segmenter_data v2.4.0
+7potential_utf v0.1.6 (*)
+7smallvec v1.16.4
+7utf8_iter v1.1.0 (*)
+7zerotrie v0.2.5 (*)
+7zerovec v0.11.9 (*)
+6linebender_resource_handle v0.1.1
+6parlance v0.1.1
+6parley_data v0.11.1
+7icu_properties v2.4.0 (*)
+6skrifa v0.44.0 (*)
+5pin-project v1.1.13
+6pin-project-internal v1.1.13 (proc-macro)
+7proc-macro2 v1.0.107 (*)
+7quote v1.0.47 (*)
+7syn v2.0.119 (*)
+5pin-weak v1.1.0
+5portable-atomic v1.15.0 (*)
+5resvg v0.48.1 (*)
+5rgb v0.8.53 (*)
+5scopeguard v1.2.0
+5skrifa v0.44.0 (*)
+5slab v0.4.12
+5strum v0.28.0
+6strum_macros v0.28.0 (proc-macro)
+7heck v0.5.0
+7proc-macro2 v1.0.107 (*)
+7quote v1.0.47 (*)
+7syn v2.0.119 (*)
+5swash v0.2.10
+6skrifa v0.44.0 (*)
+6yazi v0.2.2
+6zeno v0.3.3
+5sys-locale v0.3.2
+5taffy v0.10.1
+6arrayvec v0.7.8
+6slotmap v1.1.1
+5unicode-linebreak v0.1.5
+5unicode-script v0.5.9
+5unicode-segmentation v1.13.3
+5vtable v0.5.1
+6const-field-offset v0.2.1 (*)
+6portable-atomic v1.15.0 (*)
+6stable_deref_trait v1.2.1
+6vtable-macro v0.5.1 (proc-macro)
+7proc-macro2 v1.0.107 (*)
+7quote v1.0.47 (*)
+7syn v3.0.10 (*)
+4i-slint-core-macros v1.18.1 (proc-macro) (*)
+4i-slint-renderer-software v1.18.1
+5bytemuck v1.25.2 (*)
+5clru v0.6.3 (*)
+5derive_more v2.1.1 (*)
+5euclid v0.22.14 (*)
+5i-slint-common v1.18.1 (*)
+5i-slint-core v1.18.1 (*)
+5lyon_path v1.0.19 (*)
+5num-traits v0.2.19 (*)
+5skrifa v0.44.0 (*)
+5swash v0.2.10 (*)
+5zeno v0.3.3
+4imgref v1.12.3
+4lyon_path v1.0.19 (*)
+4pin-weak v1.1.0
+4raw-window-handle v0.6.2
+4rgb v0.8.53 (*)
+4scoped-tls-hkt v0.1.5
+4scopeguard v1.2.0
+4softbuffer v0.4.8
+5fastrand v2.5.0
+5memmap2 v0.9.12 (*)
+5raw-window-handle v0.6.2
+5rustix v1.1.6 (*)
+5tracing v0.1.44 (*)
+5wayland-backend v0.3.17 (*)
+5wayland-client v0.31.11 (*)
+5wayland-sys v0.31.11 (*)
+4strum v0.28.0 (*)
+4webbrowser v1.2.7
+5log v0.4.35
+5url v2.5.8
+6form_urlencoded v1.2.2
+7percent-encoding v2.3.2
+6idna v1.1.0
+7idna_adapter v1.2.2
+8icu_normalizer v2.4.0 (*)
+8icu_properties v2.4.0 (*)
+7smallvec v1.16.4
+7utf8_iter v1.1.0 (*)
+6percent-encoding v2.3.2
+4winit v0.30.13 (*)
+4zbus v5.19.0 (*)
+3i-slint-core v1.18.1 (*)
+3i-slint-core-macros v1.18.1 (proc-macro) (*)
+2i-slint-common v1.18.1 (*)
+2i-slint-core v1.18.1 (*)
+2i-slint-core-macros v1.18.1 (proc-macro) (*)
+2i-slint-renderer-software v1.18.1 (*)
+2num-traits v0.2.19 (*)
+2once_cell v1.21.4 (*)
+2pin-weak v1.1.0
+2slint-macros v1.18.1 (proc-macro)
+3i-slint-compiler v1.18.1
+4annotate-snippets v0.12.18
+5anstyle v1.0.14
+5unicode-width v0.2.3
+4by_address v1.2.1
+4data-url v0.3.2
+4derive_more v2.1.1
+5derive_more-impl v2.1.1 (proc-macro) (*)
+4i-slint-common v1.18.1
+5derive_more v2.1.1 (*)
+5fontique v0.11.1
+6hashbrown v0.17.1 (*)
+6linebender_resource_handle v0.1.1
+6memmap2 v0.9.12
+7libc v0.2.191
+6parlance v0.1.1
+6read-fonts v0.41.0
+7bytemuck v1.25.2
+8bytemuck_derive v1.12.1 (proc-macro) (*)
+7font-types v0.12.7
+8bytemuck v1.25.2 (*)
+7once_cell v1.21.4
+6smallvec v1.16.4
+6yeslogic-fontconfig-sys v6.0.1
+7dlib v0.5.3
+8libloading v0.8.9
+9cfg-if v1.0.5
+7once_cell v1.21.4
+5htmlparser v0.2.1
+5icu_decimal v2.4.0
+6displaydoc v0.2.7 (proc-macro) (*)
+6fixed_decimal v0.7.3
+7displaydoc v0.2.7 (proc-macro) (*)
+7smallvec v1.16.4
+7writeable v0.6.4
+6icu_decimal_data v2.4.0
+6icu_locale_core v2.4.0
+7displaydoc v0.2.7 (proc-macro) (*)
+7litemap v0.8.3
+7tinystr v0.8.5
+8displaydoc v0.2.7 (proc-macro) (*)
+8zerovec v0.11.9
+9yoke v0.8.4
+10stable_deref_trait v1.2.1
+10yoke-derive v0.8.4 (proc-macro) (*)
+10zerofrom v0.1.8
+11zerofrom-derive v0.1.8 (proc-macro) (*)
+9zerofrom v0.1.8 (*)
+9zerovec-derive v0.11.7 (proc-macro) (*)
+7writeable v0.6.4
+7zerovec v0.11.9 (*)
+6icu_locale_fallback v2.4.0
+7icu_locale_core v2.4.0 (*)
+7icu_locale_fallback_data v2.4.0
+7icu_provider v2.4.0
+8displaydoc v0.2.7 (proc-macro) (*)
+8icu_locale_core v2.4.0 (*)
+8stable_deref_trait v1.2.1
+8writeable v0.6.4
+8yoke v0.8.4 (*)
+8zerofrom v0.1.8 (*)
+8zerotrie v0.2.5
+9displaydoc v0.2.7 (proc-macro) (*)
+9yoke v0.8.4 (*)
+9zerofrom v0.1.8 (*)
+8zerovec v0.11.9 (*)
+7potential_utf v0.1.6
+8writeable v0.6.4
+8zerovec v0.11.9 (*)
+7tinystr v0.8.5 (*)
+7zerovec v0.11.9 (*)
+6icu_provider v2.4.0 (*)
+6writeable v0.6.4
+6zerovec v0.11.9 (*)
+5icu_locale_core v2.4.0 (*)
+5icu_provider v2.4.0 (*)
+5pulldown-cmark v0.13.6
+6bitflags v2.13.2
+6memchr v2.8.3
+6unicase v2.10.0
+5resvg v0.48.1
+6bytemuck v1.25.2 (*)
+6gif v0.14.2
+7color_quant v1.1.0
+7weezl v0.1.12
+6image-webp v0.2.4
+7byteorder-lite v0.1.0
+7quick-error v2.0.1
+6log v0.4.35
+6pico-args v0.5.0
+6rgb v0.8.53
+7bytemuck v1.25.2 (*)
+6svgtypes v0.16.2
+7kurbo v0.13.1
+8arrayvec v0.7.8
+8polycool v0.4.0
+9arrayvec v0.7.8
+8smallvec v1.16.4
+7siphasher v1.0.4
+6tiny-skia v0.12.0
+7arrayref v0.3.9
+7arrayvec v0.7.8
+7bytemuck v1.25.2 (*)
+7cfg-if v1.0.5
+7log v0.4.35
+7png v0.18.1
+8bitflags v2.13.2
+8crc32fast v1.5.5
+9cfg-if v1.0.5
+8fdeflate v0.3.7
+9simd-adler32 v0.3.10
+8flate2 v1.1.11
+9crc32fast v1.5.5 (*)
+9miniz_oxide v0.9.1
+10adler2 v2.0.1
+10simd-adler32 v0.3.10
+8miniz_oxide v0.8.9
+9adler2 v2.0.1
+9simd-adler32 v0.3.10
+7tiny-skia-path v0.12.0
+8arrayref v0.3.9
+8bytemuck v1.25.2 (*)
+8strict-num v0.1.1
+9float-cmp v0.9.0
+6usvg v0.48.1
+7base64 v0.23.1
+7data-url v0.3.2
+7flate2 v1.1.11 (*)
+7fontdb v0.24.0
+8log v0.4.35
+8slotmap v1.1.1
+8tinyvec v1.13.3
+7harfrust v0.12.0
+8bitflags v2.13.2
+8bytemuck v1.25.2 (*)
+8read-fonts v0.41.0 (*)
+8smallvec v1.16.4
+7imagesize v0.15.0
+7kurbo v0.13.1 (*)
+7log v0.4.35
+7pico-args v0.5.0
+7roxmltree v0.21.2
+8memchr v2.8.3
+7simplecss v0.2.2
+8log v0.4.35
+7siphasher v1.0.4
+7skrifa v0.44.0
+8bytemuck v1.25.2 (*)
+8read-fonts v0.41.0 (*)
+7strict-num v0.1.1 (*)
+7svgtypes v0.16.2 (*)
+7tiny-skia-path v0.12.0 (*)
+7unicode-bidi v0.3.18
+7unicode-script v0.5.9
+7unicode-vo v0.1.0
+7xmlwriter v0.1.0
+6zune-jpeg v0.5.15
+7zune-core v0.5.3
+5skrifa v0.44.0 (*)
+4icu_normalizer v2.4.0
+5icu_collections v2.4.0
+6displaydoc v0.2.7 (proc-macro) (*)
+6potential_utf v0.1.6 (*)
+6utf8_iter v1.1.0
+7utf_types v1.0.0
+6yoke v0.8.4 (*)
+6zerofrom v0.1.8 (*)
+6zerovec v0.11.9 (*)
+5icu_normalizer_data v2.4.0
+5icu_provider v2.4.0 (*)
+5smallvec v1.16.4
+5zerovec v0.11.9 (*)
+4icu_properties v2.4.0
+5displaydoc v0.2.7 (proc-macro) (*)
+5icu_collections v2.4.0 (*)
+5icu_locale_core v2.4.0 (*)
+5icu_properties_data v2.4.0
+5icu_provider v2.4.0 (*)
+5zerotrie v0.2.5 (*)
+5zerovec v0.11.9 (*)
+4image v0.25.10
+5bytemuck v1.25.2 (*)
+5byteorder-lite v0.1.0
+5moxcms v0.8.1
+6num-traits v0.2.19
+7libm v0.2.16
+6pxfm v0.1.30
+5num-traits v0.2.19 (*)
+5png v0.18.1 (*)
+5zune-core v0.5.3
+5zune-jpeg v0.5.15 (*)
+4indexmap v2.14.2 (*)
+4itertools v0.15.0
+5either v1.19.0
+4lyon_extra v1.1.0
+5lyon_path v1.0.19
+6lyon_geom v1.0.20
+7arrayvec v0.7.8
+7euclid v0.22.14
+8num-traits v0.2.19 (*)
+7num-traits v0.2.19 (*)
+6num-traits v0.2.19 (*)
+5thiserror v2.0.21
+6thiserror-impl v2.0.21 (proc-macro) (*)
+4lyon_path v1.0.19 (*)
+4num_enum v0.7.6
+5num_enum_derive v0.7.6 (proc-macro)
+6proc-macro-crate v3.5.0 (*)
+6proc-macro2 v1.0.107 (*)
+6quote v1.0.47 (*)
+6syn v2.0.119 (*)
+5rustversion v1.0.23 (proc-macro)
+4proc-macro2 v1.0.107 (*)
+4quote v1.0.47 (*)
+4rayon v1.12.0
+5either v1.19.0
+5rayon-core v1.13.0
+6crossbeam-deque v0.8.8
+7crossbeam-epoch v0.9.21
+8crossbeam-utils v0.8.23
+7crossbeam-utils v0.8.23
+6crossbeam-utils v0.8.23
+4resvg v0.48.1 (*)
+4rowan v0.17.0
+5countme v3.0.1
+5hashbrown v0.14.5
+5memoffset v0.9.1
+5rustc-hash v1.1.0
+5text-size v1.1.1
+4rspolib v0.1.2
+5lazy_static v1.5.1
+5natord v1.0.9
+5snafu v0.8.9
+6snafu-derive v0.8.9 (proc-macro)
+7heck v0.5.0
+7proc-macro2 v1.0.107 (*)
+7quote v1.0.47 (*)
+7syn v2.0.119 (*)
+5unicode-linebreak v0.1.5
+5unicode-width v0.2.3
+4skrifa v0.44.0 (*)
+4smol_str v0.3.7
+4strum v0.28.0
+5strum_macros v0.28.0 (proc-macro) (*)
+4swash v0.2.10
+5skrifa v0.44.0 (*)
+5yazi v0.2.2
+5zeno v0.3.3
+4typed-index-collections v3.5.0
+4unicode-segmentation v1.13.3
+4url v2.5.8
+5form_urlencoded v1.2.2
+6percent-encoding v2.3.2
+5idna v1.1.0
+6idna_adapter v1.2.2
+7icu_normalizer v2.4.0 (*)
+7icu_properties v2.4.0 (*)
+6smallvec v1.16.4
+6utf8_iter v1.1.0 (*)
+5percent-encoding v2.3.2
+3proc-macro2 v1.0.107 (*)
+3quote v1.0.47 (*)
+3spin_on v0.1.1
+4pin-utils v0.1.1
+2unicode-segmentation v1.13.3
+2vtable v0.5.1 (*)
+1smithay-client-toolkit v0.19.2 (*)
+1wayland-client v0.31.11 (*)
+1wayland-protocols v0.32.9 (*)
+1xkeysym v0.2.1 (*)
+
+0m0-panel v0.1.0 (/data2/linuxrui/crates/m0-panel)
+1config-core v0.1.0 (/data2/linuxrui/crates/config-core) (*)
+1desktop-entry v0.1.0 (/data2/linuxrui/crates/desktop-entry)
+1launch-core v0.1.0 (/data2/linuxrui/crates/launch-core)
+1smithay-client-toolkit v0.19.2 (*)
+1wayland-client v0.31.11 (*)
+1wayland-protocols v0.32.9 (*)
+1wayland-protocols-wlr v0.3.9 (*)
+1zbus v5.19.0 (*)
+
+0m0-prototype v0.1.0 (/data2/linuxrui/crates/m0-prototype)
+1desktop-entry v0.1.0 (/data2/linuxrui/crates/desktop-entry)
+1launch-core v0.1.0 (/data2/linuxrui/crates/launch-core)
+1slint v1.18.1 (*)
+1wayland-probe v0.1.0 (/data2/linuxrui/crates/wayland-probe)
+2serde v1.0.229 (*)
+2serde_json v1.0.154
+3itoa v1.0.18
+3memchr v2.8.3
+3serde_core v1.0.229
+3zmij v1.0.23
+2wayland-client v0.31.11 (*)
+2wayland-protocols v0.32.9 (*)
+2wayland-protocols-wlr v0.3.9 (*)
+
+0m0-settings v0.1.0 (/data2/linuxrui/crates/m0-settings)
+1config-core v0.1.0 (/data2/linuxrui/crates/config-core) (*)
+1icu_locale_core v2.4.0 (*)
+1icu_locale_fallback v2.4.0 (*)
+1smithay-client-toolkit v0.19.2 (*)
+1sys-locale v0.3.2
+1text-core v0.1.0 (/data2/linuxrui/crates/text-core)
+2ab_glyph v0.2.32 (*)
+2ab_glyph_rasterizer v0.1.10
+2fontdb v0.24.0 (*)
+1wayland-client v0.31.11 (*)
+1wayland-probe v0.1.0 (/data2/linuxrui/crates/wayland-probe) (*)
+1zbus v5.19.0 (*)
+
+0text-core v0.1.0 (/data2/linuxrui/crates/text-core) (*)
+
+0wayland-probe v0.1.0 (/data2/linuxrui/crates/wayland-probe) (*)

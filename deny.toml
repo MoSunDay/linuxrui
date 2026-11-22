@@ -1,0 +1,70 @@
+# cargo-deny policy (T6.7) — CI verdict source, plan §10.2.
+# Ground truth for the allow-list: docs/sbom/licenses.txt (Cargo.lock
+# x86_64-unknown-linux-gnu join, 540 packages incl. 9 workspace crates).
+# Run: cargo-deny --config deny.toml check --hide-inclusion-graph bans licenses sources
+#      (advisories runs separately via cargo-audit; 0.22 build has no --disable colour)
+
+[graph]
+# Scope to the release target: target-gated deps (UEFI/wasm/windows-only,
+# e.g. r-efi consumers) drop out of the graph instead of being banned.
+targets = ["x86_64-unknown-linux-gnu"]
+all-features = false
+
+[advisories]
+version = 2
+yanked = "deny"
+# Same three upstream-pinned advisories as .cargo/audit.toml (triage:
+# docs/verification/2026-11-22-t67-supply-chain.md). url RUSTSEC-2026-0592
+# was FIXED by the 2.5.8 -> 2.5.9 lock bump, not ignored.
+ignore = [
+  "RUSTSEC-2026-0195",
+  "RUSTSEC-2026-0194",
+  "RUSTSEC-2026-0186",
+]
+
+[licenses]
+version = 2
+confidence-threshold = 0.93
+unused-allowed-license = "warn"
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",   # 7 crates, OR-branch with Apache-2.0
+  "Unicode-3.0",                      # unicode-ident family (AND-combined)
+  "Zlib",
+  "BSD-3-Clause",
+  "BSD-2-Clause",
+  "Unlicense",                        # OR-branch with MIT
+  "BSL-1.0",                          # 2 crates
+  "ISC",                              # 1 crate
+  "CC0-1.0",                          # imgref, OR-branch with Apache-2.0
+  "0BSD",                             # OR-branch
+  # Slint 1.18.1 triple license (13 crates): GPL-3.0-only OR
+  # LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0.
+  # The project elects the royalty-free branch — see NOTICE and
+  # docs/adr/0012-slint-license-election.md. GPL-3.0-only is NOT allowed.
+  "LicenseRef-Slint-Royalty-free-2.0",
+  # r-efi 5.3.0/6.0.0 are "MIT OR Apache-2.0 OR LGPL-2.1-or-later" and the
+  # MIT branch satisfies them; kept allowed for the disclosure record in
+  # case graph scoping ever drops them from a target set.
+  "LGPL-2.1-or-later",
+]
+
+[bans]
+multiple-versions = "warn"
+# NOTE: cargo-deny 0.22 flags workspace-internal path deps without a
+# version field (e.g. `desktop-entry = { path = "../desktop-entry" }`)
+# as wildcards. Those are workspace-pinned, not registry `*` deps; the
+# release binaries were built from the audited commit, so adding version
+# fields post-build would break the source<->binary trail — queued for
+# the next iteration instead. Registry wildcards still surface here.
+wildcards = "warn"
+highlight = "all"
+deny = []
+skip = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
