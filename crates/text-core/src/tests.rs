@@ -42,7 +42,12 @@ fn latin_digits_16px_have_width_and_ink() {
     // wide one at the same px.
     let i = shape_paths(&[path], "i", 16);
     let w = shape_paths(&[path], "W", 16);
-    assert!(i.width_px < w.width_px, "i={} not < W={}", i.width_px, w.width_px);
+    assert!(
+        i.width_px < w.width_px,
+        "i={} not < W={}",
+        i.width_px,
+        w.width_px
+    );
 }
 
 #[test]
@@ -62,7 +67,10 @@ fn cjk_settings_renders_dense_glyphs() {
             g.h
         );
     }
-    assert!(shaped.width_px > 20, "two CJK glyphs at 16px are ~32px wide");
+    assert!(
+        shaped.width_px > 20,
+        "two CJK glyphs at 16px are ~32px wide"
+    );
 }
 
 #[test]
@@ -111,14 +119,21 @@ fn missing_char_yields_visible_tofu_box() {
     let g = &shaped.glyphs[0];
     assert!(g.w > 0 && g.h > 0, "tofu box must be visible");
     assert!(g.ink_pixels() > 0, "tofu box must have ink");
-    assert_eq!(g.coverage.len(), (g.w * g.h) as usize, "row-major w*h buffer");
+    assert_eq!(
+        g.coverage.len(),
+        (g.w * g.h) as usize,
+        "row-major w*h buffer"
+    );
 }
 
 #[test]
 fn empty_and_whitespace_text_never_panic() {
     let paths: Vec<&Path> = cjk_path().into_iter().collect();
     let empty = shape_paths(&paths, "", 16);
-    assert_eq!((empty.width_px, empty.height_px, empty.ascent_px), (0, 0, 0));
+    assert_eq!(
+        (empty.width_px, empty.height_px, empty.ascent_px),
+        (0, 0, 0)
+    );
     assert!(empty.glyphs.is_empty());
 
     let ws = shape_paths(&paths, "   ", 16);

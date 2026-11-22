@@ -2431,6 +2431,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "m0-settings"
+version = "0.1.0"
+dependencies = [
+ "config-core",
+ "icu_locale_core",
+ "icu_locale_fallback",
+ "smithay-client-toolkit",
+ "sys-locale",
+ "text-core",
+ "wayland-client",
+ "zbus",
+]
+
+[[package]]
 name = "memchr"
 version = "2.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

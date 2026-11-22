@@ -1,0 +1,5 @@
+m0-settings: SETTINGS_SINGLETON_DEGRADED name=org.m0.Settings reason=no-session-bus
+m0-settings: SETTINGS_START lang=zh-cn fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: SETTINGS_READY
+已杀死

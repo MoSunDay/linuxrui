@@ -1,0 +1,9 @@
+m0-settings: SETTINGS_SINGLETON_OWNER name=org.m0.Settings
+m0-settings: SETTINGS_START lang=en fonts=2
+m0-settings: CONFIG_FALLBACK kind=missing
+m0-settings: INJECT_PLAN keys=4 sleep=0.30s delay_ms=800
+m0-settings: SETTINGS_READY
+m0-settings: SETTINGS_FOCUS row=1
+m0-settings: SETTINGS_FOCUS row=2
+m0-settings: SETTINGS_EDIT row=position value=bottom
+m0-settings: SETTINGS_QUIT

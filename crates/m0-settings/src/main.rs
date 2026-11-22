@@ -1,0 +1,337 @@
+//! m0-settings — the T5.4 settings application.
+//!
+//! An xdg-shell toplevel window, software-rendered through text-core
+//! (no slint): localized rows (en / zh_CN) edit the frozen schema-v2
+//! config, saving it atomically via config-core. One window per session,
+//! enforced by the `org.m0.Settings` dbus name claimed before the window
+//! maps (ADR 0007). Apply-to-panel is T5.5; here a save is a token line
+//! only. Keys come from wl_keyboard or the `--inject-keys` test hook;
+//! both feed the same pure reducer (`model.rs`).
+
+use std::env;
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use smithay_client_toolkit::reexports::client::globals::registry_queue_init;
+use text_core::FontStack;
+use wayland_client::Connection;
+
+mod apply;
+mod input;
+mod messages;
+mod model;
+#[cfg(test)]
+mod model_tests;
+mod seat;
+mod singleton;
+mod view;
+#[cfg(test)]
+mod view_tests;
+mod window;
+
+use config_core::Config;
+use model::{Edits, Effect};
+use window::App;
+
+/// Housekeeping cadence (dispatch + injection + repaint gate).
+const TICK: Duration = Duration::from_millis(50);
+
+const HELP_TEXT: &str = "m0-settings - settings window for the M0 desktop prototype (T5.4)
+
+Usage: m0-settings [--lang LANG] [--inject-keys SPEC] [--inject-delay-ms N]
+
+Maps an xdg-shell toplevel (480x420, app_id m0-settings) listing the
+editable schema-v2 settings rows: theme, panel height (Left/Right ±4 px,
+clamped 24..96), panel position (top/bottom), 12-hour clock, animations,
+then Save and Quit rows. Enter/Space activates a row, Up/Down/Tab move
+focus, Esc quits. The display language follows $M0_LANG / the OS locale
+(en, zh_CN); CJK renders through the system Noto CJK font when present.
+Saving is atomic (config-core) and logs SETTINGS_SAVE_OK only — config
+content is never logged. The apply-to-panel loop is a later task.
+
+Only one settings window may exist per session: the process claims
+org.m0.Settings on the session bus before mapping; a second instance
+logs SETTINGS_SINGLETON_EXIT and exits 0. Without a session bus the
+singleton degrades (SETTINGS_SINGLETON_DEGRADED) and the window still
+opens.
+
+--lang LANG           override the display language (zh*/en*, same
+                      parsing as $M0_LANG)
+--inject-keys SPEC    test-only: comma-separated key names with bare
+                      fractional sleeps, e.g. Down,Down,Enter,0.3,Escape
+--inject-delay-ms N   delay before the first injected key (default 800)
+";
+
+/// Options collected from the CLI.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Cli {
+    lang: Option<String>,
+    inject_keys: String,
+    inject_delay_ms: u64,
+}
+
+fn parse_args(args: &[String]) -> Result<Cli, String> {
+    let mut cli = Cli {
+        lang: None,
+        inject_keys: String::new(),
+        inject_delay_ms: 800,
+    };
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
+        match arg.as_str() {
+            "--help" | "-h" => return Err(String::new()),
+            "--lang" => {
+                let value = it.next().ok_or("--lang needs a value")?;
+                cli.lang = Some(value.to_string());
+            }
+            "--inject-keys" => {
+                let value = it.next().ok_or("--inject-keys needs a value")?;
+                // Validate immediately; a typo'd script wastes a harness cycle.
+                input::parse_inject_spec(value)?;
+                cli.inject_keys = value.to_string();
+            }
+            "--inject-delay-ms" => {
+                let value = it.next().ok_or("--inject-delay-ms needs a value")?;
+                cli.inject_delay_ms = value
+                    .parse()
+                    .map_err(|_| format!("bad --inject-delay-ms '{value}'"))?;
+            }
+            other => return Err(format!("unexpected argument '{other}'; try --help")),
+        }
+    }
+    Ok(cli)
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = env::args().skip(1).collect();
+    let cli = match parse_args(&args) {
+        Ok(cli) => cli,
+        Err(detail) if detail.is_empty() => {
+            print!("{HELP_TEXT}");
+            return ExitCode::SUCCESS;
+        }
+        Err(detail) => {
+            eprintln!("m0-settings: {detail}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    // Singleton claim BEFORE the window maps (ADR 0007 pattern): a taken
+    // name means another settings window is already serving the session.
+    let _name_guard = match singleton::claim() {
+        singleton::Claim::Owner(conn) => {
+            eprintln!(
+                "m0-settings: SETTINGS_SINGLETON_OWNER name={}",
+                singleton::WELL_KNOWN_NAME
+            );
+            Some(conn)
+        }
+        singleton::Claim::AlreadyOwned => {
+            eprintln!(
+                "m0-settings: SETTINGS_SINGLETON_EXIT name={}",
+                singleton::WELL_KNOWN_NAME
+            );
+            return ExitCode::SUCCESS;
+        }
+        singleton::Claim::Degraded(reason) => {
+            eprintln!(
+                "m0-settings: SETTINGS_SINGLETON_DEGRADED name={} reason={}",
+                singleton::WELL_KNOWN_NAME,
+                reason.token()
+            );
+            None
+        }
+    };
+
+    let lang = cli
+        .lang
+        .as_deref()
+        .and_then(messages::lang_from_override)
+        .unwrap_or_else(messages::detect_lang);
+    let font_paths = view::pick_fonts(&text_core::system_font_dirs());
+    eprintln!(
+        "m0-settings: SETTINGS_START lang={} fonts={}",
+        messages::lang_token(lang),
+        font_paths.len()
+    );
+    let font_refs = font_paths.iter().map(|p| p.as_path()).collect::<Vec<_>>();
+    let fonts = FontStack::from_paths(&font_refs);
+
+    let (base, save_path) = load_config();
+    match run_window(&cli, lang, &fonts, &base, save_path) {
+        Ok(code) => ExitCode::from(code as u8),
+        Err(detail) => {
+            eprintln!("m0-settings: {detail}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Resolve the startup config (same tokens as m0-panel): `$M0_CONFIG`,
+/// else the XDG location. Exactly one `CONFIG_*` line; any failure
+/// degrades to defaults. The path is kept for Save (T5.5 keeps this
+/// seam). Log lines never carry config content.
+fn load_config() -> (Config, Option<PathBuf>) {
+    let Some(path) = config_core::io::default_path() else {
+        eprintln!("m0-settings: CONFIG_FALLBACK kind=missing");
+        return (Config::default(), None);
+    };
+    if !path.is_file() {
+        eprintln!("m0-settings: CONFIG_FALLBACK kind=missing");
+        return (Config::default(), Some(path));
+    }
+    match config_core::io::load(&path) {
+        Ok(cfg) => {
+            eprintln!(
+                "m0-settings: CONFIG_LOADED path={} theme={}",
+                path.display(),
+                model::theme_token(cfg.appearance.theme)
+            );
+            (cfg, Some(path))
+        }
+        Err(e) => {
+            eprintln!("m0-settings: CONFIG_FALLBACK kind={}", e.fallback_kind());
+            (Config::default(), Some(path))
+        }
+    }
+}
+
+/// Execute a Save effect: overlay the edits on the loaded base and
+/// persist atomically (apply.rs logs the SETTINGS_SAVE_* token).
+fn do_save(save_path: &Option<PathBuf>, base: &Config, edits: &Edits) {
+    match save_path {
+        Some(path) => {
+            let cfg = apply::edits_to_config(base, edits);
+            let _ = apply::save_config(path, &cfg);
+        }
+        None => eprintln!("m0-settings: SETTINGS_SAVE_ERR kind=no-path"),
+    }
+}
+
+/// Connect, map the toplevel, run the dispatch loop; returns the exit code.
+fn run_window(
+    cli: &Cli,
+    lang: messages::Lang,
+    fonts: &FontStack,
+    base: &Config,
+    save_path: Option<PathBuf>,
+) -> Result<i32, String> {
+    let conn = Connection::connect_to_env()
+        .map_err(|e| format!("could not connect to a Wayland compositor ({e})"))?;
+    let (globals, mut event_queue) =
+        registry_queue_init::<App>(&conn).map_err(|e| format!("registry: {e}"))?;
+    let qh = event_queue.handle();
+    let mut app = App::new(conn.clone(), &globals, &qh, view::WINDOW_W, view::WINDOW_H)?;
+
+    if !cli.inject_keys.is_empty() {
+        // Already validated in parse_args; log the plan for harness timing.
+        let steps = input::parse_inject_spec(&cli.inject_keys).expect("validated");
+        let keys = steps
+            .iter()
+            .filter(|s| matches!(s, input::InjectStep::Key(_)))
+            .count();
+        eprintln!(
+            "m0-settings: INJECT_PLAN keys={keys} sleep={:.2}s delay_ms={}",
+            input::total_sleep(&steps),
+            cli.inject_delay_ms
+        );
+    }
+
+    let mut model = model::from_config(base);
+    let mut injector: Option<input::Injector> = None;
+    loop {
+        if let Some(code) = app.quit {
+            return Ok(code);
+        }
+        if app.closed {
+            return Ok(0);
+        }
+        // Roundtrip per tick: dispatch configures/releases + sync (the
+        // dispatch_pending-only loop starves events — T2.3 finding).
+        event_queue
+            .roundtrip(&mut app)
+            .map_err(|e| format!("roundtrip failed ({e})"))?;
+        app.apply_pending();
+
+        if app.configured && app.dirty && app.buffer_free() {
+            let first = app.draw(&model, lang, fonts, &qh)?;
+            app.dirty = false;
+            if first {
+                eprintln!("m0-settings: SETTINGS_READY");
+            }
+        }
+
+        // Injection starts after the first committed frame, through the
+        // same key queue wl_keyboard fills.
+        if let Some(origin) = app.first_frame {
+            if injector.is_none() && !cli.inject_keys.is_empty() {
+                injector = Some(input::Injector::from_spec(
+                    &cli.inject_keys,
+                    cli.inject_delay_ms,
+                    origin,
+                )?);
+            }
+        }
+        if let Some(sched) = injector.as_mut() {
+            let due = sched.poll(Instant::now());
+            app.key_queue.extend(due);
+        }
+
+        for key in app.take_keys() {
+            let (next, effects) = model::key_action(&model, key);
+            model = next;
+            app.dirty = true;
+            for effect in effects {
+                match effect {
+                    Effect::Token(token) => eprintln!("m0-settings: {token}"),
+                    Effect::Save => do_save(&save_path, base, &model.edits),
+                    Effect::Quit => app.request_quit(0),
+                }
+            }
+        }
+        thread::sleep(TICK);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn arg(v: &[&str]) -> Result<Cli, String> {
+        let owned: Vec<String> = v.iter().map(|s| s.to_string()).collect();
+        parse_args(&owned)
+    }
+
+    #[test]
+    fn defaults_and_help() {
+        let cli = arg(&[]).expect("empty args");
+        assert_eq!(
+            cli,
+            Cli {
+                lang: None,
+                inject_keys: String::new(),
+                inject_delay_ms: 800
+            }
+        );
+        assert_eq!(arg(&["--help"]), Err(String::new()));
+        assert!(arg(&["--wat"]).is_err());
+    }
+
+    #[test]
+    fn lang_and_delay_flags_parse() {
+        let cli = arg(&["--lang", "zh-CN", "--inject-delay-ms", "400"]).expect("valid");
+        assert_eq!(cli.lang.as_deref(), Some("zh-CN"));
+        assert_eq!(cli.inject_delay_ms, 400);
+        assert!(arg(&["--lang"]).is_err(), "missing value");
+        assert!(arg(&["--inject-delay-ms", "fast"]).is_err(), "non-numeric");
+    }
+
+    #[test]
+    fn inject_spec_validated_at_parse_time() {
+        assert!(arg(&["--inject-keys", "Down,0.3,Escape"]).is_ok());
+        assert!(arg(&["--inject-keys", "Sideways"]).is_err());
+        assert!(arg(&["--inject-keys"]).is_err(), "missing value");
+    }
+}

@@ -12,6 +12,7 @@ members = [
     "crates/m0-panel",
     "crates/m0-launcher",
     "crates/text-core",
+    "crates/m0-settings",
 ]
 
 [workspace.package]
@@ -44,6 +45,15 @@ wayland-protocols-wlr = { version = "0.3", default-features = false }
 fontdb = { version = "=0.24.0", default-features = false, features = ["std"] }
 ab_glyph = "=0.2.32"
 ab_glyph_rasterizer = "=0.1.10"
+
+# T5.4 settings i18n: OS locale discovery + the ICU4X UTS#35 fallback chain
+# (compiled_data ships the likely-subtags/parents tables; "std" on top of
+# the default features). icu_locale_core parses BCP-47 tags and provides
+# DataLocale. Exact pins; all three are already in the offline vendor
+# snapshot (pulled in transitively by earlier icu users of the lock).
+sys-locale = "=0.3.2"
+icu_locale_fallback = { version = "=2.4.0", features = ["std"] }
+icu_locale_core = "=2.4.0"
 
 # UI baseline for M0. Exact pin + Wayland-only winit backend + software renderer;
 # accessibility stays on; femtovg/Skia/wgpu/system-tray and the winit X11 backend stay

@@ -1,0 +1,26 @@
+[package]
+name = "m0-settings"
+description = "T5.4 settings app: xdg-shell toplevel, self-drawn text-core UI, i18n (en/zh_CN), dbus-name session singleton, schema-v2 config editing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+# T5.4 edits the frozen schema-v2 config (config-core) and renders text
+# through the T5.3 pure-Rust stack (text-core) — no slint in this crate.
+config-core = { path = "../config-core" }
+text-core = { path = "../text-core" }
+# Same sctk flags as m0-launcher (xkbcommon for wl_keyboard translation);
+# wayland-client stays client-only without default features.
+smithay-client-toolkit = { version = "=0.19.2", default-features = false, features = [
+    "xkbcommon",
+] }
+wayland-client = { workspace = true, default-features = false }
+# ADR 0007 dbus-name singleton: unlike m0-launcher (optional, M1 budget),
+# the settings window is core UX, so zbus is default-on here like m0-panel.
+zbus = { workspace = true }
+# i18n detection + UTS#35 fallback chain (see workspace pins).
+sys-locale = { workspace = true }
+icu_locale_fallback = { workspace = true }
+icu_locale_core = { workspace = true }

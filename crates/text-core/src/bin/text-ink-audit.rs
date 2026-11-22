@@ -93,7 +93,10 @@ fn main() -> ExitCode {
 
     println!(
         "TEXT_INK width={} height={} glyphs={} ink={}",
-        w, h, shaped.glyphs.len(), ink
+        w,
+        h,
+        shaped.glyphs.len(),
+        ink
     );
     ExitCode::SUCCESS
 }

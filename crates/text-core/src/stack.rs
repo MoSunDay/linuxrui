@@ -36,10 +36,7 @@ fn load_face(data: Arc<Vec<u8>>, index: u32) -> Option<LoadedFace> {
     let static_bytes: &'static [u8] =
         unsafe { std::slice::from_raw_parts(bytes.as_ptr(), bytes.len()) };
     let font = FontRef::try_from_slice_and_index(static_bytes, index).ok()?;
-    Some(LoadedFace {
-        font,
-        _data: data,
-    })
+    Some(LoadedFace { font, _data: data })
 }
 
 /// An ordered fallback chain of font faces (see crate docs).
@@ -110,10 +107,7 @@ impl FontStack {
                     (-scaled.descent()).round() as i32,
                 )
             }
-            None => (
-                (px_f * 0.8).round() as i32,
-                (px_f * 0.2).round() as i32,
-            ),
+            None => ((px_f * 0.8).round() as i32, (px_f * 0.2).round() as i32),
         };
         let baseline = ascent_px as f32;
 
@@ -123,7 +117,7 @@ impl FontStack {
             // First face with a non-.notdef glyph for this char wins.
             let hit = self.faces.iter().find_map(|face| {
                 let id = face.font.glyph_id(ch);
-                (id.0 != 0).then(|| (&face.font, id))
+                (id.0 != 0).then_some((&face.font, id))
             });
             match hit {
                 Some((font, id)) => {
@@ -175,7 +169,12 @@ fn rasterize(
     // minimum recentres everything into the bitmap.
     let offset_x = pen_x - bounds.min.x;
     let offset_y = baseline - bounds.min.y;
-    let map = |x: f32, y: f32| point(x * factor.horizontal + offset_x, -y * factor.vertical + offset_y);
+    let map = |x: f32, y: f32| {
+        point(
+            x * factor.horizontal + offset_x,
+            -y * factor.vertical + offset_y,
+        )
+    };
 
     let mut rasterizer = Rasterizer::new(w, h);
     for curve in &outline.curves {

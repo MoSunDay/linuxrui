@@ -1,0 +1,24 @@
+schema_version = 2
+
+[appearance]
+theme = "dark"
+icon_theme = "hicolor"
+
+[animation]
+enable_animations = true
+max_duration_ms = 150
+
+[clock]
+hour12 = false
+timezone = ""
+
+[panel]
+position = "top"
+height_px = 60
+modules = ["clock"]
+
+[launcher]
+remember_search_history = false
+
+[notification.privacy]
+show_body = true
