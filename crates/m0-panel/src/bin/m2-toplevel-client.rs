@@ -139,7 +139,7 @@ impl Dispatch<XdgToplevel, ()> for Client {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        if matches!(event, xdg_toplevel::Event::Close { .. }) {
+        if matches!(event, xdg_toplevel::Event::Close) {
             state.running = false;
         }
     }

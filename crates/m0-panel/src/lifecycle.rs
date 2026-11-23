@@ -334,6 +334,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "Duration comparison is not const-evaluable"
+    )]
     fn constants_stay_coherent() {
         assert!(GRACE_PERIOD >= TICK_MAX * 4, "grace must span several ticks");
         assert!(REACTIVATE_CAP >= REACTIVATE_BASE);

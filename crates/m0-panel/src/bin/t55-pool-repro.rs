@@ -91,7 +91,7 @@ fn main() {
     let mut bufs = Vec::new();
     for slot in 0..2 {
         bufs.push(pool.create_buffer(
-            (slot * 1280 * 42 * 4) as i32,
+            slot * 1280 * 42 * 4,
             1280,
             42,
             5120,

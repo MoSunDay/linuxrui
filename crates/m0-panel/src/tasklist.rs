@@ -182,6 +182,9 @@ pub struct TasklistState {
     model: ToplevelModel,
     #[allow(dead_code, reason = "kept alive for the object lifetime; stop() is M3 scope")]
     manager: Option<ZwlrForeignToplevelManagerV1>,
+    // Read by the dispatch callbacks below (trait impls the dead-code
+    // lint cannot see through, same as `manager`).
+    #[allow(dead_code, reason = "kept alive for the handle's lifetime")]
     handles: HashMap<ObjectId, (u64, ZwlrForeignToplevelHandleV1)>,
     /// Log lines the main loop drains once per tick.
     pending: Vec<String>,
@@ -235,6 +238,9 @@ impl TasklistState {
         std::mem::take(&mut self.pending)
     }
 
+    // Both callbacks run from the Dispatch impls below; the dead-code
+    // lint cannot see through the trait-object call sites.
+    #[allow(dead_code)]
     fn on_manager_event(&mut self, _mgr: &ZwlrForeignToplevelManagerV1, event: MgrEvent) {
         match event {
             MgrEvent::Toplevel { toplevel } => {
@@ -253,6 +259,7 @@ impl TasklistState {
         }
     }
 
+    #[allow(dead_code)]
     fn on_handle_event(&mut self, handle: &ZwlrForeignToplevelHandleV1, event: HandleEvent) {
         let Some(id) = self.handles.get(&handle.id()).map(|(id, _)| *id) else {
             return; // events for an already-closed handle: model dropped it

@@ -78,6 +78,9 @@ pub struct PanelState {
 }
 
 /// Which surface a pointer sample landed on (T4.4 menu interaction).
+/// Constructed by the wl_pointer dispatch impl (`delegate_pointer!`),
+/// a call site the dead-code lint cannot see.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PointerTarget {
     Bar,
@@ -98,6 +101,7 @@ pub struct PointerSample {
     pub kind: SampleKind,
 }
 
+#[allow(dead_code, reason = "constructed by the wl_pointer dispatch impl")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SampleKind {
     Enter,

@@ -44,6 +44,7 @@ impl Placement {
 pub struct PopupSurface {
     pub surface: wl_surface::WlSurface,
     // Held like the bar's LayerSurface: dropping it would unmap.
+    #[allow(dead_code, reason = "kept alive for the surface's lifetime")]
     pub layer: LayerSurface,
     pool: RawPool,
     slots: Vec<BufferSlot>,
@@ -62,6 +63,7 @@ impl PopupSurface {
     /// flips the vertical side (T5.1): a Top bar drops popups below it,
     /// a Bottom bar hangs them above; the margin keeps the bar's own
     /// height clear either way.
+    #[allow(clippy::too_many_arguments, reason = "one per layout input")]
     pub fn new(
         compositor: &CompositorState,
         layer_shell: &LayerShell,
