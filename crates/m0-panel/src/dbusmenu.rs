@@ -11,14 +11,21 @@ use zbus::blocking::Connection;
 use zbus::zvariant::{ObjectPath, Value};
 
 use crate::menu_model::{MenuAnchor, MenuItem};
+use crate::wake::Waker;
 
 /// DBusMenu interface constants.
 pub const DBUSMENU_IFACE: &str = "com.canonical.dbusmenu";
 
 /// A fetch result keyed by the requesting generation.
+/// A finished `GetLayout` reply (generation, result) — or `None` while
+/// the worker is still fetching.
+type MenuReply = Option<(u64, Result<Vec<MenuItem>, String>)>;
+
 struct MenuShared {
-    done: Mutex<Option<(u64, Result<Vec<MenuItem>, String>)>>,
+    done: Mutex<MenuReply>,
     dirty: AtomicBool,
+    /// T6.5: a published result wakes the panel loop (poll(2), no tick).
+    wake: Waker,
 }
 
 /// Handle the panel loop polls; the worker owns one session-bus
@@ -60,12 +67,13 @@ impl MenuHandle {
 
 /// Start the menu worker. Never fails: no session bus degrades to a
 /// MENU_DISABLED log line and requests are dropped.
-pub fn spawn() -> MenuHandle {
+pub fn spawn(wake: Waker) -> MenuHandle {
     let (tx, rx) = channel();
     let (log_tx, log_rx) = channel();
     let shared = Arc::new(MenuShared {
         done: Mutex::new(None),
         dirty: AtomicBool::new(false),
+        wake,
     });
     let worker_shared = shared.clone();
     std::thread::spawn(move || run(rx, log_tx, worker_shared));
@@ -106,6 +114,7 @@ fn run(rx: Receiver<MenuRequest>, log: Sender<String>, shared: Arc<MenuShared>) 
                 let _ = log.send(format!("MENU_ACTIVATED id={id}"));
             }
         }
+        shared.wake.wake();
     }
 }
 

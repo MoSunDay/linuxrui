@@ -12,7 +12,7 @@
 //! work flags, mirroring the SNI/DBusMenu glue.
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -20,13 +20,12 @@ use std::time::{Duration, Instant};
 use zbus::blocking::Connection;
 
 use crate::notify_launch;
-use crate::notify_model::{ModelEvent, NotifyModel, NotifyView, Verdict};
+use crate::notify_model::{CloseReason, ModelEvent, NotifyModel, NotifyView, Verdict};
 use crate::notifyd_iface::{emit_closed, emit_invoked, NotificationsIface};
+use crate::wake::Waker;
 
 pub const NOTIFY_NAME: &str = "org.freedesktop.Notifications";
 pub const NOTIFY_PATH: &str = "/org/freedesktop/Notifications";
-/// Ticker cadence; also the expiry resolution.
-const TICK: Duration = Duration::from_millis(50);
 
 /// Popup-driven requests the panel loop sends back into the worker.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -35,20 +34,68 @@ pub enum UserAction {
     Invoke { id: u32, key: String },
 }
 
+/// What wakes the ticker: a popup action from the panel loop, or a
+/// model change from the bus thread (a new notification re-arms the
+/// countdown). Both land on one channel so one blocking recv covers them.
+pub(crate) enum TickerMsg {
+    User(UserAction),
+    Changed,
+}
+
 /// State shared by the worker, its ticker and the polled handle.
 pub(crate) struct Shared {
     pub(crate) log: Sender<String>,
     pub(crate) model: Mutex<NotifyModel>,
+    /// Wall-clock of the last aging pass (`with_model`); guards the
+    /// model lock's inner ordering (always locked after `model`).
+    pub(crate) aged: Mutex<Instant>,
     pub(crate) view: Mutex<Option<Arc<NotifyView>>>,
     pub(crate) dirty: AtomicBool,
     pub(crate) queue: AtomicUsize,
     pub(crate) bus_lost: AtomicBool,
     pub(crate) serving: AtomicBool,
+    /// Cross-thread wakeups: the panel loop (log/popup state) and the
+    /// ticker (model changes) both sleep until the next published event.
+    pub(crate) wake: Waker,
+    /// Same channel as [`NotifydHandle::tx`]: popup actions and model
+    /// changes land on one receiver so the ticker's blocking recv covers
+    /// both.
+    pub(crate) changed: Sender<TickerMsg>,
 }
 
 impl Shared {
     pub(crate) fn say(&self, line: String) {
         let _ = self.log.send(line);
+        self.wake.wake();
+    }
+
+    /// Age every countdown by the gap since the previous pass, then apply
+    /// `f`; returns `f`'s value plus what expired during that gap.
+    ///
+    /// Aging happens on *every* pass — the bus thread's own mutations
+    /// included — so a notification landing after a long idle sleep is
+    /// never aged by time that passed before it existed (the ticker no
+    /// longer ticks every 50 ms, so a naive "time since last tick" could
+    /// span minutes).
+    pub(crate) fn with_model<R>(
+        &self,
+        f: impl FnOnce(&mut NotifyModel) -> R,
+    ) -> (R, Vec<(u32, CloseReason)>) {
+        let mut model = self.model.lock().unwrap();
+        let now = Instant::now();
+        let mut aged = self.aged.lock().unwrap();
+        let expired: Vec<(u32, CloseReason)> = model
+            .tick(now.saturating_duration_since(*aged))
+            .into_iter()
+            .filter_map(|ev| match ev {
+                ModelEvent::Closed { id, reason } => Some((id, reason)),
+                _ => None,
+            })
+            .collect();
+        *aged = now;
+        drop(aged);
+        let out = f(&mut model);
+        (out, expired)
     }
 
     /// Re-publish the popup snapshot + work flags after any change.
@@ -60,6 +107,8 @@ impl Shared {
         *self.view.lock().unwrap() = snapshot;
         self.queue.store(len, Ordering::SeqCst);
         self.dirty.store(true, Ordering::SeqCst);
+        self.wake.wake();
+        let _ = self.changed.send(TickerMsg::Changed);
     }
 
     pub(crate) fn verdict_tokens(&self, id: u32, verdicts: &[Verdict]) {
@@ -84,7 +133,7 @@ impl Shared {
 pub struct NotifydHandle {
     rx: Receiver<String>,
     shared: Arc<Shared>,
-    tx: Sender<UserAction>,
+    tx: Sender<TickerMsg>,
 }
 
 impl NotifydHandle {
@@ -118,7 +167,7 @@ impl NotifydHandle {
     }
 
     pub fn request(&self, action: UserAction) {
-        let _ = self.tx.send(action);
+        let _ = self.tx.send(TickerMsg::User(action));
     }
 
     /// Set once an emission failed after ownership: session bus gone.
@@ -129,17 +178,20 @@ impl NotifydHandle {
 
 /// Start the notification worker. Never fails: every problem degrades
 /// to a NOTIFY_* log line (panel stays alive, plan §6.5).
-pub fn spawn() -> NotifydHandle {
+pub fn spawn(wake: Waker) -> NotifydHandle {
     let (tx, rx) = channel();
     let (log_tx, log_rx) = channel();
     let shared = Arc::new(Shared {
         log: log_tx,
         model: Mutex::new(NotifyModel::default()),
+        aged: Mutex::new(Instant::now()),
         view: Mutex::new(None),
         dirty: AtomicBool::new(false),
         queue: AtomicUsize::new(0),
         bus_lost: AtomicBool::new(false),
         serving: AtomicBool::new(false),
+        wake,
+        changed: tx.clone(),
     });
     let worker = shared.clone();
     thread::spawn(move || run(worker, rx));
@@ -150,12 +202,12 @@ pub fn spawn() -> NotifydHandle {
     }
 }
 
-fn run(shared: Arc<Shared>, user_rx: Receiver<UserAction>) {
+fn run(shared: Arc<Shared>, rx: Receiver<TickerMsg>) {
     let conn = match Connection::session() {
         Ok(conn) => conn,
         Err(_) => {
             shared.say("NOTIFYD_DISABLED reason=no-session-bus".to_string());
-            for _ in user_rx {}
+            park(rx);
             return;
         }
     };
@@ -166,7 +218,7 @@ fn run(shared: Arc<Shared>, user_rx: Receiver<UserAction>) {
         },
     ) {
         shared.say(format!("NOTIFYD_DISABLED reason=export {e}"));
-        for _ in user_rx {}
+        park(rx);
         return;
     }
     let flags = zbus::fdo::RequestNameFlags::DoNotQueue;
@@ -175,14 +227,20 @@ fn run(shared: Arc<Shared>, user_rx: Receiver<UserAction>) {
         | Ok(zbus::fdo::RequestNameReply::AlreadyOwner) => {
             shared.serving.store(true, Ordering::SeqCst);
             shared.say(format!("NOTIFYD_OK name={NOTIFY_NAME}"));
-            ticker(shared, user_rx, &conn);
+            ticker(shared, rx, &conn);
         }
         _ => {
             let owner = current_owner(&conn).unwrap_or_else(|| "unknown".into());
             shared.say(format!("NOTIFYD_NAME_TAKEN owner={owner}"));
-            for _ in user_rx {}
+            park(rx);
         }
     }
+}
+
+/// Keep the receiver alive without serving, so no sender ever blocks on
+/// a dropped channel (the bus thread may still publish diagnostics).
+fn park(rx: Receiver<TickerMsg>) {
+    for _ in rx {}
 }
 
 /// Best-effort `GetNameOwner` for the taken-name diagnostic.
@@ -200,28 +258,49 @@ fn current_owner(conn: &Connection) -> Option<String> {
 
 /// Ages expiries, serves popup actions; exits on the first failed
 /// emission (bus gone → `bus_lost`, plan §5.3 断连即退出).
-fn ticker(shared: Arc<Shared>, user_rx: Receiver<UserAction>, conn: &Connection) {
-    let mut last = Instant::now();
+///
+/// T6.5 idle fix: the thread sleeps until the next countdown is due
+/// (`NotifyModel::next_expiry`) or work arrives on the channel — the old
+/// 50 ms poll is gone, so an idle notifyd costs zero wakeups.
+fn ticker(shared: Arc<Shared>, rx: Receiver<TickerMsg>, conn: &Connection) {
     loop {
-        thread::sleep(TICK);
-        while let Ok(action) = user_rx.try_recv() {
-            apply_user(&shared, conn, action);
+        // Age first and emit what expired: the deadline read below is then
+        // exact, and every wakeup path — timeout, model change or popup
+        // action — passes through here before sleeping again.
+        let (_, expired) = shared.with_model(|_| ());
+        if !expired.is_empty() {
+            shared.publish();
+            for (id, reason) in expired {
+                shared.say(format!("NOTIFY_EXPIRED id={id}"));
+                if emit_closed(conn, id, reason.reason()).is_err() {
+                    bus_gone(&shared);
+                }
+            }
         }
-        let dt = last.elapsed().min(Duration::from_secs(1));
-        last = Instant::now();
-        let events = shared.model.lock().unwrap().tick(dt);
-        if events.is_empty() {
-            continue;
+        // Sleep until the next countdown is due or work arrives. The
+        // deadline is read into a local first: a `match` scrutinee keeps
+        // its temporaries (here: the model guard) alive for the whole
+        // `match`, which would hold the lock across the blocking recv.
+        let due = shared.model.lock().unwrap().next_expiry();
+        match due {
+            Some(due) => match rx.recv_timeout(due.saturating_add(Duration::from_millis(1))) {
+                Ok(TickerMsg::User(action)) => apply_user(&shared, conn, action),
+                Ok(TickerMsg::Changed) => {}
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => return,
+            },
+            None => match rx.recv() {
+                Ok(TickerMsg::User(action)) => apply_user(&shared, conn, action),
+                Ok(TickerMsg::Changed) => {}
+                Err(_) => return,
+            },
         }
-        shared.publish();
-        for ev in events {
-            let ModelEvent::Closed { id, reason } = ev else {
-                continue;
-            };
-            shared.say(format!("NOTIFY_EXPIRED id={id}"));
-            if emit_closed(conn, id, reason.reason()).is_err() {
-                bus_gone(&shared);
-                return;
+        // Coalesce the burst that queued while this thread was awake.
+        loop {
+            match rx.try_recv() {
+                Ok(TickerMsg::User(action)) => apply_user(&shared, conn, action),
+                Ok(TickerMsg::Changed) => {}
+                Err(_) => break,
             }
         }
     }

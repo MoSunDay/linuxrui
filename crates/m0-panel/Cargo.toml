@@ -7,7 +7,12 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-smithay-client-toolkit = { version = "=0.19.2", default-features = false }
+# T6.5 idle fix: the panel loop is calloop-driven (poll(2) on the
+# Wayland socket, inotify and the worker wake socket); calloop reaches the
+# crate only through the toolkit's re-export, so no dependency is added.
+smithay-client-toolkit = { version = "=0.19.2", default-features = false, features = [
+    "calloop",
+] }
 wayland-client = { workspace = true, default-features = false }
 # T4.1 zbus flip (ADR 0009 #5): SNI Watcher/Host, DBusMenu and the
 # Notifications service need the session bus, so zbus becomes a default-on

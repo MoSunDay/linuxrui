@@ -343,6 +343,12 @@ impl NotifyModel {
         self.items.len()
     }
 
+    /// Soonest countdown in the store; `None` when nothing expires (the
+    /// ticker then sleeps until the next model change instead of polling).
+    pub fn next_expiry(&self) -> Option<Duration> {
+        self.items.iter().filter_map(|n| n.remaining).min()
+    }
+
     #[allow(
         dead_code,
         reason = "unit-test symmetry with len(); busy() drives the loop"

@@ -85,6 +85,22 @@ fn expire_zero_never_expires_but_caps_do() {
 }
 
 #[test]
+fn next_expiry_is_the_soonest_countdown() {
+    let mut m = NotifyModel::default();
+    assert_eq!(m.next_expiry(), None); // nothing to age: the ticker sleeps
+    let (_, _, _) = m.notify(":1.1", 0, "S", "B", &[], None, 0); // never
+    assert_eq!(m.next_expiry(), None);
+    let (_, _, _) = m.notify(":1.1", 0, "S2", "B", &[], None, 5000);
+    let (_, _, _) = m.notify(":1.1", 0, "S3", "B", &[], None, 2000);
+    assert_eq!(m.next_expiry(), Some(Duration::from_millis(2000)));
+    assert!(m.tick(Duration::from_millis(1500)).is_empty());
+    assert_eq!(m.next_expiry(), Some(Duration::from_millis(500)));
+    let ev = m.tick(Duration::from_millis(501));
+    assert_eq!(ev.len(), 1);
+    assert_eq!(m.next_expiry(), Some(Duration::from_millis(2999)));
+}
+
+#[test]
 fn oversized_text_is_truncated_on_char_boundaries() {
     let mut m = NotifyModel::default();
     let body: String = "界".repeat(400); // 3-byte chars

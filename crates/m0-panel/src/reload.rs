@@ -8,6 +8,7 @@
 //! the current config and logs one stable token; the file is never
 //! rewritten and nothing here can crash the bar.
 
+use std::os::unix::io::{AsFd, BorrowedFd};
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -163,6 +164,14 @@ pub fn apply_geometry(panel: &mut PanelState, runtime: &PanelRuntime) {
 pub struct ConfigWatch {
     watcher: Watcher,
     path: PathBuf,
+}
+
+impl AsFd for ConfigWatch {
+    /// The inotify descriptor: the panel event loop polls it directly
+    /// (T6.5 idle fix — no 50 ms tick on the apply loop either).
+    fn as_fd(&self) -> BorrowedFd<'_> {
+        self.watcher.as_fd()
+    }
 }
 /// Watch the resolved default config path, if any (see struct doc).
 pub fn watch_startup() -> Option<ConfigWatch> {

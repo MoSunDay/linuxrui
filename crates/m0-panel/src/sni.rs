@@ -21,6 +21,7 @@ use crate::lifecycle::reactivate_delay;
 use crate::sni_model::{
     parse_service, SniItem, SniModel, ITEM_DEFAULT_PATH, ITEM_IFACE, WATCHER_NAME, WATCHER_PATH,
 };
+use crate::wake::Waker;
 
 /// Handle the panel loop polls. Cheap to keep alive; the thread ends with
 /// the process.
@@ -73,7 +74,7 @@ impl SniHandle {
 
 /// Start the SNI worker. Never fails: every problem degrades to a log
 /// line (the `SINGLETON_DISABLED` philosophy).
-pub fn spawn() -> SniHandle {
+pub fn spawn(wake: Waker) -> SniHandle {
     let (tx, rx) = channel();
     let model = Arc::new(Mutex::new(SniModel::default()));
     let dirty = Arc::new(AtomicBool::new(false));
@@ -82,7 +83,7 @@ pub fn spawn() -> SniHandle {
         dirty: dirty.clone(),
         model: model.clone(),
     };
-    std::thread::spawn(move || run(tx, model, dirty));
+    std::thread::spawn(move || run(tx, model, dirty, wake));
     handle
 }
 
@@ -92,11 +93,21 @@ struct Shared {
     dirty: Arc<AtomicBool>,
     host_registered: Arc<AtomicBool>,
     is_watcher: Arc<AtomicBool>,
+    /// T6.5: every publication wakes the panel loop (it sleeps in poll(2)
+    /// on the Wayland socket, not on a 50 ms tick).
+    wake: Waker,
 }
 
 impl Shared {
     fn log(&self, line: String) {
         let _ = self.tx.send(line);
+        self.wake.wake();
+    }
+
+    /// Request a repaint and wake the loop for it.
+    fn touch(&self) {
+        self.dirty.store(true, Ordering::SeqCst);
+        self.wake.wake();
     }
 
     /// Insert an item (dedup by name+path) and announce it.
@@ -111,7 +122,7 @@ impl Shared {
             (changed, model.len())
         };
         if changed {
-            self.dirty.store(true, Ordering::SeqCst);
+            self.touch();
             self.log(format!("SNI_ITEM_ADDED n={n}"));
         }
         changed
@@ -123,7 +134,7 @@ impl Shared {
             model.remove(bus_name, path)
         };
         if removed {
-            self.dirty.store(true, Ordering::SeqCst);
+            self.touch();
             self.log(format!("SNI_ITEM_REMOVED name={bus_name}"));
         }
         removed
@@ -135,7 +146,7 @@ impl Shared {
             model.remove_by_bus_name(bus_name)
         };
         if !removed.is_empty() {
-            self.dirty.store(true, Ordering::SeqCst);
+            self.touch();
             self.log(format!(
                 "SNI_ITEM_REMOVED name={bus_name} paths={}",
                 removed.len()
@@ -183,7 +194,7 @@ fn refresh_display(conn: &Connection, shared: Arc<Shared>, bus_name: String, pat
             )
         };
         if changed {
-            shared.dirty.store(true, Ordering::SeqCst);
+            shared.touch();
             if let Some(id) = id {
                 shared.log(format!("SNI_ITEM_DISPLAY id={id}"));
             }
@@ -218,7 +229,7 @@ impl WatcherIface {
                     .unwrap()
                     .registered_strings()
                     .into_iter()
-                    .find(|s| s.starts_with(&service))
+                    .find(|s| s.starts_with(service))
                     .unwrap_or_default(),
             ),
         );
@@ -423,13 +434,14 @@ fn spawn_watcher_signal_watcher(
     });
 }
 
-fn run(tx: Sender<String>, model: Arc<Mutex<SniModel>>, dirty: Arc<AtomicBool>) {
+fn run(tx: Sender<String>, model: Arc<Mutex<SniModel>>, dirty: Arc<AtomicBool>, wake: Waker) {
     let shared = Arc::new(Shared {
         tx,
         model,
         dirty,
         host_registered: Arc::new(AtomicBool::new(false)),
         is_watcher: Arc::new(AtomicBool::new(false)),
+        wake,
     });
     let conn = match Connection::session() {
         Ok(conn) => conn,

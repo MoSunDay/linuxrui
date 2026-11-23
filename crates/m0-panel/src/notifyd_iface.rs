@@ -66,15 +66,17 @@ impl NotificationsIface {
             zbus::zvariant::Value::Str(s) => Some(s.as_str().to_string()),
             _ => None,
         });
-        let (id, events, verdicts) = self.shared.model.lock().unwrap().notify(
-            &sender,
-            replaces_id,
-            summary,
-            body,
-            &pairs,
-            desktop_entry.as_deref(),
-            expire_timeout,
-        );
+        let ((id, events, verdicts), aged_out) = self.shared.with_model(|m| {
+            m.notify(
+                &sender,
+                replaces_id,
+                summary,
+                body,
+                &pairs,
+                desktop_entry.as_deref(),
+                expire_timeout,
+            )
+        });
         self.shared.publish();
         self.shared.verdict_tokens(id, &verdicts);
         if orphan > 0 {
@@ -82,6 +84,13 @@ impl NotificationsIface {
                 "NOTIFY_ACTIONS_DROPPED id={id} kept={} orphan={orphan}",
                 pairs.len()
             ));
+        }
+        // Countdowns that expired while this call queued behind the model
+        // lock close here too (same token, signal and thread as the
+        // ticker would have used).
+        for (cid, reason) in aged_out {
+            self.shared.say(format!("NOTIFY_EXPIRED id={cid}"));
+            let _ = zbus::block_on(emitter.notification_closed(cid, reason.reason()));
         }
         for ev in events {
             let ModelEvent::Closed { id: cid, reason } = ev else {
@@ -102,7 +111,11 @@ impl NotificationsIface {
             .sender()
             .map(|s| s.to_string())
             .unwrap_or_else(|| ":anonymous".to_string());
-        let (outcome, event) = self.shared.model.lock().unwrap().close(&sender, id);
+        let ((outcome, event), aged_out) = self.shared.with_model(|m| m.close(&sender, id));
+        for (cid, reason) in aged_out {
+            self.shared.say(format!("NOTIFY_EXPIRED id={cid}"));
+            let _ = zbus::block_on(emitter.notification_closed(cid, reason.reason()));
+        }
         self.shared.publish();
         match outcome {
             CloseOutcome::Closed => {

@@ -13,7 +13,7 @@
 use std::ffi::{CString, OsStr};
 use std::io;
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::io::RawFd;
+use std::os::unix::io::{BorrowedFd, RawFd};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -96,6 +96,13 @@ impl Watcher {
             file_name,
             coalesce_until: None,
         })
+    }
+
+    /// Borrow the inotify descriptor, for an event loop that waits on
+    /// it instead of polling (the descriptor stays owned by `self`).
+    pub fn as_fd(&self) -> BorrowedFd<'_> {
+        // SAFETY: `fd` is owned by `self` and only closed in `Drop`.
+        unsafe { BorrowedFd::borrow_raw(self.fd) }
     }
 
     /// Drain queued events (nonblocking) and report whether a change
