@@ -2,8 +2,9 @@
 # T6.4: locked offline release build INSIDE the fixed VM (plan §10.2).
 # Usage: vm-build.sh deb12|fedora
 # Host steps: ship git-archive source + vendor tarball; guest builds
-# with --locked --offline against the vendored registry, then we pull
-# back binaries + ldd closure into /data/caches/m4/out-<name>/.
+# with --locked --offline against the vendored registry. The pull-back
+# of binaries + ldd closure into /data/caches/m4/out-<name>/ is a
+# SEPARATE step (scripts/m4/vm-pull.sh) so it never overlaps a measure run.
 set -euo pipefail
 DIR=$(cd "$(dirname "$0")" && pwd)
 REPO=$(git -C "$DIR/../.." rev-parse --show-toplevel)

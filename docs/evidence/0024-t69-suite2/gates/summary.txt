@@ -1,0 +1,80 @@
+# §10.2 host gate run on 1f6dcd5 (2026-11-24 07:43–07:51, /tmp/gates-final.sh → systemd unit m4-gates-final)
+HEAD=1f6dcd58f336ac6fd3f3d497efc92b850cc6fda2 dirty=5 2026-11-24T07:43:27+08:00
+toolchain: rustc 1.97.1 (8bab26f4f 2026-07-14) / cargo 1.97.1 (c980f4866 2026-06-30) / rustfmt 1.9.0-stable (8bab26f4f6 2026-07-14) / clippy 0.1.97 (8bab26f4f6 2026-07-14)
+FMT_EXIT=1
+CLIPPY_EXIT=0
+TEST_EXIT=0
+AUDIT_EXIT=0
+DENY_EXIT=1
+TREE_EXIT=0 lines=2752
+LDD_EXIT=0
+LOCK_SAME_AS_BASELINE=yes
+elapsed=490s
+DENY_BANS_LICENSES_SOURCES_EXIT=0 (bans ok, licenses ok, sources ok; warn: 14 duplicate / 4 wildcard / 2 license-not-encountered — multiple-versions=warn, wildcards=warn in deny.toml)
+DENY_FULL_CHECK_EXIT=1 (advisories check needs to git-clone the advisory-db; host proxy answered HTTP 500 — not a policy failure; cargo-audit --no-fetch covers advisories above)
+
+## cargo test --workspace (25 suites)
+     Running unittests src/lib.rs
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+     Running unittests src/lib.rs
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running unittests src/lib.rs
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running unittests src/main.rs
+test result: ok. 102 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+     Running unittests src/main.rs
+test result: ok. 91 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+     Running unittests src/bin/m2-cursor.rs
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/bin/m2-notify-client.rs
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/bin/m2-sni-item.rs
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/bin/m2-toplevel-client.rs
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/bin/t55-pool-repro.rs
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/main.rs
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/cli.rs
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+     Running unittests src/main.rs
+test result: ok. 56 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.12s
+     Running unittests src/lib.rs
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+     Running unittests src/bin/text-ink-audit.rs
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/lib.rs
+test result: ok. 14 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running unittests src/main.rs
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+     Running tests/fake_compositor.rs
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests config_core
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests desktop_entry
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests launch_core
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests m0_prototype
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+   Doc-tests text_core
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.00s
+   Doc-tests wayland_probe
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+## clippy tail
+   Compiling m0-launcher v0.1.0 (/data2/linuxrui/crates/m0-launcher)
+    Checking slint v1.18.1
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2m 28s
+
+## cargo tree -e features,normal,build: 2752 lines (docs/sbom/cargo-tree.txt = -e normal, 1161 lines)
+
+## cargo fmt --all --check: 42 hunks, all pre-existing at d9dca20 (none in files touched by 7e3a878/1f6dcd5)
+
+## cargo-deny bans/licenses/sources tail
+bans ok, licenses ok, sources ok
+
+# fmt-check.log was split at a hunk boundary into fmt-check-1.log (lines 1-313) + fmt-check-2.log (314-548) to keep each file <=400 lines; cat fmt-check-1.log fmt-check-2.log == /data/caches/m4/i3/fmt-check.log (cmp verified).

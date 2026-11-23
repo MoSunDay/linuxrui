@@ -1,0 +1,2 @@
+712eb8fcc696030d381e0f4eedf3ba12ec38bcf74f9c0b8b95c28e8f669709cc  vendor-m0.tar.gz
+d7066cedd21f2a2dde4d6fe9c18ad0e38afd29ecb472f94cc1bd13e79367514e  measure3-deb12.tar.gz

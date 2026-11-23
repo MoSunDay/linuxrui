@@ -1,0 +1,2 @@
+stage: s3-notify-warm (n=30) P50=25.318 ms P95=27.587 ms
+readiness: NOTIFYD_OK log token; GetCapabilities asserted untimed after

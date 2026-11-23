@@ -1,0 +1,56 @@
+== rustc/cargo ==
+rustc 1.97.1 (8bab26f4f 2026-07-14)
+cargo 1.97.1 (c980f4866 2026-06-30)
+== build start 2026-11-23T23:15:00+00:00 ==
+   Compiling i-slint-core-macros v1.18.1
+   Compiling config-core v0.1.0 (/home/m4/build/src/crates/config-core)
+   Compiling lyon_algorithms v1.0.22
+   Compiling lock_api v0.4.14
+   Compiling clru v0.6.3
+   Compiling taffy v0.10.1
+   Compiling xkbcommon-dl v0.4.2
+   Compiling wayland-protocols-plasma v0.3.9
+   Compiling gethostname v1.1.0
+   Compiling os_pipe v1.2.3
+   Compiling x11rb-protocol v0.13.2
+   Compiling pin-weak v1.1.0
+   Compiling dpi v0.1.2
+   Compiling smol_str v0.2.2
+   Compiling i-slint-core v1.18.1
+   Compiling x11rb v0.13.2
+   Compiling wl-clipboard-rs v0.9.5
+   Compiling parking_lot v0.12.5
+   Compiling accesskit_unix v0.22.1
+   Compiling slint-build v1.18.1
+   Compiling futures-executor v0.3.34
+   Compiling i-slint-backend-winit v1.18.1
+   Compiling futures v0.3.34
+   Compiling webbrowser v1.2.7
+   Compiling accesskit_winit v0.33.2
+   Compiling softbuffer v0.4.8
+   Compiling i-slint-backend-selector v1.18.1
+   Compiling imgref v1.12.3
+   Compiling scoped-tls-hkt v0.1.5
+   Compiling wayland-probe v0.1.0 (/home/m4/build/src/crates/wayland-probe)
+   Compiling slint-macros v1.18.1
+   Compiling arboard v3.7.0
+   Compiling m0-prototype v0.1.0 (/home/m4/build/src/crates/m0-prototype)
+   Compiling m0-launcher v0.1.0 (/home/m4/build/src/crates/m0-launcher)
+   Compiling text-core v0.1.0 (/home/m4/build/src/crates/text-core)
+   Compiling i-slint-renderer-software v1.18.1
+   Compiling m0-settings v0.1.0 (/home/m4/build/src/crates/m0-settings)
+   Compiling m0-panel v0.1.0 (/home/m4/build/src/crates/m0-panel)
+   Compiling slint v1.18.1
+    Finished `release` profile [optimized] target(s) in 8m 10s
+
+real	8m11.057s
+user	22m44.080s
+sys	1m3.179s
+== build end 2026-11-23T23:23:11+00:00 ==
+== artifacts ==
+9909786001211e11942d647c03ce8b5aa1f1d55a4a59f75bd25c38a25377d6d9  m0-launcher
+3668f937d12d10dee5a4ef563958eae31b2aca05869dfd6aab8bec88ee4887df  m0-panel
+a737f4d06c3098b3846d42175884a454700b93eb4310ae4801255b36ef3fe230  m0-settings
+== versions ==
+BUILD-VM-DONE
+BUILD-ORCHESTRATION-DONE rc=0

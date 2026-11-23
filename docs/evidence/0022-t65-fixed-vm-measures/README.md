@@ -40,7 +40,8 @@ fonts=1（无 fontconfig 全量缓存）；预算按两者较大者判定仍 PAS
 - 外部事件（dbus-daemon）**0.013/s**；周期 UI 时钟 ≤1/s（含于主线程）
 - 系统/测量噪声（sshd/awk/ps 等）合计 ~30 次 = 0.05/s
 
-CPU 318 jiffies/600.008s（user 142+sys 176，HZ=250 自校准）= 0.2120%。
+CPU 318 jiffies/600.008s（user 142+sys 176，HZ=250 自校准）= 0.2120%
+（**勘误**：jiffies 单位应为 USER_HZ=100，正确值 0.530%，见文末）。
 线程明细：主线程 39.58/s、notifyd ticker 19.93/s、blocking-1/2 各 1.998/s、
 zbus/async-io ≈0。
 
@@ -80,3 +81,12 @@ m4-measure/m2-s4/summary.txt，n=30）：
   §12 第 7 项遗留（“通知 cold P95 本机 FAIL 待 M4 固定 VM 复测”）关闭。
 - 范围声明：本判定仅覆盖通知冷激活预算行；§9.2 m4-idle-600 行
   （CPU 0.2120% / 唤醒 63.51/s，FAIL ×2）不受影响，处置仍待 D1 裁决。
+
+## 勘误（2026-11-24，T6.9 suite 2 时发现）：idle CPU 换算单位
+
+上文把 `/proc/<pid>/stat` 的 utime/stime 当作 HZ=250 换算，得 0.2120%。
+该字段的单位是 **USER_HZ=100**（与内核 CONFIG_HZ 无关）：suite 2 在同一
+VM 内 1 s 自旋实测 utime 增量 100.0，脚本自校准亦得 100.0
+（evidence 0024 `idle/cpu-summary.txt`、`stage.log`）。按同口径 suite 1
+应为 **318/100/600.008 = 0.530%**（预算 ≤0.1%，判定仍 FAIL，且更差）；
+suite 2 的 0.0833%（50 jiffies）以 100 Hz 计，无误。本页其余数字不受影响。

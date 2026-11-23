@@ -35,5 +35,7 @@ licenses (part 2) are `licenses.txt`. Regenerate: `scripts/m4/sbom-gen.sh`.
 - All libraries above are runtime requirements of the DEB/RPM packages
   (soname-level Requires generated at package build), never bundled.
 
-Distro versions at acceptance time (Debian 12 / Fedora 43) are recorded
-in the T6.6 packaging acceptance evidence, not repeated here.
+Distro versions at acceptance time (Debian 12; Fedora 43 native build
+still deferred) are recorded in
+`docs/verification/2026-11-24-t66-packaging.md` (T6.9 close-out), not
+repeated here.

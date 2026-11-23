@@ -1,0 +1,11 @@
+stage: s5-resident (SNI flood 100 + 3 senders; Pss before/after, VmHWM)
+added=12
+rate_drop=96
+evicted=4
+pss_before_kB=4981
+pss_after_kB=4973
+threads=11 (pa19829 pa19829 pa19829 pa19829 blocking-1 async-io blocking-2 blocking-3 zbus::Connectio zbus::Connectio zbus::Connectio )
+before Rss:                7000 kB
+before Pss:                4981 kB
+after Rss:                7020 kB
+after Pss:                4973 kB

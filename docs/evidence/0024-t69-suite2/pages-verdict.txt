@@ -1,0 +1,5 @@
+-- per-state PSS (KiB, settled)
+home-idle pss_kib=4391 rss_kib=6264 threads=4
+nav-rows pss_kib=5599 rss_kib=8008 threads=4
+diag-open pss_kib=5608 rss_kib=7960 threads=4
+diag-open-back pss_kib=5609 rss_kib=7880 threads=4

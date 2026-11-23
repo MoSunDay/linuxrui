@@ -1,0 +1,13 @@
+m1-launcher rc=0
+m2-s1 rc=0
+m2-s2 rc=0
+m2-s3 rc=0
+m2-s4 rc=0
+m2-s5 rc=0
+m2-s6 rc=0
+m3-s1 rc=0
+m3-s2 rc=0
+m3-s3 rc=0
+m4-idle-600 rc=0
+m4-cycles-100 rc=0
+m4-settings-pages rc=0

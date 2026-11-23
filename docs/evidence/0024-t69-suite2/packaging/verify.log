@@ -1,0 +1,71 @@
+ 新格式的 Debian 软件包，格式版本 2.0。
+ 大小 7471024 字节：主控包=1460 字节。
+     516 字节，   12 行      control              
+     662 字节，    9 行      md5sums              
+     850 字节，   20 行   *  postinst             #!/bin/sh
+     418 字节，   10 行   *  postrm               #!/bin/sh
+ Package: m0-shell
+ Version: 1.3.0-1
+ Architecture: amd64
+ Section: x11
+ Priority: optional
+ Depends: libc6 (>= 2.36), libxkbcommon0, libfontconfig1
+ Maintainer: m0-shell maintainers <m0-shell@packages.invalid>
+ Description: Lightweight Wayland desktop shell: panel, launcher, settings
+  Three Wayland-native desktop components from one package: the resident
+  layer-shell panel (tasklist, SNI tray, org.freedesktop.Notifications),
+  a compositor-hotkey application launcher, and the settings app.
+  Pure-Rust UI stack, no GTK.
+drwx------ root/root         0 2026-11-24 07:47 ./
+drwxr-xr-x root/root         0 2026-11-24 07:47 ./usr/
+drwxr-xr-x root/root         0 2026-11-24 07:47 ./usr/bin/
+-rwxr-xr-x root/root  16601232 2026-11-24 07:47 ./usr/bin/m0-launcher
+-rwxr-xr-x root/root   3839000 2026-11-24 07:47 ./usr/bin/m0-panel
+-rwxr-xr-x root/root   3123784 2026-11-24 07:47 ./usr/bin/m0-settings
+drwxr-xr-x root/root         0 2026-11-24 07:47 ./usr/share/
+drwxr-xr-x root/root         0 2026-11-24 07:47 ./usr/share/applications/
+-rw-r--r-- root/root       731 2026-11-24 07:47 ./usr/share/applications/m0-settings.desktop
+drwxr-xr-x root/root         0 2026-11-24 07:47 ./usr/share/dbus-1/
+drwxr-xr-x root/root         0 2026-11-24 07:47 ./usr/share/dbus-1/services/
+-rw-r--r-- root/root       568 2026-11-24 07:47 ./usr/share/dbus-1/services/org.freedesktop.Notifications.service
+drwxr-xr-x root/root         0 2026-11-24 07:47 ./usr/share/doc/
+drwxr-xr-x root/root         0 2026-11-24 07:47 ./usr/share/doc/m0-shell/
+-rw-r--r-- root/root      1103 2026-11-24 07:47 ./usr/share/doc/m0-shell/copyright
+drwxr-xr-x root/root         0 2026-11-24 07:47 ./usr/share/icons/
+drwxr-xr-x root/root         0 2026-11-24 07:47 ./usr/share/icons/hicolor/
+drwxr-xr-x root/root         0 2026-11-24 07:47 ./usr/share/icons/hicolor/scalable/
+drwxr-xr-x root/root         0 2026-11-24 07:47 ./usr/share/icons/hicolor/scalable/apps/
+-rw-r--r-- root/root       758 2026-11-24 07:47 ./usr/share/icons/hicolor/scalable/apps/m0-launcher.svg
+-rw-r--r-- root/root       651 2026-11-24 07:47 ./usr/share/icons/hicolor/scalable/apps/m0-panel.svg
+-rw-r--r-- root/root       672 2026-11-24 07:47 ./usr/share/icons/hicolor/scalable/apps/m0-settings.svg
+pkg-verify: ok   deb Package=m0-shell
+pkg-verify: ok   deb Version=1.3.0-1 (PKG_VER/PKG_REL pin)
+pkg-verify: ok   deb Architecture=amd64
+pkg-verify: ok   deb control member present: postinst
+pkg-verify: ok   deb control member present: postrm
+pkg-verify: ok   deb control member present: md5sums
+pkg-verify: ok   deb ships usr/bin/m0-launcher
+pkg-verify: ok   deb mode -rwxr-xr-x on usr/bin/m0-launcher
+pkg-verify: ok   deb ships usr/share/icons/hicolor/scalable/apps/m0-launcher.svg
+pkg-verify: ok   deb mode -rw-r--r-- on usr/share/icons/hicolor/scalable/apps/m0-launcher.svg
+pkg-verify: ok   deb ships usr/bin/m0-panel
+pkg-verify: ok   deb mode -rwxr-xr-x on usr/bin/m0-panel
+pkg-verify: ok   deb ships usr/share/icons/hicolor/scalable/apps/m0-panel.svg
+pkg-verify: ok   deb mode -rw-r--r-- on usr/share/icons/hicolor/scalable/apps/m0-panel.svg
+pkg-verify: ok   deb ships usr/bin/m0-settings
+pkg-verify: ok   deb mode -rwxr-xr-x on usr/bin/m0-settings
+pkg-verify: ok   deb ships usr/share/icons/hicolor/scalable/apps/m0-settings.svg
+pkg-verify: ok   deb mode -rw-r--r-- on usr/share/icons/hicolor/scalable/apps/m0-settings.svg
+pkg-verify: ok   deb ships usr/share/applications/m0-settings.desktop
+pkg-verify: ok   deb mode -rw-r--r-- on usr/share/applications/m0-settings.desktop
+pkg-verify: ok   deb ships usr/share/dbus-1/services/org.freedesktop.Notifications.service
+pkg-verify: ok   deb mode -rw-r--r-- on usr/share/dbus-1/services/org.freedesktop.Notifications.service
+pkg-verify: ok   deb ships usr/share/doc/m0-shell/copyright
+pkg-verify: ok   deb mode -rw-r--r-- on usr/share/doc/m0-shell/copyright
+pkg-verify: ok   desktop-file-validate m0-settings.desktop
+pkg-verify: ok   dbus service Name=org.freedesktop.Notifications
+pkg-verify: ok   dbus service Exec=/usr/bin/m0-panel (ADR 0009 host)
+pkg-verify: ok   m0-launcher is an ELF binary
+pkg-verify: ok   m0-panel is an ELF binary
+pkg-verify: ok   m0-settings is an ELF binary
+pkg-verify: PASS (deb, /data/caches/m4/pkg-m4/m0-shell_1.3.0-1_amd64.deb)

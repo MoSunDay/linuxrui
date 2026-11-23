@@ -1,0 +1,235 @@
+Diff in /data2/linuxrui/crates/m0-panel/src/reload_tests.rs:59:
+     assert_eq!(rt.palette.bg, [245, 246, 248]);
+     assert!(rt.hour12);
+     assert_eq!(rt.bar_height, 60);
+-    assert_eq!(tokens.last().unwrap(), "CONFIG_RELOADED theme=light hour12=1");
++    assert_eq!(
++        tokens.last().unwrap(),
++        "CONFIG_RELOADED theme=light hour12=1"
++    );
+     // No animation flip → no REDUCED_MOTION token in the reload burst.
+     assert!(!tokens.iter().any(|t| t.starts_with("REDUCED_MOTION")));
+ }
+Diff in /data2/linuxrui/crates/m0-panel/src/reload_tests.rs:73:
+     assert!(tokens.contains(&"REDUCED_MOTION=on".to_string()));
+     assert_eq!(rt.anchor, Anchor::BOTTOM);
+     assert!(rt.popup_above, "popups hang above a bottom bar");
+-    assert_eq!(tokens.last().unwrap(), "CONFIG_RELOADED theme=dark hour12=0");
++    assert_eq!(
++        tokens.last().unwrap(),
++        "CONFIG_RELOADED theme=dark hour12=0"
++    );
+ }
+ 
+ #[test]
+Diff in /data2/linuxrui/crates/m0-panel/src/tasklist.rs:78:
+ }
+ 
+ /// State bitmask values from the protocol's `state` enum.
+-#[cfg_attr(not(test), allow(dead_code, reason = "documents the full protocol enum"))]
++#[cfg_attr(
++    not(test),
++    allow(dead_code, reason = "documents the full protocol enum")
++)]
+ pub const STATE_MAXIMIZED: u32 = 0;
+ pub const STATE_MINIMIZED: u32 = 1;
+ pub const STATE_ACTIVATED: u32 = 2;
+Diff in /data2/linuxrui/crates/m0-panel/src/tasklist.rs:85:
+-#[cfg_attr(not(test), allow(dead_code, reason = "documents the full protocol enum"))]
++#[cfg_attr(
++    not(test),
++    allow(dead_code, reason = "documents the full protocol enum")
++)]
+ pub const STATE_FULLSCREEN: u32 = 3;
+ 
+ impl ToplevelModel {
+Diff in /data2/linuxrui/crates/m0-panel/src/tasklist.rs:94:
+     }
+ 
+     fn slot(&mut self, id: u64) -> Option<&mut Toplevel> {
+-        self.entries.iter_mut().find(|(i, _)| *i == id).map(|(_, t)| t)
++        self.entries
++            .iter_mut()
++            .find(|(i, _)| *i == id)
++            .map(|(_, t)| t)
+     }
+ 
+     pub fn set_title(&mut self, id: u64, title: String) {
+Diff in /data2/linuxrui/crates/m0-panel/src/tasklist.rs:138:
+         Some(self.entries.remove(idx).1)
+     }
+ 
+-    #[cfg_attr(not(test), allow(dead_code, reason = "used by tests; the bar renders via chips()"))]
++    #[cfg_attr(
++        not(test),
++        allow(dead_code, reason = "used by tests; the bar renders via chips()")
++    )]
+     pub fn get(&self, id: u64) -> Option<&Toplevel> {
+         self.entries.iter().find(|(i, _)| *i == id).map(|(_, t)| t)
+     }
+Diff in /data2/linuxrui/crates/m0-panel/src/tasklist.rs:180:
+ pub struct TasklistState {
+     disabled: Option<Disabled>,
+     model: ToplevelModel,
+-    #[allow(dead_code, reason = "kept alive for the object lifetime; stop() is M3 scope")]
++    #[allow(
++        dead_code,
++        reason = "kept alive for the object lifetime; stop() is M3 scope"
++    )]
+     manager: Option<ZwlrForeignToplevelManagerV1>,
+     // Read by the dispatch callbacks below (trait impls the dead-code
+     // lint cannot see through, same as `manager`).
+Diff in /data2/linuxrui/crates/m0-panel/src/tasklist.rs:231:
+     /// Drain queued diagnostics; count changes collapse into one line.
+     pub fn take_log(&mut self) -> Vec<String> {
+         let n = self.model.len();
+-        if self.disabled.is_none() && self.last_logged_len != usize::MAX && n != self.last_logged_len {
++        if self.disabled.is_none()
++            && self.last_logged_len != usize::MAX
++            && n != self.last_logged_len
++        {
+             self.pending.push(format!("TASKLIST_CHANGED n={n}"));
+             self.last_logged_len = n;
+         }
+Diff in /data2/linuxrui/crates/m0-settings/src/main.rs:284:
+     model::diag_rows(
+         &report.compositor.family,
+         &protocols,
+-        &save_path.map(|p| p.display().to_string()).unwrap_or_default(),
++        &save_path
++            .map(|p| p.display().to_string())
++            .unwrap_or_default(),
+         base.schema_version,
+         unsaved,
+     )
+Diff in /data2/linuxrui/crates/m0-settings/src/model_tests.rs:223:
+     m.diag = diag_rows("wlroots", &[], "/tmp/c.toml", 2, false);
+     let (open, e) = press(&m, Key::DiagToggle);
+     assert_eq!(open.page, Page::Diagnostics);
+-    assert_eq!(tokens(&e), vec!["SETTINGS_DIAG page=open rows=4".to_string()]);
++    assert_eq!(
++        tokens(&e),
++        vec!["SETTINGS_DIAG page=open rows=4".to_string()]
++    );
+     // Read-only page: focus keys are no-ops, d toggles back, Esc quits.
+     let (same, e2) = press(&open, Key::Down);
+     assert_eq!(same, open);
+Diff in /data2/linuxrui/crates/m0-settings/src/model_tests.rs:238:
+ 
+ #[test]
+ fn diag_rows_cap_protocol_entries_at_twelve() {
+-    let many: Vec<(String, &'static str)> = (0..20)
+-        .map(|i| (format!("proto_{i}"), "ok"))
+-        .collect();
++    let many: Vec<(String, &'static str)> = (0..20).map(|i| (format!("proto_{i}"), "ok")).collect();
+     let rows = diag_rows("wlroots", &many, "/tmp/c.toml", 2, true);
+     // 1 family + 12 protocols + config + schema + saved.
+     assert_eq!(rows.len(), 1 + DIAG_PROTOCOL_CAP + 3);
+Diff in /data2/linuxrui/crates/m0-settings/src/model_tests.rs:247:
+-    assert_eq!(rows[1], DiagRow::Protocol { name: "proto_0".into(), tier: "ok" });
+     assert_eq!(
++        rows[1],
++        DiagRow::Protocol {
++            name: "proto_0".into(),
++            tier: "ok"
++        }
++    );
++    assert_eq!(
+         rows[DIAG_PROTOCOL_CAP],
+-        DiagRow::Protocol { name: "proto_11".into(), tier: "ok" },
++        DiagRow::Protocol {
++            name: "proto_11".into(),
++            tier: "ok"
++        },
+         "first twelve in report order"
+     );
+     assert_eq!(
+Diff in /data2/linuxrui/crates/m0-settings/src/save_once.rs:120:
+                     0
+                 }
+                 Err(e) => {
+-                    println!(
+-                        "m0-settings: SETTINGS_SAVE_ERR kind={}",
+-                        e.fallback_kind()
+-                    );
++                    println!("m0-settings: SETTINGS_SAVE_ERR kind={}", e.fallback_kind());
+                     1
+                 }
+             }
+Diff in /data2/linuxrui/crates/m0-settings/src/save_once.rs:142:
+ 
+     #[test]
+     fn parser_accepts_the_canned_keys() {
+-        assert_eq!(parse_set("theme=dark"), Ok(SetEdit::Theme(ThemePreference::Dark)));
+-        assert_eq!(parse_set("theme=light"), Ok(SetEdit::Theme(ThemePreference::Light)));
+-        assert_eq!(parse_set("theme=auto"), Ok(SetEdit::Theme(ThemePreference::Auto)));
++        assert_eq!(
++            parse_set("theme=dark"),
++            Ok(SetEdit::Theme(ThemePreference::Dark))
++        );
++        assert_eq!(
++            parse_set("theme=light"),
++            Ok(SetEdit::Theme(ThemePreference::Light))
++        );
++        assert_eq!(
++            parse_set("theme=auto"),
++            Ok(SetEdit::Theme(ThemePreference::Auto))
++        );
+         assert_eq!(parse_set("hour12=0"), Ok(SetEdit::Hour12(false)));
+         assert_eq!(parse_set("hour12=1"), Ok(SetEdit::Hour12(true)));
+         assert_eq!(parse_set("height=64"), Ok(SetEdit::Height(64)));
+Diff in /data2/linuxrui/crates/m0-settings/src/save_once.rs:151:
+-        assert_eq!(parse_set("position=bottom"), Ok(SetEdit::Position(PanelPosition::Bottom)));
++        assert_eq!(
++            parse_set("position=bottom"),
++            Ok(SetEdit::Position(PanelPosition::Bottom))
++        );
+         assert_eq!(parse_set("animations=0"), Ok(SetEdit::Animations(false)));
+     }
+ 
+Diff in /data2/linuxrui/crates/m0-settings/src/save_once.rs:158:
+         assert!(parse_set("hour12=2").is_err());
+         assert!(parse_set("height=4").is_err(), "below schema bounds");
+         assert!(parse_set("height=9999").is_err(), "above schema bounds");
+-        assert!(parse_set("position=left").is_err(), "not a bar this milestone");
++        assert!(
++            parse_set("position=left").is_err(),
++            "not a bar this milestone"
++        );
+         assert!(parse_set("animations=yes").is_err());
+         assert!(parse_set("volume=11").is_err(), "unknown key");
+         assert!(parse_set("novalue").is_err(), "no '='");
+Diff in /data2/linuxrui/crates/m0-settings/src/save_once.rs:179:
+         assert_eq!(cfg.appearance.theme, ThemePreference::Light);
+         assert_eq!(cfg.panel.height_px, 56);
+         assert_eq!(cfg.panel.position, PanelPosition::Bottom);
+-        assert_eq!(cfg.panel.modules, vec!["clock".to_string(), "tray".to_string()]);
++        assert_eq!(
++            cfg.panel.modules,
++            vec!["clock".to_string(), "tray".to_string()]
++        );
+         assert_eq!(cfg.schema_version, config_core::CURRENT_SCHEMA_VERSION);
+     }
+ }
+Diff in /data2/linuxrui/crates/m0-settings/src/view.rs:346:
+     for (index, row) in model.diag.iter().enumerate() {
+         let y = ROWS_Y0 + (index as u32) * ROW_H;
+         let (label, value): (String, String) = match row {
+-            DiagRow::Compositor { family } => (t(lang, MsgId::DiagCompositor).to_string(), family.clone()),
+-            DiagRow::Protocol { name, tier } => {
+-                (name.clone(), format!("tier={tier}"))
++            DiagRow::Compositor { family } => {
++                (t(lang, MsgId::DiagCompositor).to_string(), family.clone())
+             }
++            DiagRow::Protocol { name, tier } => (name.clone(), format!("tier={tier}")),
+             DiagRow::Config { path } => (t(lang, MsgId::DiagConfig).to_string(), path.clone()),
+-            DiagRow::Schema { version } => {
+-                (t(lang, MsgId::DiagSchema).to_string(), format!("v{version}"))
+-            }
++            DiagRow::Schema { version } => (
++                t(lang, MsgId::DiagSchema).to_string(),
++                format!("v{version}"),
++            ),
+             DiagRow::Saved { unsaved } => (
+                 t(lang, MsgId::DiagSavedState).to_string(),
+                 t(

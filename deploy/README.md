@@ -1,12 +1,18 @@
 # deploy/ — §10.3 deployment manifest + packaging materials (M4, T6.6)
 
-Product directory as of the T6.6 scaffolding stage: the packaging
-**materials and build/verify scripts** live here and are complete, but
-the **release artifacts themselves are not built yet** — final packages
-must be assembled from the VM-built binaries (`scripts/m4/vm-build.sh`,
-plan §10.2) by the mainline later. The local trial build in
-`/data/caches/m4/testpkg/` used host-built binaries purely to prove the
-scripts; it is not a release and is never installed on this host.
+Packaging **materials and build/verify scripts** (T6.6) plus the
+**release-candidate packages** (T6.9 close-out, 2026-11-24): both the deb
+and the rpm were built with `PKG_VER=1.3.0` from the locked Debian 12 VM
+binaries (`scripts/m4/vm-build.sh` → `vm-pull.sh`, `1f6dcd5`) and pass
+`pkg-verify.sh`; the deb passed install / reinstall / remove / purge
+acceptance inside the Debian 12 VM. The rpm is a **cross-build from the
+deb12 binaries** (the Fedora-native build and Fedora VM install/run
+acceptance are still deferred). Status: release **candidates only** —
+`v1.3.0-m4` is not tagged (§9.2 idle wakeups budget FAIL pending D1, see
+`docs/verification/2026-11-24-t69-m4-closeout.md`). Hashes, sizes and the
+acceptance log are indexed in `docs/verification/2026-11-24-t66-packaging.md`.
+The earlier T6.6 trial build in `/data/caches/m4/testpkg/` used host-built
+binaries purely to prove the scripts; it is not a release.
 
 ## Tree
 
@@ -68,7 +74,9 @@ Version rule (single source: `m4_pkg_version()` in
 1. `PKG_VER` env override (must match `X.Y.Z`);
 2. else the nearest `v*` git tag via
    `git describe --tags --abbrev=0 --match 'v*'`, stripping the leading
-   `v` and any `-mN` milestone suffix — `v1.2.0-m3` → `1.2.0` (today);
+   `v` and any `-mN` milestone suffix — `v1.2.0-m3` → `1.2.0` (today;
+   the T6.9 packages were built with rule 1, `PKG_VER=1.3.0`, because no
+   `v1.3.0*` tag exists yet);
 3. else fallback `1.2.0` when git/tags are unavailable.
 
 `[workspace.package] version = 0.1.0` in `Cargo.toml` is deliberately
@@ -96,9 +104,15 @@ overridable via `PKG_ARCH` (default `amd64`); rpm arch is pinned by
   closure (the Wayland client stack is pure Rust and statically
   linked, so no `libwayland-client` ever appears). License installed
   under `/usr/share/licenses/m0-shell/LICENSE`.
-- Status: the deb path is proven end-to-end on this host (trial build +
-  verify PASS in `/data/caches/m4/testpkg/`); the rpm path is
-  scaffolding-complete but **untested — the host has no rpm/rpmbuild**;
-  `pkg-build.sh rpm` / `pkg-verify.sh rpm` exit 2 with an install hint
-  until the mainline provisions the toolchain (then re-run both, and
-  install/run acceptance happens in the VMs, never on this host).
+- Status (T6.9 close-out, 2026-11-24): deb path proven end-to-end from
+  the locked VM binaries — `pkg-build.sh deb` + `pkg-verify.sh deb` PASS
+  on this host, then `dpkg -i` / same-version reinstall / `dpkg -r` /
+  `dpkg -P` + `dpkg --audit` clean inside the Debian 12 VM
+  (`/data/caches/m4/pkg-m4/vm-install-acceptance.log`). rpm path: the
+  host **does** have rpmbuild 4.17.0 (the earlier "no rpmbuild" note was
+  stale) — `pkg-build.sh rpm` + `pkg-verify.sh rpm` PASS, but from the
+  **deb12 binaries (cross-build)**: the Fedora-native build from the
+  Fedora 43 VM binaries and the rpm install/run acceptance in that VM are
+  still **not done**. `pkg-build.sh rpm` still exits 2 with an install
+  hint on hosts without rpmbuild. Neither package is installed on this
+  host; details in `docs/verification/2026-11-24-t66-packaging.md`.

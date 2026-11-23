@@ -1,0 +1,313 @@
+Diff in /data2/linuxrui/crates/config-core/src/watch.rs:72:
+     /// *parent directory* is an error (the rename signal would be lost).
+     pub fn new(path: &Path) -> io::Result<Watcher> {
+         let Some(file_name) = path.file_name().map(|n| n.to_os_string()) else {
+-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "path has no file name"));
++            return Err(io::Error::new(
++                io::ErrorKind::InvalidInput,
++                "path has no file name",
++            ));
+         };
+-        let dir = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
++        let dir = path
++            .parent()
++            .filter(|p| !p.as_os_str().is_empty())
++            .unwrap_or(Path::new("."));
+         let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
+         if fd < 0 {
+             return Err(io::Error::last_os_error());
+Diff in /data2/linuxrui/crates/config-core/src/watch.rs:111:
+         let mut relevant = false;
+         let mut buf = [0u8; BUF_LEN];
+         loop {
+-            let n = unsafe {
+-                libc::read(self.fd, buf.as_mut_ptr().cast(), buf.len())
+-            };
++            let n = unsafe { libc::read(self.fd, buf.as_mut_ptr().cast(), buf.len()) };
+             if n <= 0 {
+                 break; // -1 = EAGAIN (drained); 0 never happens for inotify
+             }
+Diff in /data2/linuxrui/crates/m0-launcher/src/reload.rs:55:
+ 
+ /// REDUCED_MOTION value: animations on → "off" (motion not reduced).
+ pub fn motion_token(animations: bool) -> &'static str {
+-    if animations { "off" } else { "on" }
++    if animations {
++        "off"
++    } else {
++        "on"
++    }
+ }
+ 
+ /// Pure token decision for one reload (unit-tested): CONFIG_RELOADED
+Diff in /data2/linuxrui/crates/m0-panel/src/bin/m2-toplevel-client.rs:67:
+         self.pool = Some(pool);
+         self.buffer = Some(buffer);
+         self.mapped = true;
+-        println!("TOPLEVEL_CLIENT_MAPPED title={} app_id={}", self.title, self.app_id);
++        println!(
++            "TOPLEVEL_CLIENT_MAPPED title={} app_id={}",
++            self.title, self.app_id
++        );
+     }
+ }
+ 
+Diff in /data2/linuxrui/crates/m0-panel/src/bin/m2-toplevel-client.rs:146:
+ }
+ 
+ impl Dispatch<wl_compositor::WlCompositor, ()> for Client {
+-    fn event(_: &mut Self, _: &wl_compositor::WlCompositor, _: wl_compositor::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
++    fn event(
++        _: &mut Self,
++        _: &wl_compositor::WlCompositor,
++        _: wl_compositor::Event,
++        _: &(),
++        _: &Connection,
++        _: &QueueHandle<Self>,
++    ) {
++    }
+ }
+ 
+ impl Dispatch<wl_shm::WlShm, ()> for Client {
+Diff in /data2/linuxrui/crates/m0-panel/src/bin/m2-toplevel-client.rs:153:
+-    fn event(_: &mut Self, _: &wl_shm::WlShm, _: wl_shm::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
++    fn event(
++        _: &mut Self,
++        _: &wl_shm::WlShm,
++        _: wl_shm::Event,
++        _: &(),
++        _: &Connection,
++        _: &QueueHandle<Self>,
++    ) {
++    }
+ }
+ 
+ impl Dispatch<wl_surface::WlSurface, ()> for Client {
+Diff in /data2/linuxrui/crates/m0-panel/src/bin/m2-toplevel-client.rs:157:
+-    fn event(_: &mut Self, _: &wl_surface::WlSurface, _: wl_surface::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
++    fn event(
++        _: &mut Self,
++        _: &wl_surface::WlSurface,
++        _: wl_surface::Event,
++        _: &(),
++        _: &Connection,
++        _: &QueueHandle<Self>,
++    ) {
++    }
+ }
+ 
+ fn main() {
+Diff in /data2/linuxrui/crates/m0-panel/src/bin/m2-toplevel-client.rs:167:
+             "--title" => title = args.next().expect("--title needs a value"),
+             "--app-id" => app_id = args.next().expect("--app-id needs a value"),
+             "--hold-secs" => {
+-                hold = Duration::from_secs(args.next().expect("--hold-secs needs a value").parse().expect("secs"))
++                hold = Duration::from_secs(
++                    args.next()
++                        .expect("--hold-secs needs a value")
++                        .parse()
++                        .expect("secs"),
++                )
+             }
+             other => panic!("unknown arg {other}"),
+         }
+Diff in /data2/linuxrui/crates/m0-panel/src/bin/m2-toplevel-client.rs:198:
+ 
+     let started = Instant::now();
+     while client.running && started.elapsed() < hold {
+-        queue.blocking_dispatch(&mut client).expect("event dispatch");
++        queue
++            .blocking_dispatch(&mut client)
++            .expect("event dispatch");
+     }
+     println!("TOPLEVEL_CLIENT_EXIT mapped={}", client.mapped);
+ }
+Diff in /data2/linuxrui/crates/m0-panel/src/bin/t55-pool-repro.rs:79:
+     let conn = Connection::connect_to_env().expect("WAYLAND_DISPLAY");
+     let (globals, mut queue) = registry_queue_init::<Repro>(&conn).expect("registry");
+     let qh = queue.handle();
+-    let comp = globals
+-        .bind(&qh, 1..=1, ())
+-        .expect("wl_compositor");
+-    let mut state = Repro { shm: Some(Shm::bind(&globals, &qh).expect("wl_shm")), compositor: Some(comp) };
++    let comp = globals.bind(&qh, 1..=1, ()).expect("wl_compositor");
++    let mut state = Repro {
++        shm: Some(Shm::bind(&globals, &qh).expect("wl_shm")),
++        compositor: Some(comp),
++    };
+     queue.roundtrip(&mut state).expect("roundtrip");
+ 
+     let mut pool = RawPool::new(64 * 1024, state.shm.as_ref().unwrap()).expect("pool");
+Diff in /data2/linuxrui/crates/m0-panel/src/lifecycle.rs:129:
+ 
+ fn entered(old: Phase, reason: ExitReason) -> Transition {
+     if matches!(old, Phase::Exited(_)) {
+-        Transition { phase: old, effects: Vec::new() }
++        Transition {
++            phase: old,
++            effects: Vec::new(),
++        }
+     } else {
+         Transition {
+             phase: Phase::Exited(reason),
+Diff in /data2/linuxrui/crates/m0-panel/src/lifecycle.rs:148:
+         _ => {}
+     }
+     match phase {
+-        Phase::Exited(_) => Transition { phase, effects: Vec::new() },
+-        Phase::Panel => Transition { phase, effects: Vec::new() },
++        Phase::Exited(_) => Transition {
++            phase,
++            effects: Vec::new(),
++        },
++        Phase::Panel => Transition {
++            phase,
++            effects: Vec::new(),
++        },
+         Phase::Serving => match event {
+-            Event::WorkArrived | Event::Tick(_) => Transition { phase, effects: Vec::new() },
++            Event::WorkArrived | Event::Tick(_) => Transition {
++                phase,
++                effects: Vec::new(),
++            },
+             Event::WorkDrained => Transition {
+                 phase: Phase::Grace(Duration::ZERO),
+                 effects: vec![Effect::GraceStarted],
+Diff in /data2/linuxrui/crates/m0-panel/src/lifecycle.rs:166:
+             Event::WorkDrained => {
+                 // Already counting; a re-assertion must not extend the
+                 // window (bounded exit, plan §11).
+-                Transition { phase, effects: Vec::new() }
++                Transition {
++                    phase,
++                    effects: Vec::new(),
++                }
+             }
+             Event::Tick(dt) => {
+                 if dt.is_zero() {
+Diff in /data2/linuxrui/crates/m0-panel/src/lifecycle.rs:173:
+-                    return Transition { phase, effects: Vec::new() };
++                    return Transition {
++                        phase,
++                        effects: Vec::new(),
++                    };
+                 }
+                 let counted = dt.min(TICK_MAX);
+                 let idle = idle + counted;
+Diff in /data2/linuxrui/crates/m0-panel/src/lifecycle.rs:177:
+                 if idle >= GRACE_PERIOD {
+                     entered(Phase::Grace(idle), ExitReason::GraceElapsed)
+                 } else {
+-                    Transition { phase: Phase::Grace(idle), effects: Vec::new() }
++                    Transition {
++                        phase: Phase::Grace(idle),
++                        effects: Vec::new(),
++                    }
+                 }
+             }
+             Event::Disconnected | Event::ShutdownRequested => unreachable!("handled above"),
+Diff in /data2/linuxrui/crates/m0-panel/src/lifecycle.rs:190:
+ /// (panel crashed on another seat, autostart disabled) degrades to
+ /// notify-only rather than refusing service (ADR 0009 #4).
+ pub fn mode_for_start(has_compositor: bool) -> Mode {
+-    if has_compositor { Mode::Panel } else { Mode::NotifyOnly }
++    if has_compositor {
++        Mode::Panel
++    } else {
++        Mode::NotifyOnly
++    }
+ }
+ 
+ /// Bounded reactivation backoff for a crashed shell: `None` once the
+Diff in /data2/linuxrui/crates/m0-panel/src/lifecycle.rs:233:
+     fn panel_exits_only_on_shutdown_or_disconnect() {
+         assert_eq!(
+             step(P, Event::ShutdownRequested),
+-            Transition { phase: Phase::Exited(ExitReason::Shutdown), effects: vec![Effect::Exit(ExitReason::Shutdown)] }
++            Transition {
++                phase: Phase::Exited(ExitReason::Shutdown),
++                effects: vec![Effect::Exit(ExitReason::Shutdown)]
++            }
+         );
+         assert_eq!(
+             step(P, Event::Disconnected).phase,
+Diff in /data2/linuxrui/crates/m0-panel/src/lifecycle.rs:257:
+         let mut ph = step(S, Event::WorkDrained).phase;
+         for _ in 0..39 {
+             ph = step(ph, tick(250)).phase; // 250ms == TICK_MAX
+-            assert!(matches!(ph, Phase::Grace(_)), "still counting at 250ms steps: {ph:?}");
++            assert!(
++                matches!(ph, Phase::Grace(_)),
++                "still counting at 250ms steps: {ph:?}"
++            );
+         }
+         // 39 * 250ms = 9.75s < 10s; the next tick crosses GRACE_PERIOD.
+         let t = step(ph, tick(250));
+Diff in /data2/linuxrui/crates/m0-panel/src/lifecycle.rs:324:
+         assert_eq!(reactivate_delay(1), Some(Duration::from_secs(1)));
+         assert_eq!(reactivate_delay(4), Some(Duration::from_secs(8))); // capped
+         assert_eq!(reactivate_delay(u32::MAX), None); // budget exhausted
+-        // Monotone until the cap, then constant, then None.
++                                                      // Monotone until the cap, then constant, then None.
+         let mut prev = Duration::ZERO;
+         for a in 0..REACTIVATE_MAX_ATTEMPTS {
+             let d = reactivate_delay(a).unwrap();
+Diff in /data2/linuxrui/crates/m0-panel/src/lifecycle.rs:339:
+         reason = "Duration comparison is not const-evaluable"
+     )]
+     fn constants_stay_coherent() {
+-        assert!(GRACE_PERIOD >= TICK_MAX * 4, "grace must span several ticks");
++        assert!(
++            GRACE_PERIOD >= TICK_MAX * 4,
++            "grace must span several ticks"
++        );
+         assert!(REACTIVATE_CAP >= REACTIVATE_BASE);
+         assert!(REACTIVATE_MAX_ATTEMPTS >= 1);
+     }
+Diff in /data2/linuxrui/crates/m0-panel/src/reload.rs:101:
+             tokens.push("CLOCK_TZ_UTC_ONLY".to_string());
+         }
+         let animations = cfg.animation.enable_animations;
+-        tokens.push(format!("REDUCED_MOTION={}", if animations { "off" } else { "on" }));
++        tokens.push(format!(
++            "REDUCED_MOTION={}",
++            if animations { "off" } else { "on" }
++        ));
+         (
+             Self {
+                 palette: theme::from_preference(cfg.appearance.theme),
+Diff in /data2/linuxrui/crates/m0-panel/src/reload.rs:125:
+ /// configs get this far — callers keep the old runtime on any Err.
+ pub fn apply_reload(current: &mut PanelRuntime, new: Config) -> Vec<String> {
+     let mut tokens = Vec::new();
+-    if matches!(new.panel.position, PanelPosition::Left | PanelPosition::Right) {
++    if matches!(
++        new.panel.position,
++        PanelPosition::Left | PanelPosition::Right
++    ) {
+         tokens.push("CONFIG_FALLBACK kind=unsupported_position".to_string());
+     }
+     if !new.clock.timezone.is_empty() && new.clock.timezone != "UTC" {
+Diff in /data2/linuxrui/crates/m0-panel/src/reload.rs:133:
+     }
+     let animations = new.animation.enable_animations;
+     if animations != current.animations {
+-        tokens.push(format!("REDUCED_MOTION={}", if animations { "off" } else { "on" }));
++        tokens.push(format!(
++            "REDUCED_MOTION={}",
++            if animations { "off" } else { "on" }
++        ));
+     }
+     tokens.push(format!(
+         "CONFIG_RELOADED theme={} hour12={}",
+Diff in /data2/linuxrui/crates/m0-panel/src/reload.rs:153:
+ /// Live geometry: layer requests now; the compositor's configure (the
+ /// existing `apply_pending` path) reallocates the buffers.
+ pub fn apply_geometry(panel: &mut PanelState, runtime: &PanelRuntime) {
+-    panel.layer.set_anchor(runtime.anchor | Anchor::LEFT | Anchor::RIGHT);
++    panel
++        .layer
++        .set_anchor(runtime.anchor | Anchor::LEFT | Anchor::RIGHT);
+     panel.layer.set_exclusive_zone(runtime.bar_height as i32);
+     panel.layer.set_size(0, runtime.bar_height);
+     panel.surface.commit();

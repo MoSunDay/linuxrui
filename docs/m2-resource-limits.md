@@ -49,6 +49,10 @@ release 构建 `3309afa`/`v0.9.4-t45`）。M1 表（`docs/m1-resource-limits.md`
   ctxt_switches 计入 1Hz 时钟重绘的 wayland frame 往返与 zbus 读循环
   park/unpark（一次唤醒可产生多次切换）。§9.1 规定的 bpftrace/perf
   TGID 归因在本机不可得，唤醒口径留 M4 固定 VM（M1 表同款注记）。
+  固定 VM 实测（M4 T6.9，perf `sched:sched_waking` 600 s）：63.51/s
+  （suite 1）→ 5.997/s（D1a 事件化后 suite 2），预算 ≤2/s 仍 FAIL——残余
+  4.0/s 为 zbus→`blocking` 线程池空闲定时、2.0/s 为 1 Hz 时钟重绘，待
+  D1 裁决，见 `docs/verification/2026-11-24-t65-fixed-vm-measures.md`。
 - 退出与回落：notify-only/名字冲突的进程级退出由 0015 harness S10/S11
   覆盖（`exit=grace-elapsed`/`exit-revoked` 后进程消失、panel A 不受
   影响）；系统级 PSS 回基线因共享宿主噪声（M1 §3 同因）不在本机判读。

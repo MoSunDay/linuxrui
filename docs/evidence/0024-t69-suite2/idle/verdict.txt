@@ -1,0 +1,7 @@
+cpu_pct_one_core 0.0833
+ctxt_total 3600
+ctxt_rate_hz 6.000
+wakeup_events_600s 3598
+rate_hz 5.997
+budget 2.000 hz avg
+verdict FAIL

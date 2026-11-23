@@ -1,0 +1,20 @@
+window_s 600.007
+target_tgid 22542 tids ['22542', '22547', '22548', '22549', '22550', '22551', '22552', '22553', '22554', '22555']
+
+-- wakeups by waker (外部事件 vs 周期 UI 分开报告)
+   count   rate/s  bucket / waker comm pid
+    2992    4.987  swapper (idle CPU timer) / swapper 0
+     601    1.002  sway (compositor/frame events) / sway 22522
+       2    0.003  other / unattended-upgr 22698
+       1    0.002  other / sshd 22644
+       1    0.002  other / systemd-journal 231
+       1    0.002  other / sshd 22888
+
+-- wakeups by target tid
+tid 22542: 1200 (2.000/s)
+tid 22550: 1199 (1.998/s)
+tid 22552: 1199 (1.998/s)
+
+-- inter-arrival histogram (top) for tid 22542
+gap   0.0s x600
+gap   1.0s x599
