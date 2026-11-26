@@ -1,0 +1,4 @@
+home-idle pss_kib=4219 rss_kib=6104 threads=4
+nav-rows pss_kib=5435 rss_kib=7692 threads=4
+diag-open pss_kib=5473 rss_kib=7776 threads=4
+diag-open-back pss_kib=5507 rss_kib=7796 threads=4

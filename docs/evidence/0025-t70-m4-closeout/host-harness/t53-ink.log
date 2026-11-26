@@ -1,0 +1,9 @@
+TEXT_INK width=82 height=16 glyphs=12 ink=425
+TEXT_INK width=52 height=16 glyphs=7 ink=321
+latin: glyphs=12 ink=425
+zh:    glyphs=7 ink=321
+verdict=pass zh_glyphs>=2 (got 7)
+verdict=pass latin_ink>100 (got 425)
+verdict=pass zh_ink>200 (got 321)
+verdict=pass zh_ink>latin_ink/2 (got 321 vs 425)
+verdict=pass

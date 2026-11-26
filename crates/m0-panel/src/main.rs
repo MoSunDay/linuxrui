@@ -35,6 +35,9 @@ mod tasklist;
 // T4.3: SNI Watcher+Host — pure model + session-bus glue.
 mod sni;
 mod sni_model;
+
+// D1 route A: the tokio runtime that drives every zbus connection.
+mod dbus_rt;
 // T4.4: minimal DBusMenu client subset — pure popup model + bus glue,
 // plus the layer-shell popup surface the open menu maps.
 mod dbusmenu;
@@ -176,7 +179,7 @@ fn run() -> Result<(), String> {
         phase: lifecycle::Phase::Panel,
         last_busy: false,
         lifecycle_now: std::time::Instant::now(),
-        drawn_second: u64::MAX,
+        drawn_clock: String::new(),
         quit: None,
     };
     apploop::run(&mut state, event_queue, wake_rx)?;

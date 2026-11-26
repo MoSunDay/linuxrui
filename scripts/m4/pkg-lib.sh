@@ -19,15 +19,18 @@ M4_PKG_BINARIES="m0-launcher m0-panel m0-settings"
 #      with the leading v and any -mN milestone suffix stripped
 #      (v1.2.0-m3 -> 1.2.0; milestone-suffixed dev states inherit the
 #      milestone's version until the next release tag lands)
-#   3. fallback 1.2.0 (last release tag v1.2.0-m3) if git/tags absent
+#   3. otherwise FAIL (return 2, reason on stderr). No silent fallback:
+#      the former hard-coded 1.2.0 turned the first T7 run into a wrong
+#      1.2.0-1 package built from the 1.3.0 tree, and a clone without
+#      tags (shallow, none fetched) would do the same silently; such a
+#      tree must set PKG_VER explicitly.
 # [workspace.package] version in Cargo.toml (0.1.0) is deliberately
 # NOT read: it is a pre-release placeholder never bumped through
 # M1-M3 — the v* tag line is the actual release history. When M4
 # bumps and tags v1.3.0*, rule 2 picks that up with no script change;
 # preview the bump early with PKG_VER=1.3.0.
-M4_PKG_VER_FALLBACK=1.2.0
 
-m4_pkg_version() {  # <repo-dir> -> X.Y.Z
+m4_pkg_version() {  # <repo-dir> -> X.Y.Z; rc 2 when it cannot be derived
   local repo=$1 tag
   if [ -n "${PKG_VER:-}" ]; then
     printf '%s\n' "$PKG_VER"
@@ -36,7 +39,8 @@ m4_pkg_version() {  # <repo-dir> -> X.Y.Z
   tag=$(git -C "$repo" describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)
   case "$tag" in
     v*) printf '%s\n' "$tag" | cut -d- -f1 | sed 's/^v//' ;;
-    *) printf '%s\n' "$M4_PKG_VER_FALLBACK" ;;
+    *) echo "m4_pkg_version: cannot determine the package version: PKG_VER is unset and no v* tag is reachable in $repo (shallow clone / tags not fetched); set PKG_VER=X.Y.Z" >&2
+       return 2 ;;
   esac
 }
 

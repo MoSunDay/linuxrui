@@ -24,11 +24,18 @@ use std::time::{Duration, Instant};
 use zbus::blocking::Connection;
 use zbus::zvariant::Value;
 
+// D1 route A: zbus latches its tokio backend per process (feature
+// unification), and every thread touching zbus must sit in a runtime
+// context. This helper shares the panel's dedicated runtime thread.
+#[path = "../dbus_rt.rs"]
+mod dbus_rt;
+
 /// Mirrors notifyd.rs (kept in sync by the harness assertions).
 const NOTIFY_NAME: &str = "org.freedesktop.Notifications";
 const NOTIFY_PATH: &str = "/org/freedesktop/Notifications";
 
 fn main() {
+    let _rt = dbus_rt::enter();
     let path = std::env::args().nth(1).unwrap_or_default();
     if path.is_empty() {
         eprintln!("usage: m2-notify-client <script-file>");
@@ -132,6 +139,7 @@ fn spawn_monitor(conn: &Connection, seen: Arc<Mutex<Vec<String>>>, signal: &'sta
         .expect("monitor proxy");
     let it = proxy.receive_signal(signal).expect("signal subscribe");
     std::thread::spawn(move || {
+        let _rt = dbus_rt::enter();
         for msg in it {
             let Ok((id, extra)) = msg.body().deserialize::<(u32, u32)>() else {
                 let Ok((id, key)) = msg.body().deserialize::<(u32, String)>() else {

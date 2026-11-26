@@ -161,6 +161,7 @@ impl Shared {
 fn refresh_display(conn: &Connection, shared: Arc<Shared>, bus_name: String, path: String) {
     let conn = conn.clone();
     std::thread::spawn(move || {
+        let _rt = crate::dbus_rt::enter();
         let props = zbus::blocking::Proxy::new(
             &conn,
             bus_name.as_str(),
@@ -210,7 +211,7 @@ struct WatcherIface {
 
 #[zbus::interface(interface = "org.kde.StatusNotifierWatcher")]
 impl WatcherIface {
-    fn register_status_notifier_item(
+    async fn register_status_notifier_item(
         &self,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
         service: &str,
@@ -220,19 +221,18 @@ impl WatcherIface {
         let known = self.shared.item_registered(bus_name.clone(), path.clone());
         let _ = known;
         refresh_display(&self.conn, self.shared.clone(), bus_name, path.clone());
-        let _ = zbus::block_on(
-            emitter.status_notifier_item_registered(
-                &self
-                    .shared
-                    .model
-                    .lock()
-                    .unwrap()
-                    .registered_strings()
-                    .into_iter()
-                    .find(|s| s.starts_with(service))
-                    .unwrap_or_default(),
-            ),
-        );
+        // The model guard must drop before the await: the future has to
+        // be Send, and MutexGuard is not.
+        let registered = self
+            .shared
+            .model
+            .lock()
+            .unwrap()
+            .registered_strings()
+            .into_iter()
+            .find(|s| s.starts_with(service))
+            .unwrap_or_default();
+        let _ = emitter.status_notifier_item_registered(&registered).await;
         Ok(())
     }
 
@@ -416,6 +416,7 @@ fn spawn_watcher_signal_watcher(
     };
     let conn = conn.clone();
     std::thread::spawn(move || {
+        let _rt = crate::dbus_rt::enter();
         for msg in it {
             let Ok(service) = msg.body().deserialize::<String>() else {
                 continue;
@@ -435,6 +436,8 @@ fn spawn_watcher_signal_watcher(
 }
 
 fn run(tx: Sender<String>, model: Arc<Mutex<SniModel>>, dirty: Arc<AtomicBool>, wake: Waker) {
+    // D1 route A: zbus' tokio backend spawns through `tokio::spawn`.
+    let _rt = crate::dbus_rt::enter();
     let shared = Arc::new(Shared {
         tx,
         model,

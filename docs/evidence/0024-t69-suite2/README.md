@@ -9,7 +9,7 @@ measure-deb12.tar.gz / suite 1b measure2-deb12.tar.gz 原位保留）
 build/SHA256SUMS.vm）；sway headless 1920x1080 + pixman；会话总线 m0run
 （dbus-run-session）。脚本 scripts/m4/：vm-build.sh → vm-pull.sh →
 vm-measure.sh（m1/m2/m3-measure.sh + m4-idle-600/cycles-100/settings-pages
-+ idle-attribution.py）。stages.txt：**14/14 rc=0**（07:27–07:42 本机时间）。
++ idle-attribution.py）。stages.txt：**13/13 rc=0**（原文误写 14/14，以 stages.txt 13 行为准）（07:27–07:42 本机时间）。
 
 ## suite 2 结果（§9.2 全行，P50/P95 ms，n=30）
 

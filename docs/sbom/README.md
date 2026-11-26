@@ -5,7 +5,7 @@ Contents (regenerate with `scripts/m4/sbom-gen.sh`; committed for review):
 - `cargo-tree.txt` — dependency graph of the release set
   (`cargo tree --locked -e normal --target x86_64-unknown-linux-gnu`).
 - `licenses.txt` — per-crate license inventory: Cargo.lock packages
-  (540, incl. 9 workspace crates) joined against the vendored
+  (543, incl. 9 workspace crates) joined against the vendored
   sources, exact SPDX expressions, with a summary header.
 - `native-libs.md` — dynamic DT_NEEDED closure of the three release
   binaries from the fixed-VM build, with licenses and providers.

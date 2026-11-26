@@ -1,0 +1,4 @@
+wakeup_events_600s 24
+rate_hz 0.040
+budget 2.000 hz avg
+verdict PASS

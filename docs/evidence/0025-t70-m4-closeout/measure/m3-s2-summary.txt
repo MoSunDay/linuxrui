@@ -1,0 +1,4 @@
+stage: s2-settings-cold (n=30) P50=81.847 ms P95=88.349 ms
+readiness: SETTINGS_READY log token (first committed frame; singleton name claimed before map — proxy slightly after first frame)
+wrapper baseline P50=19.038 ms (not subtracted; M2 convention)
+failure samples (8000.000) counted as-is: 0

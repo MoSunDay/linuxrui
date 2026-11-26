@@ -1,0 +1,35 @@
+2026-11-26T20:47:26+08:00
+== pkg-lib.sh under test: sha256 874216a38bd4bcdcec83d1fc49c90e60e96a2eb910a4e5b89a6c924345ebf675
+== (1) syntax
+  pkg-lib.sh: OK
+  pkg-build.sh: OK
+  pkg-verify.sh: OK
+  vm-build.sh: OK
+  vm-build-vm.sh: OK
+== (2) function level (source the modified pkg-lib.sh)
+  PKG_VER=9.9.9                       -> '9.9.9' rc=0
+  repo with v* tags, PKG_VER unset    -> '1.2.0' rc=0
+  tag-less clone: HEAD 7ec05fc, v* tags 0
+== (3) end-to-end: tag-less clone + the 3 modified scripts, pkg-build.sh without PKG_VER
+  pkg-build.sh rc=2 ; packages produced: 0
+2:m4_pkg_version: cannot determine the package version: PKG_VER is unset and no v* tag is reachable in /data/caches/m4/i1/pkg-d6-rerun/notag-repo (shallow clone / tags not fetched); set PKG_VER=X.Y.Z
+3:pkg-build: bad version '' (want X.Y.Z; set PKG_VER)
+== (4) scratch rebuild with PKG_VER=1.3.0 PKG_REL=1 (candidates untouched)
+  DEB_BUILD_RC=0
+  RPM_BUILD_RC=0
+  VERIFY_DEB_RC=0  1 ok lines
+  VERIFY_RPM_RC=0  1 ok lines
+pkg-verify: PASS (deb, /data/caches/m4/i1/pkg-d6-rerun/m0-shell_1.3.0-1_amd64.deb)
+pkg-verify: PASS (rpm, /data/caches/m4/i1/pkg-d6-rerun/m0-shell-1.3.0-1.x86_64.rpm)
+  4efc8edb15d3f12860edd6d7b892bf6d700a3883dac74620c3b1a92186d49410  m0-shell_1.3.0-1_amd64.deb
+  8628e535a5aa454314cf96bf9e8cac547b8d6939b03d11d53d4b22ac7bc04577  m0-shell-1.3.0-1.x86_64.rpm
+  deb Version: 1.3.0-1   rpm: m0-shell-1.3.0-1.x86_64
+== (5) payload diff vs candidates (/data/caches/m4/pkg-m41)
+  deb payload IDENTICAL (9 files)
+  rpm payload IDENTICAL (9 files)
+  candidate files untouched: m0-shell_1.3.0-1_amd64.deb: 成功 m0-shell-1.3.0-1.x86_64.rpm: 成功 
+2026-11-26T20:47:46+08:00
+D6-RERUN-DONE
+== (2b) function level, directory without git (sourcing pkg-lib.sh turns on set -e; in (2) that stopped the subshell at this very check with the function's rc)
+  no-git dir, PKG_VER unset           -> rc=2
+    m4_pkg_version: cannot determine the package version: PKG_VER is unset and no v* tag is reachable in /tmp/tmp.ruGeP1RDO2 (shallow clone / tags not fetched); set PKG_VER=X.Y.Z

@@ -1,0 +1,24 @@
+window_s 600.007
+target_tgid 63458 tids ['63458', '63465', '63466', '63467', '63468', '63469', '63470', '63471', '63472', '63473', '63474', '63475']
+
+-- wakeups by waker (外部事件 vs 周期 UI 分开报告)
+   count   rate/s  bucket / waker comm pid
+     600    1.000  sway (compositor/frame events) / sway 63437
+     598    0.997  swapper (idle CPU timer) / swapper 0
+       1    0.002  other / tokio-rt-worker 63475
+       1    0.002  other / tokio-rt-worker 63474
+       1    0.002  other / sshd 63536
+       1    0.002  other / sshd 462
+       1    0.002  other / sshd 63601
+       1    0.002  other / sshd 63621
+       1    0.002  other / sshd 63698
+
+-- wakeups by target tid
+tid 63458: 1200 (2.000/s)
+tid 63474: 2 (0.003/s)
+tid 63473: 2 (0.003/s)
+tid 63475: 1 (0.002/s)
+
+-- inter-arrival histogram (top) for tid 63458
+gap   0.0s x600
+gap   1.0s x599

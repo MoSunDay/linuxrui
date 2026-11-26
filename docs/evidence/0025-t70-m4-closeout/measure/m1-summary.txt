@@ -1,0 +1,40 @@
+== M1 measurement summary (T3.5) ==
+host: 6.1.0-56-cloud-amd64, 4 cores (NOT the §9.1 fixed VM; see env.txt)
+
+S1 warm startup (30x, ms; proxy create->exit incl. dismiss):
+  P50=78.850 P95=91.806
+  baseline(runuser+/bin/true) P50=16.701
+  budget: warm P50<=150 P95<=250
+
+S2 cold startup (30x, ms): ok 
+  P50=197.690 P95=218.681
+  budget: cold P50<=400 P95<=700
+
+S3 resident (open owner):
+  Rss:               14940 kB
+  Pss:               11904 kB
+  Shared_Clean:       2816 kB
+  Private_Dirty:      4144 kB
+  VmHWM:	   14864 kB
+  VmRSS:	   14864 kB
+  Threads:	1
+  tasks: 1 (launcher )
+  budget: launcher PSS<=50MiB; no-background-index: 1 task
+
+  window_s: 60
+  ctxt_switches_start: 72
+  ctxt_switches_end: 1388
+  ctxt_switches_delta_60s: 1316
+  extrapolated_600s_x10: 13160 (linear x10 conversion, labeled)
+  threads: 1 (launcher )
+  method: /proc status ctxt_switches delta (no bpftrace/perf on host)
+
+S5 scan+rank --query (30x, ms):
+  300-entry P50=33.733 P95=36.367
+  empty-dir  P50=21.043
+  boundary stderr: m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-54707/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+m0-launcher: 3 scan issue(s) isolated (first: /tmp/m1-measure-54707/apps/lvl1/lvl2/lvl3/lvl4/lvl5/lvl6/lvl7/lvl8/lvl9: deeper than 8 levels under applications root)
+  target row answered: 1 row(s)
+  zz rows leaked: 0
+
+S6 locale: zh=[locale-probe.desktop	中文应用] C=[locale-probe.desktop	EnglishName]

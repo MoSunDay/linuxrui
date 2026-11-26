@@ -37,7 +37,7 @@ pub(crate) struct NotificationsIface {
 #[zbus::interface(interface = "org.freedesktop.Notifications")]
 impl NotificationsIface {
     #[allow(clippy::too_many_arguments)]
-    fn notify(
+    async fn notify(
         &self,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
         #[zbus(header)] hdr: Header<'_>,
@@ -90,18 +90,18 @@ impl NotificationsIface {
         // ticker would have used).
         for (cid, reason) in aged_out {
             self.shared.say(format!("NOTIFY_EXPIRED id={cid}"));
-            let _ = zbus::block_on(emitter.notification_closed(cid, reason.reason()));
+            let _ = emitter.notification_closed(cid, reason.reason()).await;
         }
         for ev in events {
             let ModelEvent::Closed { id: cid, reason } = ev else {
                 continue;
             };
-            let _ = zbus::block_on(emitter.notification_closed(cid, reason.reason()));
+            let _ = emitter.notification_closed(cid, reason.reason()).await;
         }
         Ok(id)
     }
 
-    fn close_notification(
+    async fn close_notification(
         &self,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
         #[zbus(header)] hdr: Header<'_>,
@@ -114,14 +114,14 @@ impl NotificationsIface {
         let ((outcome, event), aged_out) = self.shared.with_model(|m| m.close(&sender, id));
         for (cid, reason) in aged_out {
             self.shared.say(format!("NOTIFY_EXPIRED id={cid}"));
-            let _ = zbus::block_on(emitter.notification_closed(cid, reason.reason()));
+            let _ = emitter.notification_closed(cid, reason.reason()).await;
         }
         self.shared.publish();
         match outcome {
             CloseOutcome::Closed => {
                 self.shared.say(format!("NOTIFY_CLOSED id={id}"));
                 if let Some(ModelEvent::Closed { reason, .. }) = event {
-                    let _ = zbus::block_on(emitter.notification_closed(id, reason.reason()));
+                    let _ = emitter.notification_closed(id, reason.reason()).await;
                 }
             }
             CloseOutcome::Foreign => {

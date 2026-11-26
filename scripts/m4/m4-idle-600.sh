@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # M4 §9.2 idle row: TRUE 600 s quiet window on the fixed VM.
 # Held headless sway (1920x1080) + session bus + panel with 1 SNI item.
+# Optional: M4_IDLE_CONFIG=<toml> pins the scene (e.g. [clock] hour12).
 # Measures, for the panel TGID (shell-app, panel mode):
 #   - CPU: jiffies delta of all threads / 600 s  (% of one core)
 #   - wakeups: perf sched record during the SAME window, aggregated by
@@ -32,6 +33,16 @@ for _ in $(seq 1 100); do [ -s "$DBUS_ADDR_FILE" ] && break; sleep 0.1; done
 [ -s "$DBUS_ADDR_FILE" ] || { echo "session bus never appeared" > "$OUTDIR/bus-fail.txt"; exit 1; }
 BUS_ADDR=$(cat "$DBUS_ADDR_FILE")
 export HS_EXTRA_ENV=("DBUS_SESSION_BUS_ADDRESS=$BUS_ADDR")
+# Scene knob (plan §9.1: the idle window is the "no visible change"
+# scene; a seconds clock is periodic UI and gets its own row).
+# M4_IDLE_CONFIG=<toml> is installed where the session user can read it
+# and selected through $M0_CONFIG; a copy stays in OUTDIR as evidence.
+if [ -n "${M4_IDLE_CONFIG:-}" ]; then
+  CFG=$(readlink -f "$M4_IDLE_CONFIG")
+  install -m 644 "$CFG" "$HS_RUN/m0-idle-config.toml"
+  cp "$CFG" "$OUTDIR/config.toml"
+  HS_EXTRA_ENV+=("M0_CONFIG=$HS_RUN/m0-idle-config.toml")
+fi
 
 cleanup() {
   pkill -u m0run -x dbus-run-session 2>/dev/null || true; pkill -u m0run -x dbus-daemon 2>/dev/null || true; hs_stop

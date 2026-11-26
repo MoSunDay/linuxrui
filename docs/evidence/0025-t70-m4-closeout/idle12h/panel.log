@@ -1,0 +1,6 @@
+m0-panel: CONFIG_LOADED path=/tmp/m4-idle-66765/m0-idle-config.toml theme=auto
+m0-panel: REDUCED_MOTION=off
+m0-panel: TASKLIST_OK n=0
+m0-panel: SNI_WATCHER_OK name=org.kde.StatusNotifierWatcher host=self
+m0-panel: NOTIFYD_OK name=org.freedesktop.Notifications
+Terminated

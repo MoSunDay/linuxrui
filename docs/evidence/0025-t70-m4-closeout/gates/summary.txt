@@ -1,0 +1,15 @@
+HEAD=7ec05fc4e4fc83075506fc6466fa053738df293a dirty=49 2026-11-26T07:49:02+08:00
+toolchain: rustc 1.97.1 (8bab26f4f 2026-07-14) / cargo 1.97.1 (c980f4866 2026-06-30) / rustfmt 1.9.0-stable (8bab26f4f6 2026-07-14) / clippy 0.1.97 (8bab26f4f6 2026-07-14)
+FMT_EXIT=0
+CLIPPY_EXIT=0
+TEST_EXIT=0
+TEST_TOTAL passed=378 failed=0
+AUDIT_EXIT=0
+DENY_BANS_LICENSES_SOURCES_EXIT=0
+TREE_EXIT=0 lines=2816
+LDD_EXIT=0
+X11_HITS=0
+LOCK_DIFF_EXIT=1 (+lines=36 -lines=0)
+elapsed=6s
+GATES-DONE
+lock-diff note: LOCK_DIFF_EXIT=1 means 'differences exist' (diff), the diff is the expected +3 crates / +36 lines, 0 removed

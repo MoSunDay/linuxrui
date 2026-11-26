@@ -1,0 +1,13 @@
+# host harness 11 groups, debug build 2026-11-25 21:08 (final state per group; verdicts.txt keeps the earlier attempts)
+run EXIT=0
+panel EXIT=0
+m2-tasklist EXIT=0
+m2-sni EXIT=0
+m2-menu EXIT=0
+m2-notify EXIT=0
+launcher EXIT=0
+m3 EXIT=0
+fault-matrix EXIT=0
+t53-ink EXIT=0
+t54 EXIT=0
+ALL DONE 21:08:27

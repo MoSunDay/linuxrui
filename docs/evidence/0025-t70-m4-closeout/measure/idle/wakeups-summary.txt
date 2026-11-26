@@ -1,0 +1,4 @@
+wakeup_events_600s 1205
+rate_hz 2.008
+budget 2.000 hz avg
+verdict FAIL

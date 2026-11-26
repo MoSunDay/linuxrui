@@ -1,0 +1,1441 @@
+warning[duplicate]: found 2 duplicate entries for crate 'foldhash'
+   ┌─ /data2/linuxrui/Cargo.lock:84:1
+   │  
+84 │ ╭ foldhash 0.1.5 registry+https://github.com/rust-lang/crates.io-index
+85 │ │ foldhash 0.2.0 registry+https://github.com/rust-lang/crates.io-index
+   │ ╰────────────────────────────────────────────────────────────────────┘ lock entries
+   │  
+   ├ foldhash v0.1.5
+     └── hashbrown v0.15.5
+         └── petgraph v0.8.3
+             └── tree_magic_mini v3.2.2
+                 └── wl-clipboard-rs v0.9.5
+                     └── arboard v3.7.0
+                         └── i-slint-backend-winit v1.18.1
+                             └── i-slint-backend-selector v1.18.1
+                                 └── slint v1.18.1
+                                     ├── m0-launcher v0.1.0
+                                     └── m0-prototype v0.1.0
+   ├ foldhash v0.2.0
+     ├── hashbrown v0.16.1
+     │   ├── accesskit_consumer v0.38.0
+     │   │   └── accesskit_atspi_common v0.19.1
+     │   │       └── accesskit_unix v0.22.1
+     │   │           └── accesskit_winit v0.33.2
+     │   │               └── i-slint-backend-winit v1.18.1
+     │   │                   └── i-slint-backend-selector v1.18.1
+     │   │                       └── slint v1.18.1
+     │   │                           ├── m0-launcher v0.1.0
+     │   │                           └── m0-prototype v0.1.0
+     │   └── clru v0.6.3
+     │       ├── i-slint-core v1.18.1
+     │       │   ├── i-slint-backend-selector v1.18.1 (*)
+     │       │   ├── i-slint-backend-winit v1.18.1 (*)
+     │       │   ├── i-slint-renderer-software v1.18.1
+     │       │   │   ├── i-slint-backend-winit v1.18.1 (*)
+     │       │   │   └── slint v1.18.1 (*)
+     │       │   └── slint v1.18.1 (*)
+     │       └── i-slint-renderer-software v1.18.1 (*)
+     └── hashbrown v0.17.1
+         ├── fontique v0.11.1
+         │   ├── i-slint-common v1.18.1
+         │   │   ├── (build) i-slint-backend-selector v1.18.1 (*)
+         │   │   ├── i-slint-backend-winit v1.18.1 (*)
+         │   │   ├── i-slint-compiler v1.18.1
+         │   │   │   ├── slint-build v1.18.1
+         │   │   │   │   ├── (build) m0-launcher v0.1.0 (*)
+         │   │   │   │   └── (build) m0-prototype v0.1.0 (*)
+         │   │   │   └── slint-macros v1.18.1
+         │   │   │       └── slint v1.18.1 (*)
+         │   │   ├── i-slint-core v1.18.1 (*)
+         │   │   ├── i-slint-renderer-software v1.18.1 (*)
+         │   │   └── slint v1.18.1 (*)
+         │   ├── parley v0.11.1
+         │   │   └── i-slint-core v1.18.1 (*)
+         │   └── slint-build v1.18.1 (*)
+         ├── indexmap v2.14.2
+         │   ├── i-slint-compiler v1.18.1 (*)
+         │   ├── petgraph v0.8.3
+         │   │   └── tree_magic_mini v3.2.2
+         │   │       └── wl-clipboard-rs v0.9.5
+         │   │           └── arboard v3.7.0
+         │   │               └── i-slint-backend-winit v1.18.1 (*)
+         │   └── toml_edit v0.25.19+spec-1.1.0
+         │       ├── proc-macro-crate v3.5.0
+         │       │   ├── num_enum_derive v0.7.6
+         │       │   │   └── num_enum v0.7.6
+         │       │   │       └── i-slint-compiler v1.18.1 (*)
+         │       │   ├── zbus_macros v5.19.0
+         │       │   │   └── zbus v5.19.0
+         │       │   │       ├── accesskit_unix v0.22.1 (*)
+         │       │   │       ├── atspi-common v0.13.0
+         │       │   │       │   ├── accesskit_atspi_common v0.19.1 (*)
+         │       │   │       │   ├── atspi v0.29.0
+         │       │   │       │   │   └── accesskit_unix v0.22.1 (*)
+         │       │   │       │   └── atspi-proxies v0.13.0
+         │       │   │       │       └── atspi v0.29.0 (*)
+         │       │   │       ├── atspi-proxies v0.13.0 (*)
+         │       │   │       ├── i-slint-backend-winit v1.18.1 (*)
+         │       │   │       ├── m0-panel v0.1.0
+         │       │   │       └── m0-settings v0.1.0
+         │       │   └── zvariant_derive v5.15.1
+         │       │       └── zvariant v5.15.1
+         │       │           ├── accesskit_atspi_common v0.19.1 (*)
+         │       │           ├── atspi-common v0.13.0 (*)
+         │       │           ├── zbus v5.19.0 (*)
+         │       │           ├── zbus-lockstep v0.5.2
+         │       │           │   ├── atspi-common v0.13.0 (*)
+         │       │           │   └── zbus-lockstep-macros v0.5.2
+         │       │           │       └── atspi-common v0.13.0 (*)
+         │       │           ├── zbus-lockstep-macros v0.5.2 (*)
+         │       │           ├── zbus_macros v5.19.0 (*)
+         │       │           ├── zbus_names v4.3.5
+         │       │           │   ├── atspi-common v0.13.0 (*)
+         │       │           │   ├── zbus v5.19.0 (*)
+         │       │           │   ├── zbus_macros v5.19.0 (*)
+         │       │           │   └── zbus_xml v5.2.1
+         │       │           │       ├── zbus-lockstep v0.5.2 (*)
+         │       │           │       └── zbus-lockstep-macros v0.5.2 (*)
+         │       │           └── zbus_xml v5.2.1 (*)
+         │       └── slint-build v1.18.1 (*)
+         └── parley v0.11.1 (*)
+
+warning[duplicate]: found 4 duplicate entries for crate 'hashbrown'
+    ┌─ /data2/linuxrui/Cargo.lock:104:1
+    │  
+104 │ ╭ hashbrown 0.14.5 registry+https://github.com/rust-lang/crates.io-index
+105 │ │ hashbrown 0.15.5 registry+https://github.com/rust-lang/crates.io-index
+106 │ │ hashbrown 0.16.1 registry+https://github.com/rust-lang/crates.io-index
+107 │ │ hashbrown 0.17.1 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰──────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ hashbrown v0.14.5
+      └── rowan v0.17.0
+          └── i-slint-compiler v1.18.1
+              ├── slint-build v1.18.1
+              │   ├── (build) m0-launcher v0.1.0
+              │   └── (build) m0-prototype v0.1.0
+              └── slint-macros v1.18.1
+                  └── slint v1.18.1
+                      ├── m0-launcher v0.1.0 (*)
+                      └── m0-prototype v0.1.0 (*)
+    ├ hashbrown v0.15.5
+      └── petgraph v0.8.3
+          └── tree_magic_mini v3.2.2
+              └── wl-clipboard-rs v0.9.5
+                  └── arboard v3.7.0
+                      └── i-slint-backend-winit v1.18.1
+                          └── i-slint-backend-selector v1.18.1
+                              └── slint v1.18.1
+                                  ├── m0-launcher v0.1.0
+                                  └── m0-prototype v0.1.0
+    ├ hashbrown v0.16.1
+      ├── accesskit_consumer v0.38.0
+      │   └── accesskit_atspi_common v0.19.1
+      │       └── accesskit_unix v0.22.1
+      │           └── accesskit_winit v0.33.2
+      │               └── i-slint-backend-winit v1.18.1
+      │                   └── i-slint-backend-selector v1.18.1
+      │                       └── slint v1.18.1
+      │                           ├── m0-launcher v0.1.0
+      │                           └── m0-prototype v0.1.0
+      └── clru v0.6.3
+          ├── i-slint-core v1.18.1
+          │   ├── i-slint-backend-selector v1.18.1 (*)
+          │   ├── i-slint-backend-winit v1.18.1 (*)
+          │   ├── i-slint-renderer-software v1.18.1
+          │   │   ├── i-slint-backend-winit v1.18.1 (*)
+          │   │   └── slint v1.18.1 (*)
+          │   └── slint v1.18.1 (*)
+          └── i-slint-renderer-software v1.18.1 (*)
+    ├ hashbrown v0.17.1
+      ├── fontique v0.11.1
+      │   ├── i-slint-common v1.18.1
+      │   │   ├── (build) i-slint-backend-selector v1.18.1
+      │   │   │   └── slint v1.18.1
+      │   │   │       ├── m0-launcher v0.1.0
+      │   │   │       └── m0-prototype v0.1.0
+      │   │   ├── i-slint-backend-winit v1.18.1
+      │   │   │   └── i-slint-backend-selector v1.18.1 (*)
+      │   │   ├── i-slint-compiler v1.18.1
+      │   │   │   ├── slint-build v1.18.1
+      │   │   │   │   ├── (build) m0-launcher v0.1.0 (*)
+      │   │   │   │   └── (build) m0-prototype v0.1.0 (*)
+      │   │   │   └── slint-macros v1.18.1
+      │   │   │       └── slint v1.18.1 (*)
+      │   │   ├── i-slint-core v1.18.1
+      │   │   │   ├── i-slint-backend-selector v1.18.1 (*)
+      │   │   │   ├── i-slint-backend-winit v1.18.1 (*)
+      │   │   │   ├── i-slint-renderer-software v1.18.1
+      │   │   │   │   ├── i-slint-backend-winit v1.18.1 (*)
+      │   │   │   │   └── slint v1.18.1 (*)
+      │   │   │   └── slint v1.18.1 (*)
+      │   │   ├── i-slint-renderer-software v1.18.1 (*)
+      │   │   └── slint v1.18.1 (*)
+      │   ├── parley v0.11.1
+      │   │   └── i-slint-core v1.18.1 (*)
+      │   └── slint-build v1.18.1 (*)
+      ├── indexmap v2.14.2
+      │   ├── i-slint-compiler v1.18.1 (*)
+      │   ├── petgraph v0.8.3
+      │   │   └── tree_magic_mini v3.2.2
+      │   │       └── wl-clipboard-rs v0.9.5
+      │   │           └── arboard v3.7.0
+      │   │               └── i-slint-backend-winit v1.18.1 (*)
+      │   └── toml_edit v0.25.19+spec-1.1.0
+      │       ├── proc-macro-crate v3.5.0
+      │       │   ├── num_enum_derive v0.7.6
+      │       │   │   └── num_enum v0.7.6
+      │       │   │       └── i-slint-compiler v1.18.1 (*)
+      │       │   ├── zbus_macros v5.19.0
+      │       │   │   └── zbus v5.19.0
+      │       │   │       ├── accesskit_unix v0.22.1
+      │       │   │       │   └── accesskit_winit v0.33.2
+      │       │   │       │       └── i-slint-backend-winit v1.18.1 (*)
+      │       │   │       ├── atspi-common v0.13.0
+      │       │   │       │   ├── accesskit_atspi_common v0.19.1
+      │       │   │       │   │   └── accesskit_unix v0.22.1 (*)
+      │       │   │       │   ├── atspi v0.29.0
+      │       │   │       │   │   └── accesskit_unix v0.22.1 (*)
+      │       │   │       │   └── atspi-proxies v0.13.0
+      │       │   │       │       └── atspi v0.29.0 (*)
+      │       │   │       ├── atspi-proxies v0.13.0 (*)
+      │       │   │       ├── i-slint-backend-winit v1.18.1 (*)
+      │       │   │       ├── m0-panel v0.1.0
+      │       │   │       └── m0-settings v0.1.0
+      │       │   └── zvariant_derive v5.15.1
+      │       │       └── zvariant v5.15.1
+      │       │           ├── accesskit_atspi_common v0.19.1 (*)
+      │       │           ├── atspi-common v0.13.0 (*)
+      │       │           ├── zbus v5.19.0 (*)
+      │       │           ├── zbus-lockstep v0.5.2
+      │       │           │   ├── atspi-common v0.13.0 (*)
+      │       │           │   └── zbus-lockstep-macros v0.5.2
+      │       │           │       └── atspi-common v0.13.0 (*)
+      │       │           ├── zbus-lockstep-macros v0.5.2 (*)
+      │       │           ├── zbus_macros v5.19.0 (*)
+      │       │           ├── zbus_names v4.3.5
+      │       │           │   ├── atspi-common v0.13.0 (*)
+      │       │           │   ├── zbus v5.19.0 (*)
+      │       │           │   ├── zbus_macros v5.19.0 (*)
+      │       │           │   └── zbus_xml v5.2.1
+      │       │           │       ├── zbus-lockstep v0.5.2 (*)
+      │       │           │       └── zbus-lockstep-macros v0.5.2 (*)
+      │       │           └── zbus_xml v5.2.1 (*)
+      │       └── slint-build v1.18.1 (*)
+      └── parley v0.11.1 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'linux-raw-sys'
+    ┌─ /data2/linuxrui/Cargo.lock:148:1
+    │  
+148 │ ╭ linux-raw-sys 0.4.15 registry+https://github.com/rust-lang/crates.io-index
+149 │ │ linux-raw-sys 0.12.1 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰──────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ linux-raw-sys v0.4.15
+      └── rustix v0.38.44
+          ├── calloop v0.13.0
+          │   ├── calloop-wayland-source v0.3.0
+          │   │   ├── m0-launcher v0.1.0
+          │   │   └── smithay-client-toolkit v0.19.2
+          │   │       ├── m0-launcher v0.1.0 (*)
+          │   │       ├── m0-panel v0.1.0
+          │   │       ├── m0-settings v0.1.0
+          │   │       ├── sctk-adwaita v0.10.1
+          │   │       │   └── winit v0.30.13
+          │   │       │       ├── accesskit_winit v0.33.2
+          │   │       │       │   └── i-slint-backend-winit v1.18.1
+          │   │       │       │       └── i-slint-backend-selector v1.18.1
+          │   │       │       │           └── slint v1.18.1
+          │   │       │       │               ├── m0-launcher v0.1.0 (*)
+          │   │       │       │               └── m0-prototype v0.1.0
+          │   │       │       └── i-slint-backend-winit v1.18.1 (*)
+          │   │       └── winit v0.30.13 (*)
+          │   ├── m0-launcher v0.1.0 (*)
+          │   ├── smithay-client-toolkit v0.19.2 (*)
+          │   └── winit v0.30.13 (*)
+          ├── calloop-wayland-source v0.3.0 (*)
+          ├── smithay-client-toolkit v0.19.2 (*)
+          └── winit v0.30.13 (*)
+    ├ linux-raw-sys v0.12.1
+      └── rustix v1.1.6
+          ├── async-io v2.6.0
+          │   ├── async-process v2.5.0
+          │   │   └── zbus v5.19.0
+          │   │       ├── accesskit_unix v0.22.1
+          │   │       │   └── accesskit_winit v0.33.2
+          │   │       │       └── i-slint-backend-winit v1.18.1
+          │   │       │           └── i-slint-backend-selector v1.18.1
+          │   │       │               └── slint v1.18.1
+          │   │       │                   ├── m0-launcher v0.1.0
+          │   │       │                   └── m0-prototype v0.1.0
+          │   │       ├── atspi-common v0.13.0
+          │   │       │   ├── accesskit_atspi_common v0.19.1
+          │   │       │   │   └── accesskit_unix v0.22.1 (*)
+          │   │       │   ├── atspi v0.29.0
+          │   │       │   │   └── accesskit_unix v0.22.1 (*)
+          │   │       │   └── atspi-proxies v0.13.0
+          │   │       │       └── atspi v0.29.0 (*)
+          │   │       ├── atspi-proxies v0.13.0 (*)
+          │   │       ├── i-slint-backend-winit v1.18.1 (*)
+          │   │       ├── m0-panel v0.1.0
+          │   │       └── m0-settings v0.1.0
+          │   ├── async-signal v0.2.14
+          │   │   └── async-process v2.5.0 (*)
+          │   └── zbus v5.19.0 (*)
+          ├── async-process v2.5.0 (*)
+          ├── async-signal v0.2.14 (*)
+          ├── gethostname v1.1.0
+          │   └── x11rb v0.13.2
+          │       └── arboard v3.7.0
+          │           └── i-slint-backend-winit v1.18.1 (*)
+          ├── polling v3.11.0
+          │   ├── async-io v2.6.0 (*)
+          │   └── calloop v0.13.0
+          │       ├── calloop-wayland-source v0.3.0
+          │       │   ├── m0-launcher v0.1.0 (*)
+          │       │   └── smithay-client-toolkit v0.19.2
+          │       │       ├── m0-launcher v0.1.0 (*)
+          │       │       ├── m0-panel v0.1.0 (*)
+          │       │       ├── m0-settings v0.1.0 (*)
+          │       │       ├── sctk-adwaita v0.10.1
+          │       │       │   └── winit v0.30.13
+          │       │       │       ├── accesskit_winit v0.33.2 (*)
+          │       │       │       └── i-slint-backend-winit v1.18.1 (*)
+          │       │       └── winit v0.30.13 (*)
+          │       ├── m0-launcher v0.1.0 (*)
+          │       ├── smithay-client-toolkit v0.19.2 (*)
+          │       └── winit v0.30.13 (*)
+          ├── softbuffer v0.4.8
+          │   └── i-slint-backend-winit v1.18.1 (*)
+          ├── wayland-backend v0.3.17
+          │   ├── calloop-wayland-source v0.3.0 (*)
+          │   ├── smithay-client-toolkit v0.19.2 (*)
+          │   ├── softbuffer v0.4.8 (*)
+          │   ├── wayland-client v0.31.11
+          │   │   ├── calloop-wayland-source v0.3.0 (*)
+          │   │   ├── m0-launcher v0.1.0 (*)
+          │   │   ├── m0-panel v0.1.0 (*)
+          │   │   ├── m0-settings v0.1.0 (*)
+          │   │   ├── smithay-client-toolkit v0.19.2 (*)
+          │   │   ├── softbuffer v0.4.8 (*)
+          │   │   ├── wayland-cursor v0.31.11
+          │   │   │   └── smithay-client-toolkit v0.19.2 (*)
+          │   │   ├── wayland-probe v0.1.0
+          │   │   │   ├── m0-prototype v0.1.0 (*)
+          │   │   │   └── m0-settings v0.1.0 (*)
+          │   │   ├── wayland-protocols v0.32.9
+          │   │   │   ├── m0-launcher v0.1.0 (*)
+          │   │   │   ├── m0-panel v0.1.0 (*)
+          │   │   │   ├── smithay-client-toolkit v0.19.2 (*)
+          │   │   │   ├── wayland-probe v0.1.0 (*)
+          │   │   │   ├── wayland-protocols-plasma v0.3.9
+          │   │   │   │   └── winit v0.30.13 (*)
+          │   │   │   ├── wayland-protocols-wlr v0.3.9
+          │   │   │   │   ├── m0-panel v0.1.0 (*)
+          │   │   │   │   ├── smithay-client-toolkit v0.19.2 (*)
+          │   │   │   │   ├── wayland-probe v0.1.0 (*)
+          │   │   │   │   └── wl-clipboard-rs v0.9.5
+          │   │   │   │       └── arboard v3.7.0 (*)
+          │   │   │   ├── winit v0.30.13 (*)
+          │   │   │   └── wl-clipboard-rs v0.9.5 (*)
+          │   │   ├── wayland-protocols-plasma v0.3.9 (*)
+          │   │   ├── wayland-protocols-wlr v0.3.9 (*)
+          │   │   ├── winit v0.30.13 (*)
+          │   │   └── wl-clipboard-rs v0.9.5 (*)
+          │   ├── wayland-csd-frame v0.3.0
+          │   │   └── smithay-client-toolkit v0.19.2 (*)
+          │   ├── wayland-protocols v0.32.9 (*)
+          │   ├── wayland-protocols-plasma v0.3.9 (*)
+          │   ├── wayland-protocols-wlr v0.3.9 (*)
+          │   ├── winit v0.30.13 (*)
+          │   └── wl-clipboard-rs v0.9.5 (*)
+          ├── wayland-client v0.31.11 (*)
+          ├── wayland-cursor v0.31.11 (*)
+          ├── wl-clipboard-rs v0.9.5 (*)
+          ├── x11rb v0.13.2 (*)
+          └── zbus v5.19.0 (*)
+
+warning[wildcard]: found 3 wildcard dependencies for crate 'm0-launcher'
+   ┌─ /data2/linuxrui/crates/m0-launcher/Cargo.toml:10:17
+   │
+10 │ desktop-entry = { path = "../desktop-entry" }
+   │                 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ wildcard dependency
+11 │ launch-core = { path = "../launch-core" }
+   │               ━━━━━━━━━━━━━━━━━━━━━━━━━━━ wildcard dependency
+   ·
+14 │ config-core = { path = "../config-core" }
+   │               ━━━━━━━━━━━━━━━━━━━━━━━━━━━ wildcard dependency
+   │
+   ├ m0-launcher v0.1.0
+
+warning[wildcard]: found 3 wildcard dependencies for crate 'm0-panel'
+   ┌─ /data2/linuxrui/crates/m0-panel/Cargo.toml:44:17
+   │
+44 │ desktop-entry = { path = "../desktop-entry" }
+   │                 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ wildcard dependency
+45 │ launch-core = { path = "../launch-core" }
+   │               ━━━━━━━━━━━━━━━━━━━━━━━━━━━ wildcard dependency
+46 │ # T5.1 runtime configuration: theme palette, bar height/position.
+47 │ config-core = { path = "../config-core" }
+   │               ━━━━━━━━━━━━━━━━━━━━━━━━━━━ wildcard dependency
+   │
+   ├ m0-panel v0.1.0
+
+warning[wildcard]: found 3 wildcard dependencies for crate 'm0-prototype'
+   ┌─ /data2/linuxrui/crates/m0-prototype/Cargo.toml:10:17
+   │
+10 │ desktop-entry = { path = "../desktop-entry" }
+   │                 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ wildcard dependency
+11 │ launch-core = { path = "../launch-core" }
+   │               ━━━━━━━━━━━━━━━━━━━━━━━━━━━ wildcard dependency
+12 │ slint = { workspace = true }
+13 │ wayland-probe = { path = "../wayland-probe" }
+   │                 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ wildcard dependency
+   │
+   ├ m0-prototype v0.1.0
+
+warning[wildcard]: found 3 wildcard dependencies for crate 'm0-settings'
+   ┌─ /data2/linuxrui/crates/m0-settings/Cargo.toml:12:15
+   │
+12 │ config-core = { path = "../config-core" }
+   │               ━━━━━━━━━━━━━━━━━━━━━━━━━━━ wildcard dependency
+13 │ text-core = { path = "../text-core" }
+   │             ━━━━━━━━━━━━━━━━━━━━━━━━━ wildcard dependency
+   ·
+29 │ wayland-probe = { path = "../wayland-probe" }
+   │                 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ wildcard dependency
+   │
+   ├ m0-settings v0.1.0
+
+warning[duplicate]: found 2 duplicate entries for crate 'memmap2'
+    ┌─ /data2/linuxrui/Cargo.lock:162:1
+    │  
+162 │ ╭ memmap2 0.8.0 registry+https://github.com/rust-lang/crates.io-index
+163 │ │ memmap2 0.9.12 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ memmap2 v0.8.0
+      └── xkbcommon v0.7.0
+          └── smithay-client-toolkit v0.19.2
+              ├── m0-launcher v0.1.0
+              ├── m0-panel v0.1.0
+              ├── m0-settings v0.1.0
+              ├── sctk-adwaita v0.10.1
+              │   └── winit v0.30.13
+              │       ├── accesskit_winit v0.33.2
+              │       │   └── i-slint-backend-winit v1.18.1
+              │       │       └── i-slint-backend-selector v1.18.1
+              │       │           └── slint v1.18.1
+              │       │               ├── m0-launcher v0.1.0 (*)
+              │       │               └── m0-prototype v0.1.0
+              │       └── i-slint-backend-winit v1.18.1 (*)
+              └── winit v0.30.13 (*)
+    ├ memmap2 v0.9.12
+      ├── fontique v0.11.1
+      │   ├── i-slint-common v1.18.1
+      │   │   ├── (build) i-slint-backend-selector v1.18.1
+      │   │   │   └── slint v1.18.1
+      │   │   │       ├── m0-launcher v0.1.0
+      │   │   │       └── m0-prototype v0.1.0
+      │   │   ├── i-slint-backend-winit v1.18.1
+      │   │   │   └── i-slint-backend-selector v1.18.1 (*)
+      │   │   ├── i-slint-compiler v1.18.1
+      │   │   │   ├── slint-build v1.18.1
+      │   │   │   │   ├── (build) m0-launcher v0.1.0 (*)
+      │   │   │   │   └── (build) m0-prototype v0.1.0 (*)
+      │   │   │   └── slint-macros v1.18.1
+      │   │   │       └── slint v1.18.1 (*)
+      │   │   ├── i-slint-core v1.18.1
+      │   │   │   ├── i-slint-backend-selector v1.18.1 (*)
+      │   │   │   ├── i-slint-backend-winit v1.18.1 (*)
+      │   │   │   ├── i-slint-renderer-software v1.18.1
+      │   │   │   │   ├── i-slint-backend-winit v1.18.1 (*)
+      │   │   │   │   └── slint v1.18.1 (*)
+      │   │   │   └── slint v1.18.1 (*)
+      │   │   ├── i-slint-renderer-software v1.18.1 (*)
+      │   │   └── slint v1.18.1 (*)
+      │   ├── parley v0.11.1
+      │   │   └── i-slint-core v1.18.1 (*)
+      │   └── slint-build v1.18.1 (*)
+      ├── sctk-adwaita v0.10.1
+      │   └── winit v0.30.13
+      │       ├── accesskit_winit v0.33.2
+      │       │   └── i-slint-backend-winit v1.18.1 (*)
+      │       └── i-slint-backend-winit v1.18.1 (*)
+      ├── smithay-client-toolkit v0.19.2
+      │   ├── m0-launcher v0.1.0 (*)
+      │   ├── m0-panel v0.1.0
+      │   ├── m0-settings v0.1.0
+      │   ├── sctk-adwaita v0.10.1 (*)
+      │   └── winit v0.30.13 (*)
+      ├── softbuffer v0.4.8
+      │   └── i-slint-backend-winit v1.18.1 (*)
+      └── winit v0.30.13 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'miniz_oxide'
+    ┌─ /data2/linuxrui/Cargo.lock:165:1
+    │  
+165 │ ╭ miniz_oxide 0.8.9 registry+https://github.com/rust-lang/crates.io-index
+166 │ │ miniz_oxide 0.9.1 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰───────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ miniz_oxide v0.8.9
+      └── png v0.18.1
+          ├── image v0.25.10
+          │   ├── i-slint-compiler v1.18.1
+          │   │   ├── slint-build v1.18.1
+          │   │   │   ├── (build) m0-launcher v0.1.0
+          │   │   │   └── (build) m0-prototype v0.1.0
+          │   │   └── slint-macros v1.18.1
+          │   │       └── slint v1.18.1
+          │   │           ├── m0-launcher v0.1.0 (*)
+          │   │           └── m0-prototype v0.1.0 (*)
+          │   └── i-slint-core v1.18.1
+          │       ├── i-slint-backend-selector v1.18.1
+          │       │   └── slint v1.18.1 (*)
+          │       ├── i-slint-backend-winit v1.18.1
+          │       │   └── i-slint-backend-selector v1.18.1 (*)
+          │       ├── i-slint-renderer-software v1.18.1
+          │       │   ├── i-slint-backend-winit v1.18.1 (*)
+          │       │   └── slint v1.18.1 (*)
+          │       └── slint v1.18.1 (*)
+          └── tiny-skia v0.12.0
+              └── resvg v0.48.1
+                  ├── i-slint-common v1.18.1
+                  │   ├── (build) i-slint-backend-selector v1.18.1 (*)
+                  │   ├── i-slint-backend-winit v1.18.1 (*)
+                  │   ├── i-slint-compiler v1.18.1 (*)
+                  │   ├── i-slint-core v1.18.1 (*)
+                  │   ├── i-slint-renderer-software v1.18.1 (*)
+                  │   └── slint v1.18.1 (*)
+                  ├── i-slint-compiler v1.18.1 (*)
+                  └── i-slint-core v1.18.1 (*)
+    ├ miniz_oxide v0.9.1
+      └── flate2 v1.1.11
+          ├── png v0.18.1
+          │   ├── image v0.25.10
+          │   │   ├── i-slint-compiler v1.18.1
+          │   │   │   ├── slint-build v1.18.1
+          │   │   │   │   ├── (build) m0-launcher v0.1.0
+          │   │   │   │   └── (build) m0-prototype v0.1.0
+          │   │   │   └── slint-macros v1.18.1
+          │   │   │       └── slint v1.18.1
+          │   │   │           ├── m0-launcher v0.1.0 (*)
+          │   │   │           └── m0-prototype v0.1.0 (*)
+          │   │   └── i-slint-core v1.18.1
+          │   │       ├── i-slint-backend-selector v1.18.1
+          │   │       │   └── slint v1.18.1 (*)
+          │   │       ├── i-slint-backend-winit v1.18.1
+          │   │       │   └── i-slint-backend-selector v1.18.1 (*)
+          │   │       ├── i-slint-renderer-software v1.18.1
+          │   │       │   ├── i-slint-backend-winit v1.18.1 (*)
+          │   │       │   └── slint v1.18.1 (*)
+          │   │       └── slint v1.18.1 (*)
+          │   └── tiny-skia v0.12.0
+          │       └── resvg v0.48.1
+          │           ├── i-slint-common v1.18.1
+          │           │   ├── (build) i-slint-backend-selector v1.18.1 (*)
+          │           │   ├── i-slint-backend-winit v1.18.1 (*)
+          │           │   ├── i-slint-compiler v1.18.1 (*)
+          │           │   ├── i-slint-core v1.18.1 (*)
+          │           │   ├── i-slint-renderer-software v1.18.1 (*)
+          │           │   └── slint v1.18.1 (*)
+          │           ├── i-slint-compiler v1.18.1 (*)
+          │           └── i-slint-core v1.18.1 (*)
+          └── usvg v0.48.1
+              └── resvg v0.48.1 (*)
+
+warning[license-not-encountered]: license was not encountered
+   ┌─ /data2/linuxrui/deny.toml:38:4
+   │
+38 │   "BSL-1.0",                          # 2 crates
+   │    ━━━━━━━ unmatched license allowance
+
+warning[license-not-encountered]: license was not encountered
+   ┌─ /data2/linuxrui/deny.toml:50:4
+   │
+50 │   "LGPL-2.1-or-later",
+   │    ━━━━━━━━━━━━━━━━━ unmatched license allowance
+
+warning[duplicate]: found 2 duplicate entries for crate 'rustix'
+    ┌─ /data2/linuxrui/Cargo.lock:221:1
+    │  
+221 │ ╭ rustix 0.38.44 registry+https://github.com/rust-lang/crates.io-index
+222 │ │ rustix 1.1.6 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰──────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ rustix v0.38.44
+      ├── calloop v0.13.0
+      │   ├── calloop-wayland-source v0.3.0
+      │   │   ├── m0-launcher v0.1.0
+      │   │   └── smithay-client-toolkit v0.19.2
+      │   │       ├── m0-launcher v0.1.0 (*)
+      │   │       ├── m0-panel v0.1.0
+      │   │       ├── m0-settings v0.1.0
+      │   │       ├── sctk-adwaita v0.10.1
+      │   │       │   └── winit v0.30.13
+      │   │       │       ├── accesskit_winit v0.33.2
+      │   │       │       │   └── i-slint-backend-winit v1.18.1
+      │   │       │       │       └── i-slint-backend-selector v1.18.1
+      │   │       │       │           └── slint v1.18.1
+      │   │       │       │               ├── m0-launcher v0.1.0 (*)
+      │   │       │       │               └── m0-prototype v0.1.0
+      │   │       │       └── i-slint-backend-winit v1.18.1 (*)
+      │   │       └── winit v0.30.13 (*)
+      │   ├── m0-launcher v0.1.0 (*)
+      │   ├── smithay-client-toolkit v0.19.2 (*)
+      │   └── winit v0.30.13 (*)
+      ├── calloop-wayland-source v0.3.0 (*)
+      ├── smithay-client-toolkit v0.19.2 (*)
+      └── winit v0.30.13 (*)
+    ├ rustix v1.1.6
+      ├── async-io v2.6.0
+      │   ├── async-process v2.5.0
+      │   │   └── zbus v5.19.0
+      │   │       ├── accesskit_unix v0.22.1
+      │   │       │   └── accesskit_winit v0.33.2
+      │   │       │       └── i-slint-backend-winit v1.18.1
+      │   │       │           └── i-slint-backend-selector v1.18.1
+      │   │       │               └── slint v1.18.1
+      │   │       │                   ├── m0-launcher v0.1.0
+      │   │       │                   └── m0-prototype v0.1.0
+      │   │       ├── atspi-common v0.13.0
+      │   │       │   ├── accesskit_atspi_common v0.19.1
+      │   │       │   │   └── accesskit_unix v0.22.1 (*)
+      │   │       │   ├── atspi v0.29.0
+      │   │       │   │   └── accesskit_unix v0.22.1 (*)
+      │   │       │   └── atspi-proxies v0.13.0
+      │   │       │       └── atspi v0.29.0 (*)
+      │   │       ├── atspi-proxies v0.13.0 (*)
+      │   │       ├── i-slint-backend-winit v1.18.1 (*)
+      │   │       ├── m0-panel v0.1.0
+      │   │       └── m0-settings v0.1.0
+      │   ├── async-signal v0.2.14
+      │   │   └── async-process v2.5.0 (*)
+      │   └── zbus v5.19.0 (*)
+      ├── async-process v2.5.0 (*)
+      ├── async-signal v0.2.14 (*)
+      ├── gethostname v1.1.0
+      │   └── x11rb v0.13.2
+      │       └── arboard v3.7.0
+      │           └── i-slint-backend-winit v1.18.1 (*)
+      ├── polling v3.11.0
+      │   ├── async-io v2.6.0 (*)
+      │   └── calloop v0.13.0
+      │       ├── calloop-wayland-source v0.3.0
+      │       │   ├── m0-launcher v0.1.0 (*)
+      │       │   └── smithay-client-toolkit v0.19.2
+      │       │       ├── m0-launcher v0.1.0 (*)
+      │       │       ├── m0-panel v0.1.0 (*)
+      │       │       ├── m0-settings v0.1.0 (*)
+      │       │       ├── sctk-adwaita v0.10.1
+      │       │       │   └── winit v0.30.13
+      │       │       │       ├── accesskit_winit v0.33.2 (*)
+      │       │       │       └── i-slint-backend-winit v1.18.1 (*)
+      │       │       └── winit v0.30.13 (*)
+      │       ├── m0-launcher v0.1.0 (*)
+      │       ├── smithay-client-toolkit v0.19.2 (*)
+      │       └── winit v0.30.13 (*)
+      ├── softbuffer v0.4.8
+      │   └── i-slint-backend-winit v1.18.1 (*)
+      ├── wayland-backend v0.3.17
+      │   ├── calloop-wayland-source v0.3.0 (*)
+      │   ├── smithay-client-toolkit v0.19.2 (*)
+      │   ├── softbuffer v0.4.8 (*)
+      │   ├── wayland-client v0.31.11
+      │   │   ├── calloop-wayland-source v0.3.0 (*)
+      │   │   ├── m0-launcher v0.1.0 (*)
+      │   │   ├── m0-panel v0.1.0 (*)
+      │   │   ├── m0-settings v0.1.0 (*)
+      │   │   ├── smithay-client-toolkit v0.19.2 (*)
+      │   │   ├── softbuffer v0.4.8 (*)
+      │   │   ├── wayland-cursor v0.31.11
+      │   │   │   └── smithay-client-toolkit v0.19.2 (*)
+      │   │   ├── wayland-probe v0.1.0
+      │   │   │   ├── m0-prototype v0.1.0 (*)
+      │   │   │   └── m0-settings v0.1.0 (*)
+      │   │   ├── wayland-protocols v0.32.9
+      │   │   │   ├── m0-launcher v0.1.0 (*)
+      │   │   │   ├── m0-panel v0.1.0 (*)
+      │   │   │   ├── smithay-client-toolkit v0.19.2 (*)
+      │   │   │   ├── wayland-probe v0.1.0 (*)
+      │   │   │   ├── wayland-protocols-plasma v0.3.9
+      │   │   │   │   └── winit v0.30.13 (*)
+      │   │   │   ├── wayland-protocols-wlr v0.3.9
+      │   │   │   │   ├── m0-panel v0.1.0 (*)
+      │   │   │   │   ├── smithay-client-toolkit v0.19.2 (*)
+      │   │   │   │   ├── wayland-probe v0.1.0 (*)
+      │   │   │   │   └── wl-clipboard-rs v0.9.5
+      │   │   │   │       └── arboard v3.7.0 (*)
+      │   │   │   ├── winit v0.30.13 (*)
+      │   │   │   └── wl-clipboard-rs v0.9.5 (*)
+      │   │   ├── wayland-protocols-plasma v0.3.9 (*)
+      │   │   ├── wayland-protocols-wlr v0.3.9 (*)
+      │   │   ├── winit v0.30.13 (*)
+      │   │   └── wl-clipboard-rs v0.9.5 (*)
+      │   ├── wayland-csd-frame v0.3.0
+      │   │   └── smithay-client-toolkit v0.19.2 (*)
+      │   ├── wayland-protocols v0.32.9 (*)
+      │   ├── wayland-protocols-plasma v0.3.9 (*)
+      │   ├── wayland-protocols-wlr v0.3.9 (*)
+      │   ├── winit v0.30.13 (*)
+      │   └── wl-clipboard-rs v0.9.5 (*)
+      ├── wayland-client v0.31.11 (*)
+      ├── wayland-cursor v0.31.11 (*)
+      ├── wl-clipboard-rs v0.9.5 (*)
+      ├── x11rb v0.13.2 (*)
+      └── zbus v5.19.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'smol_str'
+    ┌─ /data2/linuxrui/Cargo.lock:248:1
+    │  
+248 │ ╭ smol_str 0.2.2 registry+https://github.com/rust-lang/crates.io-index
+249 │ │ smol_str 0.3.7 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ smol_str v0.2.2
+      └── winit v0.30.13
+          ├── accesskit_winit v0.33.2
+          │   └── i-slint-backend-winit v1.18.1
+          │       └── i-slint-backend-selector v1.18.1
+          │           └── slint v1.18.1
+          │               ├── m0-launcher v0.1.0
+          │               └── m0-prototype v0.1.0
+          └── i-slint-backend-winit v1.18.1 (*)
+    ├ smol_str v0.3.7
+      └── i-slint-compiler v1.18.1
+          ├── slint-build v1.18.1
+          │   ├── (build) m0-launcher v0.1.0
+          │   └── (build) m0-prototype v0.1.0
+          └── slint-macros v1.18.1
+              └── slint v1.18.1
+                  ├── m0-launcher v0.1.0 (*)
+                  └── m0-prototype v0.1.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'syn'
+    ┌─ /data2/linuxrui/Cargo.lock:262:1
+    │  
+262 │ ╭ syn 2.0.119 registry+https://github.com/rust-lang/crates.io-index
+263 │ │ syn 3.0.10 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ syn v2.0.119
+      ├── derive_more-impl v2.1.1
+      │   └── derive_more v2.1.1
+      │       ├── i-slint-common v1.18.1
+      │       │   ├── (build) i-slint-backend-selector v1.18.1
+      │       │   │   └── slint v1.18.1
+      │       │   │       ├── m0-launcher v0.1.0
+      │       │   │       └── m0-prototype v0.1.0
+      │       │   ├── i-slint-backend-winit v1.18.1
+      │       │   │   └── i-slint-backend-selector v1.18.1 (*)
+      │       │   ├── i-slint-compiler v1.18.1
+      │       │   │   ├── slint-build v1.18.1
+      │       │   │   │   ├── (build) m0-launcher v0.1.0 (*)
+      │       │   │   │   └── (build) m0-prototype v0.1.0 (*)
+      │       │   │   └── slint-macros v1.18.1
+      │       │   │       └── slint v1.18.1 (*)
+      │       │   ├── i-slint-core v1.18.1
+      │       │   │   ├── i-slint-backend-selector v1.18.1 (*)
+      │       │   │   ├── i-slint-backend-winit v1.18.1 (*)
+      │       │   │   ├── i-slint-renderer-software v1.18.1
+      │       │   │   │   ├── i-slint-backend-winit v1.18.1 (*)
+      │       │   │   │   └── slint v1.18.1 (*)
+      │       │   │   └── slint v1.18.1 (*)
+      │       │   ├── i-slint-renderer-software v1.18.1 (*)
+      │       │   └── slint v1.18.1 (*)
+      │       ├── i-slint-compiler v1.18.1 (*)
+      │       ├── i-slint-core v1.18.1 (*)
+      │       ├── i-slint-renderer-software v1.18.1 (*)
+      │       └── slint-build v1.18.1 (*)
+      ├── enumflags2_derive v0.7.12
+      │   └── enumflags2 v0.7.12
+      │       ├── atspi-common v0.13.0
+      │       │   ├── accesskit_atspi_common v0.19.1
+      │       │   │   └── accesskit_unix v0.22.1
+      │       │   │       └── accesskit_winit v0.33.2
+      │       │   │           └── i-slint-backend-winit v1.18.1 (*)
+      │       │   ├── atspi v0.29.0
+      │       │   │   └── accesskit_unix v0.22.1 (*)
+      │       │   └── atspi-proxies v0.13.0
+      │       │       └── atspi v0.29.0 (*)
+      │       ├── zbus v5.19.0
+      │       │   ├── accesskit_unix v0.22.1 (*)
+      │       │   ├── atspi-common v0.13.0 (*)
+      │       │   ├── atspi-proxies v0.13.0 (*)
+      │       │   ├── i-slint-backend-winit v1.18.1 (*)
+      │       │   ├── m0-panel v0.1.0
+      │       │   └── m0-settings v0.1.0
+      │       └── zvariant v5.15.1
+      │           ├── accesskit_atspi_common v0.19.1 (*)
+      │           ├── atspi-common v0.13.0 (*)
+      │           ├── zbus v5.19.0 (*)
+      │           ├── zbus-lockstep v0.5.2
+      │           │   ├── atspi-common v0.13.0 (*)
+      │           │   └── zbus-lockstep-macros v0.5.2
+      │           │       └── atspi-common v0.13.0 (*)
+      │           ├── zbus-lockstep-macros v0.5.2 (*)
+      │           ├── zbus_macros v5.19.0
+      │           │   └── zbus v5.19.0 (*)
+      │           ├── zbus_names v4.3.5
+      │           │   ├── atspi-common v0.13.0 (*)
+      │           │   ├── zbus v5.19.0 (*)
+      │           │   ├── zbus_macros v5.19.0 (*)
+      │           │   └── zbus_xml v5.2.1
+      │           │       ├── zbus-lockstep v0.5.2 (*)
+      │           │       └── zbus-lockstep-macros v0.5.2 (*)
+      │           └── zbus_xml v5.2.1 (*)
+      ├── num_enum_derive v0.7.6
+      │   └── num_enum v0.7.6
+      │       └── i-slint-compiler v1.18.1 (*)
+      ├── phf_macros v0.13.1
+      │   └── phf v0.13.1
+      │       └── accesskit_atspi_common v0.19.1 (*)
+      ├── pin-project-internal v1.1.13
+      │   └── pin-project v1.1.13
+      │       └── i-slint-core v1.18.1 (*)
+      ├── snafu-derive v0.8.9
+      │   └── snafu v0.8.9
+      │       └── rspolib v0.1.2
+      │           └── i-slint-compiler v1.18.1 (*)
+      ├── strum_macros v0.28.0
+      │   └── strum v0.28.0
+      │       ├── i-slint-backend-winit v1.18.1 (*)
+      │       ├── i-slint-compiler v1.18.1 (*)
+      │       └── i-slint-core v1.18.1 (*)
+      ├── thiserror-impl v1.0.69
+      │   └── thiserror v1.0.69
+      │       ├── calloop v0.13.0
+      │       │   ├── calloop-wayland-source v0.3.0
+      │       │   │   ├── m0-launcher v0.1.0 (*)
+      │       │   │   └── smithay-client-toolkit v0.19.2
+      │       │   │       ├── m0-launcher v0.1.0 (*)
+      │       │   │       ├── m0-panel v0.1.0 (*)
+      │       │   │       ├── m0-settings v0.1.0 (*)
+      │       │   │       ├── sctk-adwaita v0.10.1
+      │       │   │       │   └── winit v0.30.13
+      │       │   │       │       ├── accesskit_winit v0.33.2 (*)
+      │       │   │       │       └── i-slint-backend-winit v1.18.1 (*)
+      │       │   │       └── winit v0.30.13 (*)
+      │       │   ├── m0-launcher v0.1.0 (*)
+      │       │   ├── smithay-client-toolkit v0.19.2 (*)
+      │       │   └── winit v0.30.13 (*)
+      │       └── smithay-client-toolkit v0.19.2 (*)
+      ├── tracing-attributes v0.1.31
+      │   └── tracing v0.1.44
+      │       ├── softbuffer v0.4.8
+      │       │   └── i-slint-backend-winit v1.18.1 (*)
+      │       ├── winit v0.30.13 (*)
+      │       └── zbus v5.19.0 (*)
+      └── zbus-lockstep-macros v0.5.2 (*)
+    ├ syn v3.0.10
+      ├── async-recursion v1.2.0
+      │   └── zbus v5.19.0
+      │       ├── accesskit_unix v0.22.1
+      │       │   └── accesskit_winit v0.33.2
+      │       │       └── i-slint-backend-winit v1.18.1
+      │       │           └── i-slint-backend-selector v1.18.1
+      │       │               └── slint v1.18.1
+      │       │                   ├── m0-launcher v0.1.0
+      │       │                   └── m0-prototype v0.1.0
+      │       ├── atspi-common v0.13.0
+      │       │   ├── accesskit_atspi_common v0.19.1
+      │       │   │   └── accesskit_unix v0.22.1 (*)
+      │       │   ├── atspi v0.29.0
+      │       │   │   └── accesskit_unix v0.22.1 (*)
+      │       │   └── atspi-proxies v0.13.0
+      │       │       └── atspi v0.29.0 (*)
+      │       ├── atspi-proxies v0.13.0 (*)
+      │       ├── i-slint-backend-winit v1.18.1 (*)
+      │       ├── m0-panel v0.1.0
+      │       └── m0-settings v0.1.0
+      ├── async-trait v0.1.92
+      │   └── zbus v5.19.0 (*)
+      ├── bytemuck_derive v1.12.1
+      │   └── bytemuck v1.25.2
+      │       ├── font-types v0.12.7
+      │       │   └── read-fonts v0.41.0
+      │       │       ├── fontique v0.11.1
+      │       │       │   ├── i-slint-common v1.18.1
+      │       │       │   │   ├── (build) i-slint-backend-selector v1.18.1 (*)
+      │       │       │   │   ├── i-slint-backend-winit v1.18.1 (*)
+      │       │       │   │   ├── i-slint-compiler v1.18.1
+      │       │       │   │   │   ├── slint-build v1.18.1
+      │       │       │   │   │   │   ├── (build) m0-launcher v0.1.0 (*)
+      │       │       │   │   │   │   └── (build) m0-prototype v0.1.0 (*)
+      │       │       │   │   │   └── slint-macros v1.18.1
+      │       │       │   │   │       └── slint v1.18.1 (*)
+      │       │       │   │   ├── i-slint-core v1.18.1
+      │       │       │   │   │   ├── i-slint-backend-selector v1.18.1 (*)
+      │       │       │   │   │   ├── i-slint-backend-winit v1.18.1 (*)
+      │       │       │   │   │   ├── i-slint-renderer-software v1.18.1
+      │       │       │   │   │   │   ├── i-slint-backend-winit v1.18.1 (*)
+      │       │       │   │   │   │   └── slint v1.18.1 (*)
+      │       │       │   │   │   └── slint v1.18.1 (*)
+      │       │       │   │   ├── i-slint-renderer-software v1.18.1 (*)
+      │       │       │   │   └── slint v1.18.1 (*)
+      │       │       │   ├── parley v0.11.1
+      │       │       │   │   └── i-slint-core v1.18.1 (*)
+      │       │       │   └── slint-build v1.18.1 (*)
+      │       │       ├── harfrust v0.12.0
+      │       │       │   ├── parley v0.11.1 (*)
+      │       │       │   └── usvg v0.48.1
+      │       │       │       └── resvg v0.48.1
+      │       │       │           ├── i-slint-common v1.18.1 (*)
+      │       │       │           ├── i-slint-compiler v1.18.1 (*)
+      │       │       │           └── i-slint-core v1.18.1 (*)
+      │       │       └── skrifa v0.44.0
+      │       │           ├── i-slint-common v1.18.1 (*)
+      │       │           ├── i-slint-compiler v1.18.1 (*)
+      │       │           ├── i-slint-core v1.18.1 (*)
+      │       │           ├── i-slint-renderer-software v1.18.1 (*)
+      │       │           ├── parley v0.11.1 (*)
+      │       │           ├── swash v0.2.10
+      │       │           │   ├── i-slint-compiler v1.18.1 (*)
+      │       │           │   ├── i-slint-core v1.18.1 (*)
+      │       │           │   └── i-slint-renderer-software v1.18.1 (*)
+      │       │           └── usvg v0.48.1 (*)
+      │       ├── harfrust v0.12.0 (*)
+      │       ├── i-slint-backend-winit v1.18.1 (*)
+      │       ├── i-slint-renderer-software v1.18.1 (*)
+      │       ├── image v0.25.10
+      │       │   ├── i-slint-compiler v1.18.1 (*)
+      │       │   └── i-slint-core v1.18.1 (*)
+      │       ├── read-fonts v0.41.0 (*)
+      │       ├── resvg v0.48.1 (*)
+      │       ├── rgb v0.8.53
+      │       │   ├── i-slint-backend-winit v1.18.1 (*)
+      │       │   ├── i-slint-core v1.18.1 (*)
+      │       │   └── resvg v0.48.1 (*)
+      │       ├── skrifa v0.44.0 (*)
+      │       ├── smithay-client-toolkit v0.19.2
+      │       │   ├── m0-launcher v0.1.0 (*)
+      │       │   ├── m0-panel v0.1.0 (*)
+      │       │   ├── m0-settings v0.1.0 (*)
+      │       │   ├── sctk-adwaita v0.10.1
+      │       │   │   └── winit v0.30.13
+      │       │   │       ├── accesskit_winit v0.33.2 (*)
+      │       │   │       └── i-slint-backend-winit v1.18.1 (*)
+      │       │   └── winit v0.30.13 (*)
+      │       ├── tiny-skia v0.11.4
+      │       │   └── sctk-adwaita v0.10.1 (*)
+      │       ├── tiny-skia v0.12.0
+      │       │   └── resvg v0.48.1 (*)
+      │       ├── tiny-skia-path v0.11.4
+      │       │   └── tiny-skia v0.11.4 (*)
+      │       ├── tiny-skia-path v0.12.0
+      │       │   ├── tiny-skia v0.12.0 (*)
+      │       │   └── usvg v0.48.1 (*)
+      │       └── xkeysym v0.2.1
+      │           ├── m0-launcher v0.1.0 (*)
+      │           ├── smithay-client-toolkit v0.19.2 (*)
+      │           ├── xkbcommon v0.7.0
+      │           │   └── smithay-client-toolkit v0.19.2 (*)
+      │           └── xkbcommon-dl v0.4.2
+      │               └── winit v0.30.13 (*)
+      ├── const-field-offset-macro v0.2.1
+      │   └── const-field-offset v0.2.1
+      │       ├── i-slint-core v1.18.1 (*)
+      │       ├── slint v1.18.1 (*)
+      │       └── vtable v0.5.1
+      │           ├── i-slint-core v1.18.1 (*)
+      │           └── slint v1.18.1 (*)
+      ├── displaydoc v0.2.7
+      │   ├── fixed_decimal v0.7.3
+      │   │   └── icu_decimal v2.4.0
+      │   │       └── i-slint-common v1.18.1 (*)
+      │   ├── icu_collections v2.4.0
+      │   │   ├── icu_normalizer v2.4.0
+      │   │   │   ├── i-slint-compiler v1.18.1 (*)
+      │   │   │   ├── i-slint-core v1.18.1 (*)
+      │   │   │   ├── idna_adapter v1.2.2
+      │   │   │   │   └── idna v1.1.0
+      │   │   │   │       └── url v2.5.9
+      │   │   │   │           ├── i-slint-compiler v1.18.1 (*)
+      │   │   │   │           └── webbrowser v1.2.7
+      │   │   │   │               └── i-slint-backend-winit v1.18.1 (*)
+      │   │   │   └── parley v0.11.1 (*)
+      │   │   ├── icu_properties v2.4.0
+      │   │   │   ├── i-slint-compiler v1.18.1 (*)
+      │   │   │   ├── idna_adapter v1.2.2 (*)
+      │   │   │   ├── parley v0.11.1 (*)
+      │   │   │   └── parley_data v0.11.1
+      │   │   │       └── parley v0.11.1 (*)
+      │   │   └── icu_segmenter v2.4.0
+      │   │       └── parley v0.11.1 (*)
+      │   ├── icu_decimal v2.4.0 (*)
+      │   ├── icu_locale_core v2.4.0
+      │   │   ├── i-slint-common v1.18.1 (*)
+      │   │   ├── icu_decimal v2.4.0 (*)
+      │   │   ├── icu_locale_fallback v2.4.0
+      │   │   │   ├── icu_decimal v2.4.0 (*)
+      │   │   │   ├── icu_segmenter v2.4.0 (*)
+      │   │   │   └── m0-settings v0.1.0 (*)
+      │   │   ├── icu_properties v2.4.0 (*)
+      │   │   ├── icu_provider v2.4.0
+      │   │   │   ├── i-slint-common v1.18.1 (*)
+      │   │   │   ├── icu_decimal v2.4.0 (*)
+      │   │   │   ├── icu_locale_fallback v2.4.0 (*)
+      │   │   │   ├── icu_normalizer v2.4.0 (*)
+      │   │   │   ├── icu_properties v2.4.0 (*)
+      │   │   │   └── icu_segmenter v2.4.0 (*)
+      │   │   └── m0-settings v0.1.0 (*)
+      │   ├── icu_properties v2.4.0 (*)
+      │   ├── icu_provider v2.4.0 (*)
+      │   ├── tinystr v0.8.5
+      │   │   ├── icu_locale_core v2.4.0 (*)
+      │   │   └── icu_locale_fallback v2.4.0 (*)
+      │   └── zerotrie v0.2.5
+      │       ├── icu_properties v2.4.0 (*)
+      │       ├── icu_provider v2.4.0 (*)
+      │       └── icu_segmenter v2.4.0 (*)
+      ├── futures-macro v0.3.34
+      │   └── futures-util v0.3.34
+      │       ├── accesskit_unix v0.22.1 (*)
+      │       ├── futures v0.3.34
+      │       │   └── i-slint-backend-winit v1.18.1 (*)
+      │       └── futures-executor v0.3.34
+      │           └── futures v0.3.34 (*)
+      ├── i-slint-core-macros v1.18.1
+      │   ├── i-slint-backend-selector v1.18.1 (*)
+      │   ├── i-slint-backend-winit v1.18.1 (*)
+      │   ├── i-slint-core v1.18.1 (*)
+      │   └── slint v1.18.1 (*)
+      ├── serde_derive v1.0.229
+      │   └── serde v1.0.229
+      │       ├── accesskit_atspi_common v0.19.1 (*)
+      │       ├── accesskit_unix v0.22.1 (*)
+      │       ├── atspi-common v0.13.0 (*)
+      │       ├── atspi-proxies v0.13.0 (*)
+      │       ├── config-core v0.1.0
+      │       │   ├── m0-launcher v0.1.0 (*)
+      │       │   ├── m0-panel v0.1.0 (*)
+      │       │   └── m0-settings v0.1.0 (*)
+      │       ├── enumflags2 v0.7.12
+      │       │   ├── atspi-common v0.13.0 (*)
+      │       │   ├── zbus v5.19.0 (*)
+      │       │   └── zvariant v5.15.1
+      │       │       ├── accesskit_atspi_common v0.19.1 (*)
+      │       │       ├── atspi-common v0.13.0 (*)
+      │       │       ├── zbus v5.19.0 (*)
+      │       │       ├── zbus-lockstep v0.5.2
+      │       │       │   ├── atspi-common v0.13.0 (*)
+      │       │       │   └── zbus-lockstep-macros v0.5.2
+      │       │       │       └── atspi-common v0.13.0 (*)
+      │       │       ├── zbus-lockstep-macros v0.5.2 (*)
+      │       │       ├── zbus_macros v5.19.0
+      │       │       │   └── zbus v5.19.0 (*)
+      │       │       ├── zbus_names v4.3.5
+      │       │       │   ├── atspi-common v0.13.0 (*)
+      │       │       │   ├── zbus v5.19.0 (*)
+      │       │       │   ├── zbus_macros v5.19.0 (*)
+      │       │       │   └── zbus_xml v5.2.1
+      │       │       │       ├── zbus-lockstep v0.5.2 (*)
+      │       │       │       └── zbus-lockstep-macros v0.5.2 (*)
+      │       │       └── zbus_xml v5.2.1 (*)
+      │       ├── wayland-probe v0.1.0
+      │       │   ├── m0-prototype v0.1.0 (*)
+      │       │   └── m0-settings v0.1.0 (*)
+      │       ├── zbus v5.19.0 (*)
+      │       ├── zbus_names v4.3.5 (*)
+      │       ├── zbus_xml v5.2.1 (*)
+      │       ├── zcheapstr v1.2.0
+      │       │   └── zvariant v5.15.1 (*)
+      │       ├── zvariant v5.15.1 (*)
+      │       └── zvariant_utils v4.2.0
+      │           ├── zbus_macros v5.19.0 (*)
+      │           ├── zvariant v5.15.1 (*)
+      │           └── zvariant_derive v5.15.1
+      │               └── zvariant v5.15.1 (*)
+      ├── serde_repr v0.1.21
+      │   └── zbus v5.19.0 (*)
+      ├── synstructure v0.14.0
+      │   ├── yoke-derive v0.8.4
+      │   │   └── yoke v0.8.4
+      │   │       ├── icu_collections v2.4.0 (*)
+      │   │       ├── icu_provider v2.4.0 (*)
+      │   │       ├── zerotrie v0.2.5 (*)
+      │   │       └── zerovec v0.11.9
+      │   │           ├── icu_collections v2.4.0 (*)
+      │   │           ├── icu_decimal v2.4.0 (*)
+      │   │           ├── icu_locale_core v2.4.0 (*)
+      │   │           ├── icu_locale_fallback v2.4.0 (*)
+      │   │           ├── icu_normalizer v2.4.0 (*)
+      │   │           ├── icu_properties v2.4.0 (*)
+      │   │           ├── icu_provider v2.4.0 (*)
+      │   │           ├── icu_segmenter v2.4.0 (*)
+      │   │           ├── potential_utf v0.1.6
+      │   │           │   ├── icu_collections v2.4.0 (*)
+      │   │           │   ├── icu_locale_fallback v2.4.0 (*)
+      │   │           │   └── icu_segmenter v2.4.0 (*)
+      │   │           └── tinystr v0.8.5 (*)
+      │   └── zerofrom-derive v0.1.8
+      │       └── zerofrom v0.1.8
+      │           ├── icu_collections v2.4.0 (*)
+      │           ├── icu_provider v2.4.0 (*)
+      │           ├── yoke v0.8.4 (*)
+      │           ├── zerotrie v0.2.5 (*)
+      │           └── zerovec v0.11.9 (*)
+      ├── thiserror-impl v2.0.21
+      │   └── thiserror v2.0.21
+      │       ├── lyon_extra v1.1.0
+      │       │   ├── i-slint-compiler v1.18.1 (*)
+      │       │   └── i-slint-core v1.18.1 (*)
+      │       └── wl-clipboard-rs v0.9.5
+      │           └── arboard v3.7.0
+      │               └── i-slint-backend-winit v1.18.1 (*)
+      ├── vtable-macro v0.5.1
+      │   └── vtable v0.5.1 (*)
+      ├── yoke-derive v0.8.4 (*)
+      ├── zbus_macros v5.19.0 (*)
+      ├── zerofrom-derive v0.1.8 (*)
+      ├── zerovec-derive v0.11.7
+      │   └── zerovec v0.11.9 (*)
+      ├── zvariant_derive v5.15.1 (*)
+      └── zvariant_utils v4.2.0 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'thiserror'
+    ┌─ /data2/linuxrui/Cargo.lock:269:1
+    │  
+269 │ ╭ thiserror 1.0.69 registry+https://github.com/rust-lang/crates.io-index
+270 │ │ thiserror 2.0.21 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰──────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ thiserror v1.0.69
+      ├── calloop v0.13.0
+      │   ├── calloop-wayland-source v0.3.0
+      │   │   ├── m0-launcher v0.1.0
+      │   │   └── smithay-client-toolkit v0.19.2
+      │   │       ├── m0-launcher v0.1.0 (*)
+      │   │       ├── m0-panel v0.1.0
+      │   │       ├── m0-settings v0.1.0
+      │   │       ├── sctk-adwaita v0.10.1
+      │   │       │   └── winit v0.30.13
+      │   │       │       ├── accesskit_winit v0.33.2
+      │   │       │       │   └── i-slint-backend-winit v1.18.1
+      │   │       │       │       └── i-slint-backend-selector v1.18.1
+      │   │       │       │           └── slint v1.18.1
+      │   │       │       │               ├── m0-launcher v0.1.0 (*)
+      │   │       │       │               └── m0-prototype v0.1.0
+      │   │       │       └── i-slint-backend-winit v1.18.1 (*)
+      │   │       └── winit v0.30.13 (*)
+      │   ├── m0-launcher v0.1.0 (*)
+      │   ├── smithay-client-toolkit v0.19.2 (*)
+      │   └── winit v0.30.13 (*)
+      └── smithay-client-toolkit v0.19.2 (*)
+    ├ thiserror v2.0.21
+      ├── lyon_extra v1.1.0
+      │   ├── i-slint-compiler v1.18.1
+      │   │   ├── slint-build v1.18.1
+      │   │   │   ├── (build) m0-launcher v0.1.0
+      │   │   │   └── (build) m0-prototype v0.1.0
+      │   │   └── slint-macros v1.18.1
+      │   │       └── slint v1.18.1
+      │   │           ├── m0-launcher v0.1.0 (*)
+      │   │           └── m0-prototype v0.1.0 (*)
+      │   └── i-slint-core v1.18.1
+      │       ├── i-slint-backend-selector v1.18.1
+      │       │   └── slint v1.18.1 (*)
+      │       ├── i-slint-backend-winit v1.18.1
+      │       │   └── i-slint-backend-selector v1.18.1 (*)
+      │       ├── i-slint-renderer-software v1.18.1
+      │       │   ├── i-slint-backend-winit v1.18.1 (*)
+      │       │   └── slint v1.18.1 (*)
+      │       └── slint v1.18.1 (*)
+      └── wl-clipboard-rs v0.9.5
+          └── arboard v3.7.0
+              └── i-slint-backend-winit v1.18.1 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'thiserror-impl'
+    ┌─ /data2/linuxrui/Cargo.lock:271:1
+    │  
+271 │ ╭ thiserror-impl 1.0.69 registry+https://github.com/rust-lang/crates.io-index
+272 │ │ thiserror-impl 2.0.21 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰───────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ thiserror-impl v1.0.69
+      └── thiserror v1.0.69
+          ├── calloop v0.13.0
+          │   ├── calloop-wayland-source v0.3.0
+          │   │   ├── m0-launcher v0.1.0
+          │   │   └── smithay-client-toolkit v0.19.2
+          │   │       ├── m0-launcher v0.1.0 (*)
+          │   │       ├── m0-panel v0.1.0
+          │   │       ├── m0-settings v0.1.0
+          │   │       ├── sctk-adwaita v0.10.1
+          │   │       │   └── winit v0.30.13
+          │   │       │       ├── accesskit_winit v0.33.2
+          │   │       │       │   └── i-slint-backend-winit v1.18.1
+          │   │       │       │       └── i-slint-backend-selector v1.18.1
+          │   │       │       │           └── slint v1.18.1
+          │   │       │       │               ├── m0-launcher v0.1.0 (*)
+          │   │       │       │               └── m0-prototype v0.1.0
+          │   │       │       └── i-slint-backend-winit v1.18.1 (*)
+          │   │       └── winit v0.30.13 (*)
+          │   ├── m0-launcher v0.1.0 (*)
+          │   ├── smithay-client-toolkit v0.19.2 (*)
+          │   └── winit v0.30.13 (*)
+          └── smithay-client-toolkit v0.19.2 (*)
+    ├ thiserror-impl v2.0.21
+      └── thiserror v2.0.21
+          ├── lyon_extra v1.1.0
+          │   ├── i-slint-compiler v1.18.1
+          │   │   ├── slint-build v1.18.1
+          │   │   │   ├── (build) m0-launcher v0.1.0
+          │   │   │   └── (build) m0-prototype v0.1.0
+          │   │   └── slint-macros v1.18.1
+          │   │       └── slint v1.18.1
+          │   │           ├── m0-launcher v0.1.0 (*)
+          │   │           └── m0-prototype v0.1.0 (*)
+          │   └── i-slint-core v1.18.1
+          │       ├── i-slint-backend-selector v1.18.1
+          │       │   └── slint v1.18.1 (*)
+          │       ├── i-slint-backend-winit v1.18.1
+          │       │   └── i-slint-backend-selector v1.18.1 (*)
+          │       ├── i-slint-renderer-software v1.18.1
+          │       │   ├── i-slint-backend-winit v1.18.1 (*)
+          │       │   └── slint v1.18.1 (*)
+          │       └── slint v1.18.1 (*)
+          └── wl-clipboard-rs v0.9.5
+              └── arboard v3.7.0
+                  └── i-slint-backend-winit v1.18.1 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'tiny-skia'
+    ┌─ /data2/linuxrui/Cargo.lock:273:1
+    │  
+273 │ ╭ tiny-skia 0.11.4 registry+https://github.com/rust-lang/crates.io-index
+274 │ │ tiny-skia 0.12.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰──────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ tiny-skia v0.11.4
+      └── sctk-adwaita v0.10.1
+          └── winit v0.30.13
+              ├── accesskit_winit v0.33.2
+              │   └── i-slint-backend-winit v1.18.1
+              │       └── i-slint-backend-selector v1.18.1
+              │           └── slint v1.18.1
+              │               ├── m0-launcher v0.1.0
+              │               └── m0-prototype v0.1.0
+              └── i-slint-backend-winit v1.18.1 (*)
+    ├ tiny-skia v0.12.0
+      └── resvg v0.48.1
+          ├── i-slint-common v1.18.1
+          │   ├── (build) i-slint-backend-selector v1.18.1
+          │   │   └── slint v1.18.1
+          │   │       ├── m0-launcher v0.1.0
+          │   │       └── m0-prototype v0.1.0
+          │   ├── i-slint-backend-winit v1.18.1
+          │   │   └── i-slint-backend-selector v1.18.1 (*)
+          │   ├── i-slint-compiler v1.18.1
+          │   │   ├── slint-build v1.18.1
+          │   │   │   ├── (build) m0-launcher v0.1.0 (*)
+          │   │   │   └── (build) m0-prototype v0.1.0 (*)
+          │   │   └── slint-macros v1.18.1
+          │   │       └── slint v1.18.1 (*)
+          │   ├── i-slint-core v1.18.1
+          │   │   ├── i-slint-backend-selector v1.18.1 (*)
+          │   │   ├── i-slint-backend-winit v1.18.1 (*)
+          │   │   ├── i-slint-renderer-software v1.18.1
+          │   │   │   ├── i-slint-backend-winit v1.18.1 (*)
+          │   │   │   └── slint v1.18.1 (*)
+          │   │   └── slint v1.18.1 (*)
+          │   ├── i-slint-renderer-software v1.18.1 (*)
+          │   └── slint v1.18.1 (*)
+          ├── i-slint-compiler v1.18.1 (*)
+          └── i-slint-core v1.18.1 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'tiny-skia-path'
+    ┌─ /data2/linuxrui/Cargo.lock:275:1
+    │  
+275 │ ╭ tiny-skia-path 0.11.4 registry+https://github.com/rust-lang/crates.io-index
+276 │ │ tiny-skia-path 0.12.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰───────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ tiny-skia-path v0.11.4
+      └── tiny-skia v0.11.4
+          └── sctk-adwaita v0.10.1
+              └── winit v0.30.13
+                  ├── accesskit_winit v0.33.2
+                  │   └── i-slint-backend-winit v1.18.1
+                  │       └── i-slint-backend-selector v1.18.1
+                  │           └── slint v1.18.1
+                  │               ├── m0-launcher v0.1.0
+                  │               └── m0-prototype v0.1.0
+                  └── i-slint-backend-winit v1.18.1 (*)
+    ├ tiny-skia-path v0.12.0
+      ├── tiny-skia v0.12.0
+      │   └── resvg v0.48.1
+      │       ├── i-slint-common v1.18.1
+      │       │   ├── (build) i-slint-backend-selector v1.18.1
+      │       │   │   └── slint v1.18.1
+      │       │   │       ├── m0-launcher v0.1.0
+      │       │   │       └── m0-prototype v0.1.0
+      │       │   ├── i-slint-backend-winit v1.18.1
+      │       │   │   └── i-slint-backend-selector v1.18.1 (*)
+      │       │   ├── i-slint-compiler v1.18.1
+      │       │   │   ├── slint-build v1.18.1
+      │       │   │   │   ├── (build) m0-launcher v0.1.0 (*)
+      │       │   │   │   └── (build) m0-prototype v0.1.0 (*)
+      │       │   │   └── slint-macros v1.18.1
+      │       │   │       └── slint v1.18.1 (*)
+      │       │   ├── i-slint-core v1.18.1
+      │       │   │   ├── i-slint-backend-selector v1.18.1 (*)
+      │       │   │   ├── i-slint-backend-winit v1.18.1 (*)
+      │       │   │   ├── i-slint-renderer-software v1.18.1
+      │       │   │   │   ├── i-slint-backend-winit v1.18.1 (*)
+      │       │   │   │   └── slint v1.18.1 (*)
+      │       │   │   └── slint v1.18.1 (*)
+      │       │   ├── i-slint-renderer-software v1.18.1 (*)
+      │       │   └── slint v1.18.1 (*)
+      │       ├── i-slint-compiler v1.18.1 (*)
+      │       └── i-slint-core v1.18.1 (*)
+      └── usvg v0.48.1
+          └── resvg v0.48.1 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'toml_datetime'
+    ┌─ /data2/linuxrui/Cargo.lock:281:1
+    │  
+281 │ ╭ toml_datetime 0.7.5+spec-1.1.0 registry+https://github.com/rust-lang/crates.io-index
+282 │ │ toml_datetime 1.1.3+spec-1.1.0 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰────────────────────────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ toml_datetime v0.7.5+spec-1.1.0
+      └── toml v0.9.12+spec-1.1.0
+          └── config-core v0.1.0
+              ├── m0-launcher v0.1.0
+              ├── m0-panel v0.1.0
+              └── m0-settings v0.1.0
+    ├ toml_datetime v1.1.3+spec-1.1.0
+      └── toml_edit v0.25.19+spec-1.1.0
+          ├── proc-macro-crate v3.5.0
+          │   ├── num_enum_derive v0.7.6
+          │   │   └── num_enum v0.7.6
+          │   │       └── i-slint-compiler v1.18.1
+          │   │           ├── slint-build v1.18.1
+          │   │           │   ├── (build) m0-launcher v0.1.0
+          │   │           │   └── (build) m0-prototype v0.1.0
+          │   │           └── slint-macros v1.18.1
+          │   │               └── slint v1.18.1
+          │   │                   ├── m0-launcher v0.1.0 (*)
+          │   │                   └── m0-prototype v0.1.0 (*)
+          │   ├── zbus_macros v5.19.0
+          │   │   └── zbus v5.19.0
+          │   │       ├── accesskit_unix v0.22.1
+          │   │       │   └── accesskit_winit v0.33.2
+          │   │       │       └── i-slint-backend-winit v1.18.1
+          │   │       │           └── i-slint-backend-selector v1.18.1
+          │   │       │               └── slint v1.18.1 (*)
+          │   │       ├── atspi-common v0.13.0
+          │   │       │   ├── accesskit_atspi_common v0.19.1
+          │   │       │   │   └── accesskit_unix v0.22.1 (*)
+          │   │       │   ├── atspi v0.29.0
+          │   │       │   │   └── accesskit_unix v0.22.1 (*)
+          │   │       │   └── atspi-proxies v0.13.0
+          │   │       │       └── atspi v0.29.0 (*)
+          │   │       ├── atspi-proxies v0.13.0 (*)
+          │   │       ├── i-slint-backend-winit v1.18.1 (*)
+          │   │       ├── m0-panel v0.1.0
+          │   │       └── m0-settings v0.1.0
+          │   └── zvariant_derive v5.15.1
+          │       └── zvariant v5.15.1
+          │           ├── accesskit_atspi_common v0.19.1 (*)
+          │           ├── atspi-common v0.13.0 (*)
+          │           ├── zbus v5.19.0 (*)
+          │           ├── zbus-lockstep v0.5.2
+          │           │   ├── atspi-common v0.13.0 (*)
+          │           │   └── zbus-lockstep-macros v0.5.2
+          │           │       └── atspi-common v0.13.0 (*)
+          │           ├── zbus-lockstep-macros v0.5.2 (*)
+          │           ├── zbus_macros v5.19.0 (*)
+          │           ├── zbus_names v4.3.5
+          │           │   ├── atspi-common v0.13.0 (*)
+          │           │   ├── zbus v5.19.0 (*)
+          │           │   ├── zbus_macros v5.19.0 (*)
+          │           │   └── zbus_xml v5.2.1
+          │           │       ├── zbus-lockstep v0.5.2 (*)
+          │           │       └── zbus-lockstep-macros v0.5.2 (*)
+          │           └── zbus_xml v5.2.1 (*)
+          └── slint-build v1.18.1 (*)
+
+warning[duplicate]: found 2 duplicate entries for crate 'winnow'
+    ┌─ /data2/linuxrui/Cargo.lock:322:1
+    │  
+322 │ ╭ winnow 0.7.15 registry+https://github.com/rust-lang/crates.io-index
+323 │ │ winnow 1.0.5 registry+https://github.com/rust-lang/crates.io-index
+    │ ╰──────────────────────────────────────────────────────────────────┘ lock entries
+    │  
+    ├ winnow v0.7.15
+      └── toml v0.9.12+spec-1.1.0
+          └── config-core v0.1.0
+              ├── m0-launcher v0.1.0
+              ├── m0-panel v0.1.0
+              └── m0-settings v0.1.0
+    ├ winnow v1.0.5
+      ├── toml_edit v0.25.19+spec-1.1.0
+      │   ├── proc-macro-crate v3.5.0
+      │   │   ├── num_enum_derive v0.7.6
+      │   │   │   └── num_enum v0.7.6
+      │   │   │       └── i-slint-compiler v1.18.1
+      │   │   │           ├── slint-build v1.18.1
+      │   │   │           │   ├── (build) m0-launcher v0.1.0
+      │   │   │           │   └── (build) m0-prototype v0.1.0
+      │   │   │           └── slint-macros v1.18.1
+      │   │   │               └── slint v1.18.1
+      │   │   │                   ├── m0-launcher v0.1.0 (*)
+      │   │   │                   └── m0-prototype v0.1.0 (*)
+      │   │   ├── zbus_macros v5.19.0
+      │   │   │   └── zbus v5.19.0
+      │   │   │       ├── accesskit_unix v0.22.1
+      │   │   │       │   └── accesskit_winit v0.33.2
+      │   │   │       │       └── i-slint-backend-winit v1.18.1
+      │   │   │       │           └── i-slint-backend-selector v1.18.1
+      │   │   │       │               └── slint v1.18.1 (*)
+      │   │   │       ├── atspi-common v0.13.0
+      │   │   │       │   ├── accesskit_atspi_common v0.19.1
+      │   │   │       │   │   └── accesskit_unix v0.22.1 (*)
+      │   │   │       │   ├── atspi v0.29.0
+      │   │   │       │   │   └── accesskit_unix v0.22.1 (*)
+      │   │   │       │   └── atspi-proxies v0.13.0
+      │   │   │       │       └── atspi v0.29.0 (*)
+      │   │   │       ├── atspi-proxies v0.13.0 (*)
+      │   │   │       ├── i-slint-backend-winit v1.18.1 (*)
+      │   │   │       ├── m0-panel v0.1.0
+      │   │   │       └── m0-settings v0.1.0
+      │   │   └── zvariant_derive v5.15.1
+      │   │       └── zvariant v5.15.1
+      │   │           ├── accesskit_atspi_common v0.19.1 (*)
+      │   │           ├── atspi-common v0.13.0 (*)
+      │   │           ├── zbus v5.19.0 (*)
+      │   │           ├── zbus-lockstep v0.5.2
+      │   │           │   ├── atspi-common v0.13.0 (*)
+      │   │           │   └── zbus-lockstep-macros v0.5.2
+      │   │           │       └── atspi-common v0.13.0 (*)
+      │   │           ├── zbus-lockstep-macros v0.5.2 (*)
+      │   │           ├── zbus_macros v5.19.0 (*)
+      │   │           ├── zbus_names v4.3.5
+      │   │           │   ├── atspi-common v0.13.0 (*)
+      │   │           │   ├── zbus v5.19.0 (*)
+      │   │           │   ├── zbus_macros v5.19.0 (*)
+      │   │           │   └── zbus_xml v5.2.1
+      │   │           │       ├── zbus-lockstep v0.5.2 (*)
+      │   │           │       └── zbus-lockstep-macros v0.5.2 (*)
+      │   │           └── zbus_xml v5.2.1 (*)
+      │   └── slint-build v1.18.1 (*)
+      ├── toml_parser v1.1.5+spec-1.1.0
+      │   ├── toml v0.9.12+spec-1.1.0
+      │   │   └── config-core v0.1.0
+      │   │       ├── m0-launcher v0.1.0 (*)
+      │   │       ├── m0-panel v0.1.0 (*)
+      │   │       └── m0-settings v0.1.0 (*)
+      │   └── toml_edit v0.25.19+spec-1.1.0 (*)
+      ├── zbus v5.19.0 (*)
+      ├── zbus_names v4.3.5 (*)
+      ├── zbus_xml v5.2.1 (*)
+      ├── zvariant v5.15.1 (*)
+      └── zvariant_utils v4.2.0
+          ├── zbus_macros v5.19.0 (*)
+          ├── zvariant v5.15.1 (*)
+          └── zvariant_derive v5.15.1 (*)
+
+bans ok, licenses ok, sources ok

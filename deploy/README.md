@@ -77,7 +77,10 @@ Version rule (single source: `m4_pkg_version()` in
    `v` and any `-mN` milestone suffix — `v1.2.0-m3` → `1.2.0` (today;
    the T6.9 packages were built with rule 1, `PKG_VER=1.3.0`, because no
    `v1.3.0*` tag exists yet);
-3. else fallback `1.2.0` when git/tags are unavailable.
+3. otherwise the script stops with an explicit error (exit 2) — no silent
+   fallback: the former hard-coded `1.2.0` produced a wrong `1.2.0-1`
+   package from the 1.3.0 tree on the first T7 run; a clone without
+   tags must set `PKG_VER`.
 
 `[workspace.package] version = 0.1.0` in `Cargo.toml` is deliberately
 **not** read: it is a pre-release placeholder never bumped through

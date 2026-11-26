@@ -1,0 +1,4 @@
+00:00:00.004 [ERROR] [wlr] [render/wlr_renderer.c:322] drmGetDevices2 failed: No such file or directory
+00:00:00.004 [ERROR] [wlr] [types/wlr_drm_lease_v1.c:705] No DRM backend supplied, failed to create wlr_drm_lease_v1_manager
+00:00:00.032 [ERROR] [wlr] [xwayland/server.c:443] Cannot find Xwayland binary "/usr/bin/Xwayland"
+00:00:00.032 [ERROR] [sway/server.c:273] Failed to start Xwayland

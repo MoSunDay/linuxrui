@@ -23,7 +23,10 @@ for f in $BINS ldd-all.txt; do
     || { echo "vm-pull: $REL/$f missing in $NAME (run vm-build.sh first)" >&2; exit 2; }
 done
 mkdir -p "$OUT"
-"$DIR/vm-ssh.sh" "$NAME" "cd $REL && sha256sum $BINS" > "$OUT/SHA256SUMS.vm"
+# ldd-all.txt is part of the pulled evidence set (the §10.2
+# no-X11-client gate reads it), so it is checksummed with the binaries
+# instead of being copied on trust.
+"$DIR/vm-ssh.sh" "$NAME" "cd $REL && sha256sum $BINS ldd-all.txt" > "$OUT/SHA256SUMS.vm"
 for f in $BINS ldd-all.txt; do
   scp -P "$PORT" "${opts[@]}" "m4@127.0.0.1:$REL/$f" "$OUT/$f"
 done

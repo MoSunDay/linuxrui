@@ -17,10 +17,19 @@ wayland-client = { workspace = true, default-features = false }
 # T4.1 zbus flip (ADR 0009 #5): SNI Watcher/Host, DBusMenu and the
 # Notifications service need the session bus, so zbus becomes a default-on
 # dependency of the shell-app (it stays optional/off in m0-launcher, whose
-# M1 closure is unchanged). Feature set equals the crate's own `default`
-# (async-io + blocking-api, no tokio) — the budget re-review recorded in
-# ADR 0009 measured the cost of exactly this closure.
-zbus = { workspace = true }
+# M1 closure is unchanged). The `tokio` feature (ADR 0013, D1 route A)
+# replaces the async-io reactor that ADR 0009's budget review measured;
+# the re-measured closure and idle cost are in ADR 0013 / evidence 0025.
+zbus = { workspace = true, features = ["tokio"] }
+# D1 route A: one dedicated current_thread runtime drives every zbus
+# connection (tokio's epoll reactor replaces async-io's timer-assisted
+# one, which is what the 0024 idle attribution charges 4.0/s to).
+tokio = { version = "1.54", default-features = false, features = [
+    "rt",
+    "time",
+    "net",
+    "sync",
+] }
 # T4.2 tasklist: wlr-foreign-toplevel-management client bindings, plus the
 # stable xdg-shell protocol for the m2-toplevel-client harness window.
 wayland-protocols-wlr = { workspace = true, default-features = false, features = [
@@ -63,3 +72,8 @@ path = "src/bin/m2-notify-client.rs"
 [[bin]]
 name = "t55-pool-repro"
 path = "src/bin/t55-pool-repro.rs"
+
+# T7.0 spike: zbus backend idle-cost probe (async-io vs tokio).
+[[bin]]
+name = "t70-dbus-idle-probe"
+path = "src/bin/t70-dbus-idle-probe.rs"

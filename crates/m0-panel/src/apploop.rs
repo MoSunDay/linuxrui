@@ -6,8 +6,9 @@
 //! reload) and the worker wake socket (`wake.rs`). Every wakeup runs one
 //! `housekeeping` pass — the same drain/reconcile/paint sequence the old
 //! tick loop ran 20 times per second. With no events the only periodic
-//! wakeup is the 1 Hz clock repaint, which is exactly what the idle
-//! budget reports as "periodic UI" rather than "external event".
+//! wakeup is the clock repaint, aligned to the rendered digits (1 Hz in
+//! 24h mode, once a minute in 12h mode) — exactly what the idle budget
+//! reports as "periodic UI" rather than "external event".
 
 use std::os::unix::io::AsFd;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -55,7 +56,10 @@ pub(crate) struct PanelLoop {
     pub(crate) phase: Phase,
     pub(crate) last_busy: bool,
     pub(crate) lifecycle_now: std::time::Instant,
-    pub(crate) drawn_second: u64,
+    /// Clock text of the last painted frame: the repaint gate compares
+    /// the rendered digits, not the raw second, so 12h mode (no seconds)
+    /// does not repaint at 1 Hz for a label that changes once a minute.
+    pub(crate) drawn_clock: String,
     pub(crate) quit: Option<Result<(), String>>,
 }
 
@@ -75,8 +79,9 @@ pub(crate) fn run(
         wake_rx,
     )?;
     while state.quit.is_none() && !state.panel.closed {
-        // The only periodic deadline: the clock flips once per second.
-        let timeout = next_second_delay();
+        // The only periodic deadline: the next clock-text change (1 Hz in
+        // 24h mode, once a minute in 12h mode).
+        let timeout = next_clock_delay(state.runtime.hour12);
         if let Err(e) = event_loop.dispatch(Some(timeout), state) {
             let t = crate::lifecycle::step(state.phase, crate::lifecycle::Event::Disconnected);
             for eff in &t.effects {
@@ -146,12 +151,72 @@ fn install_sources(
     Ok(())
 }
 
-/// Time until the next whole second plus a small margin, so the boundary
-/// has actually flipped when the housekeeping pass reads the clock.
-fn next_second_delay() -> Duration {
+/// How often the rendered clock text actually changes: 24h mode renders
+/// seconds (1 Hz), 12h mode renders only hours and minutes (1/60 Hz).
+pub(crate) fn clock_text_period(hour12: bool) -> Duration {
+    if hour12 {
+        Duration::from_secs(60)
+    } else {
+        Duration::from_secs(1)
+    }
+}
+
+/// Time until the clock text is next due to change, from `now` (elapsed
+/// since the epoch), plus a small margin so the boundary has actually
+/// flipped when the housekeeping pass reads the clock.
+pub(crate) fn clock_delay_from(now: Duration, hour12: bool) -> Duration {
+    let period = clock_text_period(hour12);
+    let into = now.as_nanos() % period.as_nanos();
+    period.saturating_sub(Duration::from_nanos(into as u64)) + Duration::from_millis(2)
+}
+
+fn next_clock_delay(hour12: bool) -> Duration {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default();
-    let into = now.as_nanos() % 1_000_000_000;
-    Duration::from_nanos((1_000_000_000 - into) as u64).saturating_add(Duration::from_millis(2))
+    clock_delay_from(now, hour12)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clock_period_matches_rendered_digits() {
+        // 24h renders seconds, 12h does not (see render::clock_text).
+        assert_eq!(clock_text_period(false), Duration::from_secs(1));
+        assert_eq!(clock_text_period(true), Duration::from_secs(60));
+    }
+
+    #[test]
+    fn clock_delay_aligns_to_the_next_text_change() {
+        // 24h: 1.5 s into the epoch -> 500 ms to the next second + margin.
+        assert_eq!(
+            clock_delay_from(Duration::from_millis(1_500), false),
+            Duration::from_millis(502)
+        );
+        // 12h: only the minute boundary matters, so 50 s in -> 10 s out.
+        assert_eq!(
+            clock_delay_from(Duration::from_secs(50), true),
+            Duration::from_millis(10_002)
+        );
+        // Exactly on a boundary: a full period, never zero (which would
+        // turn the loop into a busy spin).
+        assert_eq!(
+            clock_delay_from(Duration::from_secs(120), true),
+            Duration::from_millis(60_002)
+        );
+    }
+
+    #[test]
+    fn clock_delay_stays_inside_one_period() {
+        for hour12 in [true, false] {
+            let d = clock_delay_from(Duration::from_nanos(123_456_789), hour12);
+            assert!(d > Duration::from_millis(2), "delay {d:?} must be positive");
+            assert!(
+                d <= clock_text_period(hour12) + Duration::from_millis(2),
+                "delay {d:?} must not exceed one period"
+            );
+        }
+    }
 }

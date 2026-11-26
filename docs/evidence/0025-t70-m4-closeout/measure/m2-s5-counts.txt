@@ -1,0 +1,6 @@
+added=12
+rate_drop=96
+evicted=4
+pss_before_kB=5380
+pss_after_kB=5334
+threads=12 (pa60783 pa60783 pa60783 pa60783 m0-dbus-rt tokio-rt-worker tokio-rt-worker tokio-rt-worker tokio-rt-worker tokio-rt-worker tokio-rt-worker tokio-rt-worker )

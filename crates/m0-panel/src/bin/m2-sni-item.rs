@@ -17,6 +17,12 @@ use std::io::Write;
 use zbus::blocking::Connection;
 use zbus::zvariant::{ObjectPath, OwnedValue, Value};
 
+// D1 route A: zbus latches its tokio backend per process (feature
+// unification), and every thread touching zbus must sit in a runtime
+// context. This helper shares the panel's dedicated runtime thread.
+#[path = "../dbus_rt.rs"]
+mod dbus_rt;
+
 /// The mock item's D-Bus face: only what the panel probes.
 struct MockItem {
     id: String,
@@ -214,6 +220,7 @@ fn register(conn: &Connection, service: &str, calls: &Option<String>) -> bool {
 }
 
 fn main() {
+    let _rt = dbus_rt::enter();
     let args = parse_args();
     let conn = match Connection::session() {
         Ok(conn) => conn,

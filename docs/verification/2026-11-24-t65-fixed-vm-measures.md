@@ -7,7 +7,7 @@
 ## 结论
 
 **PASS（§9.2 除 idle 唤醒外全行）+ 1 项 FAIL 待裁决**：D1a 之后固定 VM
-suite 2 全部 14 个 stage rc=0；启动/PSS/循环/逐页行全 PASS 且与 suite 1
+suite 2 全部 13 个 stage rc=0（原文误计 14，以 stages.txt 13 行为准）；启动/PSS/循环/逐页行全 PASS 且与 suite 1
 同量级；10 min idle **CPU 0.2120%→0.0833%（PASS，预算 ≤0.1%）**，唤醒
 **63.51/s→5.997/s（仍 FAIL，预算 ≤2/s）**——残余 6.0/s 中 4.0/s 为
 zbus→`blocking` 线程池的依赖内部空闲定时器，2.0/s 为 1 Hz 时钟重绘，

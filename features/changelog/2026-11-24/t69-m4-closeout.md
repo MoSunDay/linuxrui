@@ -14,7 +14,7 @@
 ## What & Why
 
 - **固定 VM 全量复测（suite 2）**：D1a 之后在 m4-vm-deb12（锁定构建 8m10s）
-  跑 14 个 stage 全 rc=0。§9.2 启动/PSS/循环/逐页行全 PASS 且与 suite 1
+  跑 13 个 stage 全 rc=0（原文误计 14）。§9.2 启动/PSS/循环/逐页行全 PASS 且与 suite 1
   同量级；10 min idle **CPU 0.0833%（≤0.1% PASS）**，**唤醒 5.997/s
   （≤2/s 仍 FAIL）**。残余归因（perf `sched:sched_waking` 600 s）：主线程
   1 Hz 时钟 2.0/s + zbus→`blocking` 线程池空闲定时 4.0/s + 外部 0.008/s。

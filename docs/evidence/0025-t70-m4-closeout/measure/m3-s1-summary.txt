@@ -1,0 +1,4 @@
+stage: s1-settings-warm (n=30) P50=33.865 ms P95=36.466 ms
+readiness: SETTINGS_READY log token (first committed frame; singleton name claimed before map — proxy slightly after first frame)
+wrapper baseline P50=19.120 ms (not subtracted; M2 convention)
+failure samples (8000.000) counted as-is: 0

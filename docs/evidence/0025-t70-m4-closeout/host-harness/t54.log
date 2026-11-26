@@ -1,0 +1,14 @@
+已杀死
+STAGE singleton: pass — owner lived, second exited 0, nodbus degraded+mapped
+已杀死
+STAGE keys: pass — ordered tokens, rc=0
+已杀死
+STAGE i18n: pass — pass:en_ink=ok,en_header=ok,en_focus=ok,en_window=ok,zh_ink=ok,zh_header=ok,localized=ok,en_ink_px=233,zh_ink_px=162,diff_px=896
+已杀死
+STAGE save: pass — theme light->dark saved, schema v2, height+modules kept, reload parses
+binary=/data/caches/opencoder-target/debug/m0-settings
+T54 singleton=pass (owner lived, second exited 0, nodbus degraded+mapped)
+T54 keys=pass (ordered tokens, rc=0)
+T54 i18n=pass (pass:en_ink=ok,en_header=ok,en_focus=ok,en_window=ok,zh_ink=ok,zh_header=ok,localized=ok,en_ink_px=233,zh_ink_px=162,diff_px=896)
+T54 save=pass (theme light->dark saved, schema v2, height+modules kept, reload parses)
+T54-HARNESS PASS

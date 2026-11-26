@@ -109,14 +109,29 @@ HINT
   echo "pkg-build: built $out"
 }
 
-[ $# -eq 3 ] || { usage; exit 2; }
-kind=$1 bindir=$2 outdir=$3
-[ -d "$bindir" ] || die "not a directory: $bindir"
-for b in $M4_PKG_BINARIES; do
-  [ -x "$bindir/$b" ] || die "missing executable $bindir/$b"
-done
-case "$kind" in
-  deb) build_deb "$bindir" "$outdir" ;;
-  rpm) build_rpm "$bindir" "$outdir" ;;
-  *)   usage; exit 2 ;;
-esac
+# F5/F6: every packaging run lands a transcript next to the other M4
+# logs (build/measure/gates), so a release can be audited without
+# rebuilding. PKG_BUILD_LOG / VM_ROOT override the default location.
+PKG_BUILD_LOG=${PKG_BUILD_LOG:-${VM_ROOT:-/data/caches/m4}/logs/pkg-build.log}
+
+main() {
+  [ $# -eq 3 ] || { usage; return 2; }
+  local kind=$1 bindir=$2 outdir=$3
+  [ -d "$bindir" ] || die "not a directory: $bindir"
+  for b in $M4_PKG_BINARIES; do
+    [ -x "$bindir/$b" ] || die "missing executable $bindir/$b"
+  done
+  case "$kind" in
+    deb) build_deb "$bindir" "$outdir" ;;
+    rpm) build_rpm "$bindir" "$outdir" ;;
+    *)   usage; return 2 ;;
+  esac
+}
+
+mkdir -p "$(dirname "$PKG_BUILD_LOG")"
+echo "pkg-build: log $PKG_BUILD_LOG"
+set +e
+main "$@" 2>&1 | tee -a "$PKG_BUILD_LOG"
+rc=${PIPESTATUS[0]}
+set -e
+exit "$rc"

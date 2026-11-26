@@ -353,7 +353,11 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
             None => state.popup_dirty = false,
         }
     }
-    let second_changed = now != state.drawn_second;
+    // Repaint gate on the rendered digits, not the raw second: the 12h
+    // label has no seconds, so a 1 Hz repaint would burn the idle budget
+    // on a frame that is byte-identical to the last one.
+    let clock = render::clock_text(now, state.runtime.hour12);
+    let second_changed = clock != state.drawn_clock;
     let buffer_free = crate::has_free_slot(&state.panel);
     if crate::redraw_due(state.panel.dirty, second_changed, buffer_free) && state.panel.size.0 > 0 {
         crate::draw(
@@ -365,7 +369,7 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
             state.runtime.hour12,
             now,
         )?;
-        state.drawn_second = now;
+        state.drawn_clock = clock;
         state.panel.dirty = false;
     }
     Ok(())

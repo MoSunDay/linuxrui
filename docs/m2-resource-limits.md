@@ -53,6 +53,17 @@ release 构建 `3309afa`/`v0.9.4-t45`）。M1 表（`docs/m1-resource-limits.md`
   （suite 1）→ 5.997/s（D1a 事件化后 suite 2），预算 ≤2/s 仍 FAIL——残余
   4.0/s 为 zbus→`blocking` 线程池空闲定时、2.0/s 为 1 Hz 时钟重绘，待
   D1 裁决，见 `docs/verification/2026-11-24-t65-fixed-vm-measures.md`。
+- 状态注（2026-11-25/26，D1 route A / ADR 0013）：panel 的 zbus 切 tokio 执行器
+  后，固定 VM suite 4 中 D-Bus 侧唤醒 4.0/s → **5 次/600 s（0.008/s）**，且全部
+  是起窗约 9 s 时 3 条惰性 blocking 池线程 keepalive 到期退出的一簇；§9.1
+  「无可视变化」场景（12h 时钟标签，2026-11-26 复测）**24 次/600 s = 0.040/s
+  （主线程 20 = 每个整分边界一对定时 + sway 回包；D-Bus 侧 4；外部 0）、
+  CPU 0.0000% → PASS**。默认 24h 带秒时钟下主线程仍 1 Hz 重绘（周期 UI
+  2.0/s），按 §9.2 与 idle 行分开报告，不改预算。线程拓扑变为 12 = panel 4 +
+  `m0-dbus-rt` + 7 `tokio-rt-worker`（zbus 全局 runtime 4 worker + 3 条惰性
+  blocking 池线程，后者 keepalive 到期即退出，idle 窗末 9 线程），上表「线程
+  清单」行是 T4.6 时点的观测记录。见
+  `docs/verification/2026-11-25-t70-m4-closeout.md` §4。
 - 退出与回落：notify-only/名字冲突的进程级退出由 0015 harness S10/S11
   覆盖（`exit=grace-elapsed`/`exit-revoked` 后进程消失、panel A 不受
   影响）；系统级 PSS 回基线因共享宿主噪声（M1 §3 同因）不在本机判读。

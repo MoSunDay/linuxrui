@@ -89,3 +89,15 @@ The promised re-run of the binary-size row happened at `v0.9.4-t45`/T4.6
   (zero new dependency packages across M2).
 - No review trigger: the panel delta is explained by the new features
   (zbus closure + popup/input wiring), no new crates entered the tree.
+
+## Status note (D1 route A, 2026-11-25)
+
+Decision 5's feature set (`async-io + blocking-api`, "no tokio") holds
+only while `m0-panel` is built without the tokio feature. The M4 idle
+budget (plan §9.2) forced the switch: ADR 0013 enables zbus `tokio` for
+`m0-panel` and records the measured cost (3 lockfile crates, +12.1 %
+panel binary under the per-package locked build — +13.5 % when the whole
+workspace is built in one invocation, suite 3 — and the
+feature-unification hazard for the two sibling binaries). The
+size/no-new-crate verdicts above describe the pre-D1 closure; the
+current closure is in `docs/evidence/0025-t70-m4-closeout/`.

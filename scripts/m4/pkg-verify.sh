@@ -2,7 +2,8 @@
 # T6.6 scaffolding: structural verification of a built m0-shell package.
 #
 # Usage: pkg-verify.sh <deb|rpm> <pkg-file>
-# Failures exit 1; missing tooling exits 2 (rpm prints an install hint).
+# Failures exit 1; missing tooling or an underivable package version (no
+# PKG_VER, no v* tag) exits 2; rpm prints an install hint.
 # Checks:
 #   * metadata: name m0-shell; version <ver>-<rel> per pkg-lib.sh rules
 #     (PKG_VER / PKG_REL pin the expectation); arch per format

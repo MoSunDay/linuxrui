@@ -1,0 +1,3 @@
+cpu_pct_one_core 0.0000
+ctxt_total 20
+ctxt_rate_hz 0.033

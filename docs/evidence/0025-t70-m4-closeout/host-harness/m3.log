@@ -1,0 +1,11 @@
+wayland-1
+state=light verdict=pass token=yes alive=yes reload=n/a light_px=23812,dark_px=0,accent_px=640,light_px=True,no_dark_strip=True,accent_row=True
+wayland-1
+state=corrupt verdict=pass token=yes alive=yes reload=n/a dark_px=23824,light_px=0,dark_px=True,no_light_strip=True
+wayland-1
+state=future verdict=pass token=yes alive=yes reload=n/a dark_px=23818,light_px=0,dark_px=True,no_light_strip=True readonly=ok
+wayland-1
+state=clock12 verdict=pass token=yes alive=yes reload=n/a dark_px=23916,light_px=0,clock_ink=316,dark_px=True,no_light_strip=True,clock_ink=True
+wayland-1
+state=live-theme verdict=pass token=yes alive=yes reload=yes light_px=23814,dark_px=0,accent_px=640,light_px=True,no_dark_strip=True,accent_row=True
+M3-HARNESS PASS

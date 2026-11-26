@@ -203,6 +203,15 @@
 10proc-macro2 v1.0.107 (*)
 10quote v1.0.47 (*)
 10syn v3.0.10 (*)
+9tokio v1.54.1
+10bytes v1.12.1
+10libc v0.2.191
+10mio v1.2.4
+11libc v0.2.191
+10pin-project-lite v0.2.17
+10signal-hook-registry v1.4.8 (*)
+10socket2 v0.6.5
+11libc v0.2.191
 9tracing v0.1.44
 10pin-project-lite v0.2.17
 10tracing-attributes v0.1.31 (proc-macro)
@@ -824,8 +833,8 @@
 4strum v0.28.0 (*)
 4webbrowser v1.2.7
 5log v0.4.35
-5url v2.5.8
-6form_urlencoded v1.2.2
+5url v2.5.9
+6form_urlencoded v1.2.3
 7percent-encoding v2.3.2
 6idna v1.1.0
 7idna_adapter v1.2.2
@@ -1096,8 +1105,8 @@
 5zeno v0.3.3
 4typed-index-collections v3.5.0
 4unicode-segmentation v1.13.3
-4url v2.5.8
-5form_urlencoded v1.2.2
+4url v2.5.9
+5form_urlencoded v1.2.3
 6percent-encoding v2.3.2
 5idna v1.1.0
 6idna_adapter v1.2.2
@@ -1122,6 +1131,7 @@
 1desktop-entry v0.1.0 (/data2/linuxrui/crates/desktop-entry)
 1launch-core v0.1.0 (/data2/linuxrui/crates/launch-core)
 1smithay-client-toolkit v0.19.2 (*)
+1tokio v1.54.1 (*)
 1wayland-client v0.31.11 (*)
 1wayland-protocols v0.32.9 (*)
 1wayland-protocols-wlr v0.3.9 (*)

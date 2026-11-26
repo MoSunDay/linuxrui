@@ -85,6 +85,8 @@ pub fn spawn(wake: Waker) -> MenuHandle {
 }
 
 fn run(rx: Receiver<MenuRequest>, log: Sender<String>, shared: Arc<MenuShared>) {
+    // D1 route A: zbus' tokio backend spawns through `tokio::spawn`.
+    let _rt = crate::dbus_rt::enter();
     let conn = match Connection::session() {
         Ok(conn) => conn,
         Err(_) => {

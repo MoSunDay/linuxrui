@@ -49,6 +49,16 @@ workspace crate，cargo 1.97 无版本号目录布局），宿主 `cargo check -
 内 config-core/m0-panel 共享 crate 依赖图与 `git archive` 的时间戳/路径
 差异重建，属预期）。
 
+状态注（2026-11-25，T7 D1 route A）：`vm-build-vm.sh` 不再单次
+`cargo build --workspace`，改为 `-p m0-panel` / `-p m0-settings` /
+`-p m0-launcher` 三次调用（同一 `--release --locked --offline`）——
+cargo 在一次调用内统一全部成员的 feature，panel 的 zbus `tokio` feature
+会连带塞给不用它的 settings/launcher（ADR 0013）。逐包构建 4m05s +
+1m15s + 3m51s = 9m11s；首次 T7 单次 workspace 构建为 8m23s（其 panel
+亦被统一了 launcher/settings 的依赖 feature，产物不同）。vendor 包更新为
+`vendor-m4.tar.gz`（含 tokio 闭包 +3 crate）。见
+`docs/evidence/0025-t70-m4-closeout/`。
+
 ## 3. 依赖闭包（§10.2 `ldd` 每个发布可执行文件）
 
 拉回 `ldd-all.txt` 与 suite 1 构建的 `out-deb12.suite1/ldd-all.txt`

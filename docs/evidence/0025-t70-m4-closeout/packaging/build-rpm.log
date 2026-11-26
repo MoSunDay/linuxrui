@@ -1,0 +1,42 @@
+pkg-build: log /data/caches/m4/logs/pkg-build.log
+warning: Macro expanded in comment on line 22: %{?dist} suffix so the
+
+warning: Macro expanded in comment on line 27: %_licensedir and listed as a plain entry.
+
+warning: Macro expanded in comment on line 22: %{?dist} suffix so the
+
+warning: Macro expanded in comment on line 25: %license/%doc directives are NOT used: they resolve against the
+
+warning: Macro expanded in comment on line 27: %_licensedir and listed as a plain entry.
+
+Executing(%install): /bin/sh -e /var/tmp/rpm-tmp.QjZr3f
++ umask 022
++ cd /tmp/m0-shell-rpm.okplaK/BUILD
++ /bin/rm -rf /tmp/m0-shell-rpm.okplaK/BUILDROOT/m0-shell-1.3.0-1.x86_64
++ /bin/mkdir -p /tmp/m0-shell-rpm.okplaK/BUILDROOT
++ /bin/mkdir /tmp/m0-shell-rpm.okplaK/BUILDROOT/m0-shell-1.3.0-1.x86_64
++ set -eu
++ rm -rf /tmp/m0-shell-rpm.okplaK/BUILDROOT/m0-shell-1.3.0-1.x86_64
++ install -D -m0755 /data/caches/m4/out-deb12/m0-panel /tmp/m0-shell-rpm.okplaK/BUILDROOT/m0-shell-1.3.0-1.x86_64/usr/bin/m0-panel
++ install -D -m0755 /data/caches/m4/out-deb12/m0-launcher /tmp/m0-shell-rpm.okplaK/BUILDROOT/m0-shell-1.3.0-1.x86_64/usr/bin/m0-launcher
++ install -D -m0755 /data/caches/m4/out-deb12/m0-settings /tmp/m0-shell-rpm.okplaK/BUILDROOT/m0-shell-1.3.0-1.x86_64/usr/bin/m0-settings
++ install -D -m0644 /data2/linuxrui/deploy/packaging/icons/m0-panel.svg /tmp/m0-shell-rpm.okplaK/BUILDROOT/m0-shell-1.3.0-1.x86_64/usr/share/icons/hicolor/scalable/apps/m0-panel.svg
++ install -D -m0644 /data2/linuxrui/deploy/packaging/icons/m0-launcher.svg /tmp/m0-shell-rpm.okplaK/BUILDROOT/m0-shell-1.3.0-1.x86_64/usr/share/icons/hicolor/scalable/apps/m0-launcher.svg
++ install -D -m0644 /data2/linuxrui/deploy/packaging/icons/m0-settings.svg /tmp/m0-shell-rpm.okplaK/BUILDROOT/m0-shell-1.3.0-1.x86_64/usr/share/icons/hicolor/scalable/apps/m0-settings.svg
++ install -D -m0644 /data2/linuxrui/deploy/packaging/desktop/m0-settings.desktop /tmp/m0-shell-rpm.okplaK/BUILDROOT/m0-shell-1.3.0-1.x86_64/usr/share/applications/m0-settings.desktop
++ install -D -m0644 /data2/linuxrui/deploy/packaging/dbus/org.freedesktop.Notifications.service /tmp/m0-shell-rpm.okplaK/BUILDROOT/m0-shell-1.3.0-1.x86_64/usr/share/dbus-1/services/org.freedesktop.Notifications.service
++ install -D -m0644 /data2/linuxrui/LICENSE /tmp/m0-shell-rpm.okplaK/BUILDROOT/m0-shell-1.3.0-1.x86_64/usr/share/licenses/m0-shell/LICENSE
+Processing files: m0-shell-1.3.0-1.x86_64
+Provides: application() application(m0-settings.desktop) m0-shell = 1.3.0-1 m0-shell(x86-64) = 1.3.0-1
+Requires(rpmlib): rpmlib(CompressedFileNames) <= 3.0.4-1 rpmlib(FileDigests) <= 4.6.0-1 rpmlib(PayloadFilesHavePrefix) <= 4.0-1
+Requires: ld-linux-x86-64.so.2()(64bit) ld-linux-x86-64.so.2(GLIBC_2.3)(64bit) libc.so.6()(64bit) libc.so.6(GLIBC_2.10)(64bit) libc.so.6(GLIBC_2.14)(64bit) libc.so.6(GLIBC_2.15)(64bit) libc.so.6(GLIBC_2.16)(64bit) libc.so.6(GLIBC_2.17)(64bit) libc.so.6(GLIBC_2.18)(64bit) libc.so.6(GLIBC_2.2.5)(64bit) libc.so.6(GLIBC_2.25)(64bit) libc.so.6(GLIBC_2.28)(64bit) libc.so.6(GLIBC_2.29)(64bit) libc.so.6(GLIBC_2.3)(64bit) libc.so.6(GLIBC_2.3.2)(64bit) libc.so.6(GLIBC_2.3.4)(64bit) libc.so.6(GLIBC_2.30)(64bit) libc.so.6(GLIBC_2.32)(64bit) libc.so.6(GLIBC_2.33)(64bit) libc.so.6(GLIBC_2.34)(64bit) libc.so.6(GLIBC_2.4)(64bit) libc.so.6(GLIBC_2.7)(64bit) libc.so.6(GLIBC_2.9)(64bit) libfontconfig.so.1()(64bit) libgcc_s.so.1()(64bit) libgcc_s.so.1(GCC_3.0)(64bit) libgcc_s.so.1(GCC_3.3)(64bit) libgcc_s.so.1(GCC_4.2.0)(64bit) libm.so.6()(64bit) libm.so.6(GLIBC_2.2.5)(64bit) libm.so.6(GLIBC_2.27)(64bit) libm.so.6(GLIBC_2.29)(64bit) libm.so.6(GLIBC_2.35)(64bit) libxkbcommon.so.0()(64bit) libxkbcommon.so.0(V_0.5.0)(64bit) rtld(GNU_HASH)
+Checking for unpackaged file(s): /usr/lib/rpm/check-files /tmp/m0-shell-rpm.okplaK/BUILDROOT/m0-shell-1.3.0-1.x86_64
+Wrote: /tmp/m0-shell-rpm.okplaK/RPMS/x86_64/m0-shell-1.3.0-1.x86_64.rpm
+Executing(%clean): /bin/sh -e /var/tmp/rpm-tmp.VZfUoW
++ umask 022
++ cd /tmp/m0-shell-rpm.okplaK/BUILD
++ /bin/rm -rf /tmp/m0-shell-rpm.okplaK/BUILDROOT/m0-shell-1.3.0-1.x86_64
++ RPM_EC=0
++ jobs -p
++ exit 0
+pkg-build: built /data/caches/m4/pkg-m41/m0-shell-1.3.0-1.x86_64.rpm

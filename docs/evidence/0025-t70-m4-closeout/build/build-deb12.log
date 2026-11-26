@@ -1,0 +1,149 @@
+SRC_TREE=8fe59cfad2338bc1569e82c06ca205ea82efe847 vendor=vendor-m4
+== source tree 8fe59cfad2338bc1569e82c06ca205ea82efe847 vendor vendor-m4 ==
+== rustc/cargo ==
+rustc 1.97.1 (8bab26f4f 2026-07-14)
+cargo 1.97.1 (c980f4866 2026-06-30)
+== build start 2026-11-25T14:25:43+00:00 ==
+== cargo build -p m0-panel 2026-11-25T14:25:43+00:00 ==
+   Compiling zbus_names v4.3.5
+   Compiling wayland-protocols v0.32.9
+   Compiling async-lock v3.5.0
+   Compiling tracing-attributes v0.1.31
+   Compiling socket2 v0.6.5
+   Compiling mio v1.2.4
+   Compiling serde_spanned v1.1.3
+   Compiling toml_datetime v0.7.5+spec-1.1.0
+   Compiling smithay-client-toolkit v0.19.2
+   Compiling xcursor v0.3.11
+   Compiling winnow v0.7.15
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling cursor-icon v1.2.0
+   Compiling bytes v1.12.1
+   Compiling wayland-csd-frame v0.3.0
+   Compiling tokio v1.54.1
+   Compiling toml v0.9.12+spec-1.1.0
+   Compiling wayland-protocols-wlr v0.3.9
+   Compiling wayland-cursor v0.31.11
+   Compiling tracing v0.1.44
+   Compiling async-process v2.5.0
+   Compiling zbus_macros v5.19.0
+   Compiling calloop-wayland-source v0.3.0
+   Compiling blocking v1.7.0
+   Compiling async-executor v1.14.1
+   Compiling async-broadcast v0.7.2
+   Compiling ordered-stream v0.2.0
+   Compiling async-trait v0.1.92
+   Compiling serde_repr v0.1.21
+   Compiling async-recursion v1.2.0
+   Compiling memmap2 v0.9.12
+   Compiling uuid v1.29.2
+   Compiling hex v0.4.3
+   Compiling xkeysym v0.2.1
+   Compiling config-core v0.1.0 (/home/m4/build/src/crates/config-core)
+   Compiling desktop-entry v0.1.0 (/home/m4/build/src/crates/desktop-entry)
+   Compiling launch-core v0.1.0 (/home/m4/build/src/crates/launch-core)
+   Compiling zbus v5.19.0
+   Compiling m0-panel v0.1.0 (/home/m4/build/src/crates/m0-panel)
+    Finished `release` profile [optimized] target(s) in 4m 05s
+
+real	4m5.466s
+user	7m2.869s
+sys	0m14.121s
+== cargo build -p m0-settings 2026-11-25T14:29:48+00:00 ==
+   Compiling fontdb v0.24.0
+   Compiling owned_ttf_parser v0.25.1
+   Compiling ab_glyph v0.2.32
+   Compiling synstructure v0.14.0
+   Compiling text-core v0.1.0 (/home/m4/build/src/crates/text-core)
+   Compiling sys-locale v0.3.2
+   Compiling serde_derive v1.0.229
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling zerovec-derive v0.11.7
+   Compiling zerofrom v0.1.8
+   Compiling yoke v0.8.4
+   Compiling displaydoc v0.2.7
+   Compiling bytemuck_derive v1.12.1
+   Compiling zerovec v0.11.9
+   Compiling zerotrie v0.2.5
+   Compiling bytemuck v1.25.2
+   Compiling serde v1.0.229
+   Compiling zvariant_utils v4.2.0
+   Compiling zcheapstr v1.2.0
+   Compiling enumflags2 v0.7.12
+   Compiling tinystr v0.8.5
+   Compiling xkeysym v0.2.1
+   Compiling icu_locale_core v2.4.0
+   Compiling zvariant_derive v5.15.1
+   Compiling zvariant v5.15.1
+   Compiling zbus_names v4.3.5
+   Compiling icu_provider v2.4.0
+   Compiling zbus_macros v5.19.0
+   Compiling xkbcommon v0.7.0
+   Compiling potential_utf v0.1.6
+   Compiling async-trait v0.1.92
+   Compiling async-recursion v1.2.0
+   Compiling serde_repr v0.1.21
+   Compiling icu_locale_fallback v2.4.0
+   Compiling config-core v0.1.0 (/home/m4/build/src/crates/config-core)
+   Compiling wayland-probe v0.1.0 (/home/m4/build/src/crates/wayland-probe)
+   Compiling zbus v5.19.0
+   Compiling m0-settings v0.1.0 (/home/m4/build/src/crates/m0-settings)
+    Finished `release` profile [optimized] target(s) in 1m 15s
+
+real	1m15.783s
+user	2m29.990s
+sys	0m6.063s
+== cargo build -p m0-launcher 2026-11-25T14:31:04+00:00 ==
+   Compiling vtable v0.5.1
+   Compiling atspi v0.29.0
+   Compiling parley v0.11.1
+   Compiling accesskit_atspi_common v0.19.1
+   Compiling sctk-adwaita v0.10.1
+   Compiling i-slint-core-macros v1.18.1
+   Compiling lyon_algorithms v1.0.22
+   Compiling lock_api v0.4.14
+   Compiling xkbcommon-dl v0.4.2
+   Compiling wayland-protocols-plasma v0.3.9
+   Compiling taffy v0.10.1
+   Compiling clru v0.6.3
+   Compiling gethostname v1.1.0
+   Compiling os_pipe v1.2.3
+   Compiling pin-weak v1.1.0
+   Compiling x11rb-protocol v0.13.2
+   Compiling sys-locale v0.3.2
+   Compiling smol_str v0.2.2
+   Compiling dpi v0.1.2
+   Compiling i-slint-core v1.18.1
+   Compiling x11rb v0.13.2
+   Compiling wl-clipboard-rs v0.9.5
+   Compiling parking_lot v0.12.5
+   Compiling accesskit_unix v0.22.1
+   Compiling futures-executor v0.3.34
+   Compiling i-slint-backend-winit v1.18.1
+   Compiling futures v0.3.34
+   Compiling webbrowser v1.2.7
+   Compiling arboard v3.7.0
+   Compiling softbuffer v0.4.8
+   Compiling accesskit_winit v0.33.2
+   Compiling i-slint-backend-selector v1.18.1
+   Compiling scoped-tls-hkt v0.1.5
+   Compiling imgref v1.12.3
+   Compiling slint-build v1.18.1
+   Compiling slint-macros v1.18.1
+   Compiling m0-launcher v0.1.0 (/home/m4/build/src/crates/m0-launcher)
+   Compiling i-slint-renderer-software v1.18.1
+   Compiling slint v1.18.1
+    Finished `release` profile [optimized] target(s) in 3m 50s
+
+real	3m51.115s
+user	12m33.750s
+sys	0m31.134s
+== build end 2026-11-25T14:34:55+00:00 ==
+== artifacts ==
+2d4211baae957f5a1ff13011c88d8fc0a429e2d3085add9cd9d1ab6f8aa552ea  m0-launcher
+58d4f349ceea0234e0ee70d4e29802779cbe868f643fc5e203c38c8794b95280  m0-panel
+f97a3f44763d2fe02d423a43d09edb62ab45c3f92d671fb1f6d894793b3f2347  m0-settings
+== versions ==
+BUILD-VM-DONE
+BUILD-ORCHESTRATION-DONE rc=0

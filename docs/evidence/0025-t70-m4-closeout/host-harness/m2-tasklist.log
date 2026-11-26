@@ -1,0 +1,10 @@
+wayland-1
+PROTOCOL_BOUND=1
+AUDIT_EMPTY=pass:zone_empty=True,ink=0,under=0
+AUDIT_ONE=pass:chip_ink=True,underline=True,ink=352,under=158
+AUDIT_TWO=pass:chip_ink=True,underline=True,ink=680,under=146
+AUDIT_REMOVED=pass:chip_ink=True,underline=True,ink=352,under=158
+RESIZED_ALIVE=yes
+HOTPLUG_ALIVE=yes
+PANEL_ALIVE=yes
+PASS

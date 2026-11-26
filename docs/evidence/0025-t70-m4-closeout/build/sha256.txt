@@ -1,0 +1,6 @@
+8508d350f4a364e7537617d28f4135f3da983d9a8caaaa59eed80298161ccb8d  vendor-m4.tar.gz
+0a835d7f0217ae3ab44260d525c6dd467ad664ddd30f41565b4e82e415a34f07  measure-deb12.tar.gz
+b60cc3bde0b1d2d2152b0eabb6c81d23ac6b188522b9a65ae8fcbb61349bbd63  idle12h-deb12.tar.gz
+# reference only (first T7 build, single `cargo build --workspace`; NOT release data):
+2aa533a39d252c65149b9942a0b6386164e9ee81a01e93bc1602d11bc0a4927a  measure-deb12.suite3-unified.tar.gz
+0a30a7ce29c9f981adc151349e7da5954af07503ff2912754c8ceb5ca22b992a  idle12h-deb12.suite3-unified.tar.gz
