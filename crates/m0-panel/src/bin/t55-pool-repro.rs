@@ -79,10 +79,11 @@ fn main() {
     let conn = Connection::connect_to_env().expect("WAYLAND_DISPLAY");
     let (globals, mut queue) = registry_queue_init::<Repro>(&conn).expect("registry");
     let qh = queue.handle();
-    let comp = globals
-        .bind(&qh, 1..=1, ())
-        .expect("wl_compositor");
-    let mut state = Repro { shm: Some(Shm::bind(&globals, &qh).expect("wl_shm")), compositor: Some(comp) };
+    let comp = globals.bind(&qh, 1..=1, ()).expect("wl_compositor");
+    let mut state = Repro {
+        shm: Some(Shm::bind(&globals, &qh).expect("wl_shm")),
+        compositor: Some(comp),
+    };
     queue.roundtrip(&mut state).expect("roundtrip");
 
     let mut pool = RawPool::new(64 * 1024, state.shm.as_ref().unwrap()).expect("pool");

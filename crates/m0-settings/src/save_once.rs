@@ -120,10 +120,7 @@ pub fn run(path_arg: Option<PathBuf>, sets: &[SetEdit]) -> i32 {
                     0
                 }
                 Err(e) => {
-                    println!(
-                        "m0-settings: SETTINGS_SAVE_ERR kind={}",
-                        e.fallback_kind()
-                    );
+                    println!("m0-settings: SETTINGS_SAVE_ERR kind={}", e.fallback_kind());
                     1
                 }
             }
@@ -142,13 +139,25 @@ mod tests {
 
     #[test]
     fn parser_accepts_the_canned_keys() {
-        assert_eq!(parse_set("theme=dark"), Ok(SetEdit::Theme(ThemePreference::Dark)));
-        assert_eq!(parse_set("theme=light"), Ok(SetEdit::Theme(ThemePreference::Light)));
-        assert_eq!(parse_set("theme=auto"), Ok(SetEdit::Theme(ThemePreference::Auto)));
+        assert_eq!(
+            parse_set("theme=dark"),
+            Ok(SetEdit::Theme(ThemePreference::Dark))
+        );
+        assert_eq!(
+            parse_set("theme=light"),
+            Ok(SetEdit::Theme(ThemePreference::Light))
+        );
+        assert_eq!(
+            parse_set("theme=auto"),
+            Ok(SetEdit::Theme(ThemePreference::Auto))
+        );
         assert_eq!(parse_set("hour12=0"), Ok(SetEdit::Hour12(false)));
         assert_eq!(parse_set("hour12=1"), Ok(SetEdit::Hour12(true)));
         assert_eq!(parse_set("height=64"), Ok(SetEdit::Height(64)));
-        assert_eq!(parse_set("position=bottom"), Ok(SetEdit::Position(PanelPosition::Bottom)));
+        assert_eq!(
+            parse_set("position=bottom"),
+            Ok(SetEdit::Position(PanelPosition::Bottom))
+        );
         assert_eq!(parse_set("animations=0"), Ok(SetEdit::Animations(false)));
     }
 
@@ -158,7 +167,10 @@ mod tests {
         assert!(parse_set("hour12=2").is_err());
         assert!(parse_set("height=4").is_err(), "below schema bounds");
         assert!(parse_set("height=9999").is_err(), "above schema bounds");
-        assert!(parse_set("position=left").is_err(), "not a bar this milestone");
+        assert!(
+            parse_set("position=left").is_err(),
+            "not a bar this milestone"
+        );
         assert!(parse_set("animations=yes").is_err());
         assert!(parse_set("volume=11").is_err(), "unknown key");
         assert!(parse_set("novalue").is_err(), "no '='");
@@ -179,7 +191,10 @@ mod tests {
         assert_eq!(cfg.appearance.theme, ThemePreference::Light);
         assert_eq!(cfg.panel.height_px, 56);
         assert_eq!(cfg.panel.position, PanelPosition::Bottom);
-        assert_eq!(cfg.panel.modules, vec!["clock".to_string(), "tray".to_string()]);
+        assert_eq!(
+            cfg.panel.modules,
+            vec!["clock".to_string(), "tray".to_string()]
+        );
         assert_eq!(cfg.schema_version, config_core::CURRENT_SCHEMA_VERSION);
     }
 }

@@ -59,7 +59,10 @@ fn apply_reload_swaps_palette_clock_and_geometry_live() {
     assert_eq!(rt.palette.bg, [245, 246, 248]);
     assert!(rt.hour12);
     assert_eq!(rt.bar_height, 60);
-    assert_eq!(tokens.last().unwrap(), "CONFIG_RELOADED theme=light hour12=1");
+    assert_eq!(
+        tokens.last().unwrap(),
+        "CONFIG_RELOADED theme=light hour12=1"
+    );
     // No animation flip → no REDUCED_MOTION token in the reload burst.
     assert!(!tokens.iter().any(|t| t.starts_with("REDUCED_MOTION")));
 }
@@ -73,7 +76,10 @@ fn apply_reload_reports_motion_flips_and_bottom_position() {
     assert!(tokens.contains(&"REDUCED_MOTION=on".to_string()));
     assert_eq!(rt.anchor, Anchor::BOTTOM);
     assert!(rt.popup_above, "popups hang above a bottom bar");
-    assert_eq!(tokens.last().unwrap(), "CONFIG_RELOADED theme=dark hour12=0");
+    assert_eq!(
+        tokens.last().unwrap(),
+        "CONFIG_RELOADED theme=dark hour12=0"
+    );
 }
 
 #[test]

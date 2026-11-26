@@ -78,11 +78,17 @@ pub struct ToplevelModel {
 }
 
 /// State bitmask values from the protocol's `state` enum.
-#[cfg_attr(not(test), allow(dead_code, reason = "documents the full protocol enum"))]
+#[cfg_attr(
+    not(test),
+    allow(dead_code, reason = "documents the full protocol enum")
+)]
 pub const STATE_MAXIMIZED: u32 = 0;
 pub const STATE_MINIMIZED: u32 = 1;
 pub const STATE_ACTIVATED: u32 = 2;
-#[cfg_attr(not(test), allow(dead_code, reason = "documents the full protocol enum"))]
+#[cfg_attr(
+    not(test),
+    allow(dead_code, reason = "documents the full protocol enum")
+)]
 pub const STATE_FULLSCREEN: u32 = 3;
 
 impl ToplevelModel {
@@ -94,7 +100,10 @@ impl ToplevelModel {
     }
 
     fn slot(&mut self, id: u64) -> Option<&mut Toplevel> {
-        self.entries.iter_mut().find(|(i, _)| *i == id).map(|(_, t)| t)
+        self.entries
+            .iter_mut()
+            .find(|(i, _)| *i == id)
+            .map(|(_, t)| t)
     }
 
     pub fn set_title(&mut self, id: u64, title: String) {
@@ -138,7 +147,10 @@ impl ToplevelModel {
         Some(self.entries.remove(idx).1)
     }
 
-    #[cfg_attr(not(test), allow(dead_code, reason = "used by tests; the bar renders via chips()"))]
+    #[cfg_attr(
+        not(test),
+        allow(dead_code, reason = "used by tests; the bar renders via chips()")
+    )]
     pub fn get(&self, id: u64) -> Option<&Toplevel> {
         self.entries.iter().find(|(i, _)| *i == id).map(|(_, t)| t)
     }
@@ -180,7 +192,10 @@ impl Disabled {
 pub struct TasklistState {
     disabled: Option<Disabled>,
     model: ToplevelModel,
-    #[allow(dead_code, reason = "kept alive for the object lifetime; stop() is M3 scope")]
+    #[allow(
+        dead_code,
+        reason = "kept alive for the object lifetime; stop() is M3 scope"
+    )]
     manager: Option<ZwlrForeignToplevelManagerV1>,
     // Read by the dispatch callbacks below (trait impls the dead-code
     // lint cannot see through, same as `manager`).
@@ -231,7 +246,10 @@ impl TasklistState {
     /// Drain queued diagnostics; count changes collapse into one line.
     pub fn take_log(&mut self) -> Vec<String> {
         let n = self.model.len();
-        if self.disabled.is_none() && self.last_logged_len != usize::MAX && n != self.last_logged_len {
+        if self.disabled.is_none()
+            && self.last_logged_len != usize::MAX
+            && n != self.last_logged_len
+        {
             self.pending.push(format!("TASKLIST_CHANGED n={n}"));
             self.last_logged_len = n;
         }

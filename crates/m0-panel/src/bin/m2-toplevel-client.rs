@@ -67,7 +67,10 @@ impl Client {
         self.pool = Some(pool);
         self.buffer = Some(buffer);
         self.mapped = true;
-        println!("TOPLEVEL_CLIENT_MAPPED title={} app_id={}", self.title, self.app_id);
+        println!(
+            "TOPLEVEL_CLIENT_MAPPED title={} app_id={}",
+            self.title, self.app_id
+        );
     }
 }
 
@@ -146,15 +149,39 @@ impl Dispatch<XdgToplevel, ()> for Client {
 }
 
 impl Dispatch<wl_compositor::WlCompositor, ()> for Client {
-    fn event(_: &mut Self, _: &wl_compositor::WlCompositor, _: wl_compositor::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+    fn event(
+        _: &mut Self,
+        _: &wl_compositor::WlCompositor,
+        _: wl_compositor::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
 }
 
 impl Dispatch<wl_shm::WlShm, ()> for Client {
-    fn event(_: &mut Self, _: &wl_shm::WlShm, _: wl_shm::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+    fn event(
+        _: &mut Self,
+        _: &wl_shm::WlShm,
+        _: wl_shm::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
 }
 
 impl Dispatch<wl_surface::WlSurface, ()> for Client {
-    fn event(_: &mut Self, _: &wl_surface::WlSurface, _: wl_surface::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+    fn event(
+        _: &mut Self,
+        _: &wl_surface::WlSurface,
+        _: wl_surface::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+    }
 }
 
 fn main() {
@@ -167,7 +194,12 @@ fn main() {
             "--title" => title = args.next().expect("--title needs a value"),
             "--app-id" => app_id = args.next().expect("--app-id needs a value"),
             "--hold-secs" => {
-                hold = Duration::from_secs(args.next().expect("--hold-secs needs a value").parse().expect("secs"))
+                hold = Duration::from_secs(
+                    args.next()
+                        .expect("--hold-secs needs a value")
+                        .parse()
+                        .expect("secs"),
+                )
             }
             other => panic!("unknown arg {other}"),
         }
@@ -198,7 +230,9 @@ fn main() {
 
     let started = Instant::now();
     while client.running && started.elapsed() < hold {
-        queue.blocking_dispatch(&mut client).expect("event dispatch");
+        queue
+            .blocking_dispatch(&mut client)
+            .expect("event dispatch");
     }
     println!("TOPLEVEL_CLIENT_EXIT mapped={}", client.mapped);
 }

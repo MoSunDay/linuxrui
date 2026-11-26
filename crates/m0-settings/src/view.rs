@@ -346,14 +346,15 @@ fn layout_diag(
     for (index, row) in model.diag.iter().enumerate() {
         let y = ROWS_Y0 + (index as u32) * ROW_H;
         let (label, value): (String, String) = match row {
-            DiagRow::Compositor { family } => (t(lang, MsgId::DiagCompositor).to_string(), family.clone()),
-            DiagRow::Protocol { name, tier } => {
-                (name.clone(), format!("tier={tier}"))
+            DiagRow::Compositor { family } => {
+                (t(lang, MsgId::DiagCompositor).to_string(), family.clone())
             }
+            DiagRow::Protocol { name, tier } => (name.clone(), format!("tier={tier}")),
             DiagRow::Config { path } => (t(lang, MsgId::DiagConfig).to_string(), path.clone()),
-            DiagRow::Schema { version } => {
-                (t(lang, MsgId::DiagSchema).to_string(), format!("v{version}"))
-            }
+            DiagRow::Schema { version } => (
+                t(lang, MsgId::DiagSchema).to_string(),
+                format!("v{version}"),
+            ),
             DiagRow::Saved { unsaved } => (
                 t(lang, MsgId::DiagSavedState).to_string(),
                 t(

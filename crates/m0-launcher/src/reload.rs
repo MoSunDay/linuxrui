@@ -55,7 +55,11 @@ pub fn theme_token(theme: ThemePreference) -> &'static str {
 
 /// REDUCED_MOTION value: animations on → "off" (motion not reduced).
 pub fn motion_token(animations: bool) -> &'static str {
-    if animations { "off" } else { "on" }
+    if animations {
+        "off"
+    } else {
+        "on"
+    }
 }
 
 /// Pure token decision for one reload (unit-tested): CONFIG_RELOADED

@@ -129,7 +129,10 @@ pub struct Transition {
 
 fn entered(old: Phase, reason: ExitReason) -> Transition {
     if matches!(old, Phase::Exited(_)) {
-        Transition { phase: old, effects: Vec::new() }
+        Transition {
+            phase: old,
+            effects: Vec::new(),
+        }
     } else {
         Transition {
             phase: Phase::Exited(reason),
@@ -148,10 +151,19 @@ pub fn step(phase: Phase, event: Event) -> Transition {
         _ => {}
     }
     match phase {
-        Phase::Exited(_) => Transition { phase, effects: Vec::new() },
-        Phase::Panel => Transition { phase, effects: Vec::new() },
+        Phase::Exited(_) => Transition {
+            phase,
+            effects: Vec::new(),
+        },
+        Phase::Panel => Transition {
+            phase,
+            effects: Vec::new(),
+        },
         Phase::Serving => match event {
-            Event::WorkArrived | Event::Tick(_) => Transition { phase, effects: Vec::new() },
+            Event::WorkArrived | Event::Tick(_) => Transition {
+                phase,
+                effects: Vec::new(),
+            },
             Event::WorkDrained => Transition {
                 phase: Phase::Grace(Duration::ZERO),
                 effects: vec![Effect::GraceStarted],
@@ -166,18 +178,27 @@ pub fn step(phase: Phase, event: Event) -> Transition {
             Event::WorkDrained => {
                 // Already counting; a re-assertion must not extend the
                 // window (bounded exit, plan §11).
-                Transition { phase, effects: Vec::new() }
+                Transition {
+                    phase,
+                    effects: Vec::new(),
+                }
             }
             Event::Tick(dt) => {
                 if dt.is_zero() {
-                    return Transition { phase, effects: Vec::new() };
+                    return Transition {
+                        phase,
+                        effects: Vec::new(),
+                    };
                 }
                 let counted = dt.min(TICK_MAX);
                 let idle = idle + counted;
                 if idle >= GRACE_PERIOD {
                     entered(Phase::Grace(idle), ExitReason::GraceElapsed)
                 } else {
-                    Transition { phase: Phase::Grace(idle), effects: Vec::new() }
+                    Transition {
+                        phase: Phase::Grace(idle),
+                        effects: Vec::new(),
+                    }
                 }
             }
             Event::Disconnected | Event::ShutdownRequested => unreachable!("handled above"),
@@ -190,7 +211,11 @@ pub fn step(phase: Phase, event: Event) -> Transition {
 /// (panel crashed on another seat, autostart disabled) degrades to
 /// notify-only rather than refusing service (ADR 0009 #4).
 pub fn mode_for_start(has_compositor: bool) -> Mode {
-    if has_compositor { Mode::Panel } else { Mode::NotifyOnly }
+    if has_compositor {
+        Mode::Panel
+    } else {
+        Mode::NotifyOnly
+    }
 }
 
 /// Bounded reactivation backoff for a crashed shell: `None` once the
@@ -233,7 +258,10 @@ mod tests {
     fn panel_exits_only_on_shutdown_or_disconnect() {
         assert_eq!(
             step(P, Event::ShutdownRequested),
-            Transition { phase: Phase::Exited(ExitReason::Shutdown), effects: vec![Effect::Exit(ExitReason::Shutdown)] }
+            Transition {
+                phase: Phase::Exited(ExitReason::Shutdown),
+                effects: vec![Effect::Exit(ExitReason::Shutdown)]
+            }
         );
         assert_eq!(
             step(P, Event::Disconnected).phase,
@@ -257,7 +285,10 @@ mod tests {
         let mut ph = step(S, Event::WorkDrained).phase;
         for _ in 0..39 {
             ph = step(ph, tick(250)).phase; // 250ms == TICK_MAX
-            assert!(matches!(ph, Phase::Grace(_)), "still counting at 250ms steps: {ph:?}");
+            assert!(
+                matches!(ph, Phase::Grace(_)),
+                "still counting at 250ms steps: {ph:?}"
+            );
         }
         // 39 * 250ms = 9.75s < 10s; the next tick crosses GRACE_PERIOD.
         let t = step(ph, tick(250));
@@ -324,7 +355,7 @@ mod tests {
         assert_eq!(reactivate_delay(1), Some(Duration::from_secs(1)));
         assert_eq!(reactivate_delay(4), Some(Duration::from_secs(8))); // capped
         assert_eq!(reactivate_delay(u32::MAX), None); // budget exhausted
-        // Monotone until the cap, then constant, then None.
+                                                      // Monotone until the cap, then constant, then None.
         let mut prev = Duration::ZERO;
         for a in 0..REACTIVATE_MAX_ATTEMPTS {
             let d = reactivate_delay(a).unwrap();
@@ -339,7 +370,10 @@ mod tests {
         reason = "Duration comparison is not const-evaluable"
     )]
     fn constants_stay_coherent() {
-        assert!(GRACE_PERIOD >= TICK_MAX * 4, "grace must span several ticks");
+        assert!(
+            GRACE_PERIOD >= TICK_MAX * 4,
+            "grace must span several ticks"
+        );
         assert!(REACTIVATE_CAP >= REACTIVATE_BASE);
         assert!(REACTIVATE_MAX_ATTEMPTS >= 1);
     }

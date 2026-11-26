@@ -72,9 +72,15 @@ impl Watcher {
     /// *parent directory* is an error (the rename signal would be lost).
     pub fn new(path: &Path) -> io::Result<Watcher> {
         let Some(file_name) = path.file_name().map(|n| n.to_os_string()) else {
-            return Err(io::Error::new(io::ErrorKind::InvalidInput, "path has no file name"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "path has no file name",
+            ));
         };
-        let dir = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+        let dir = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
         let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
         if fd < 0 {
             return Err(io::Error::last_os_error());
@@ -111,9 +117,7 @@ impl Watcher {
         let mut relevant = false;
         let mut buf = [0u8; BUF_LEN];
         loop {
-            let n = unsafe {
-                libc::read(self.fd, buf.as_mut_ptr().cast(), buf.len())
-            };
+            let n = unsafe { libc::read(self.fd, buf.as_mut_ptr().cast(), buf.len()) };
             if n <= 0 {
                 break; // -1 = EAGAIN (drained); 0 never happens for inotify
             }

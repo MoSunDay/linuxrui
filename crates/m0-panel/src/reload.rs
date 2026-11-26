@@ -101,7 +101,10 @@ impl PanelRuntime {
             tokens.push("CLOCK_TZ_UTC_ONLY".to_string());
         }
         let animations = cfg.animation.enable_animations;
-        tokens.push(format!("REDUCED_MOTION={}", if animations { "off" } else { "on" }));
+        tokens.push(format!(
+            "REDUCED_MOTION={}",
+            if animations { "off" } else { "on" }
+        ));
         (
             Self {
                 palette: theme::from_preference(cfg.appearance.theme),
@@ -125,7 +128,10 @@ impl PanelRuntime {
 /// configs get this far — callers keep the old runtime on any Err.
 pub fn apply_reload(current: &mut PanelRuntime, new: Config) -> Vec<String> {
     let mut tokens = Vec::new();
-    if matches!(new.panel.position, PanelPosition::Left | PanelPosition::Right) {
+    if matches!(
+        new.panel.position,
+        PanelPosition::Left | PanelPosition::Right
+    ) {
         tokens.push("CONFIG_FALLBACK kind=unsupported_position".to_string());
     }
     if !new.clock.timezone.is_empty() && new.clock.timezone != "UTC" {
@@ -133,7 +139,10 @@ pub fn apply_reload(current: &mut PanelRuntime, new: Config) -> Vec<String> {
     }
     let animations = new.animation.enable_animations;
     if animations != current.animations {
-        tokens.push(format!("REDUCED_MOTION={}", if animations { "off" } else { "on" }));
+        tokens.push(format!(
+            "REDUCED_MOTION={}",
+            if animations { "off" } else { "on" }
+        ));
     }
     tokens.push(format!(
         "CONFIG_RELOADED theme={} hour12={}",
@@ -153,7 +162,9 @@ pub fn apply_reload(current: &mut PanelRuntime, new: Config) -> Vec<String> {
 /// Live geometry: layer requests now; the compositor's configure (the
 /// existing `apply_pending` path) reallocates the buffers.
 pub fn apply_geometry(panel: &mut PanelState, runtime: &PanelRuntime) {
-    panel.layer.set_anchor(runtime.anchor | Anchor::LEFT | Anchor::RIGHT);
+    panel
+        .layer
+        .set_anchor(runtime.anchor | Anchor::LEFT | Anchor::RIGHT);
     panel.layer.set_exclusive_zone(runtime.bar_height as i32);
     panel.layer.set_size(0, runtime.bar_height);
     panel.surface.commit();

@@ -284,7 +284,9 @@ fn diag_rows_for(
     model::diag_rows(
         &report.compositor.family,
         &protocols,
-        &save_path.map(|p| p.display().to_string()).unwrap_or_default(),
+        &save_path
+            .map(|p| p.display().to_string())
+            .unwrap_or_default(),
         base.schema_version,
         unsaved,
     )

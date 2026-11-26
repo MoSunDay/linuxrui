@@ -223,7 +223,10 @@ fn diag_key_toggles_the_page_with_stable_tokens() {
     m.diag = diag_rows("wlroots", &[], "/tmp/c.toml", 2, false);
     let (open, e) = press(&m, Key::DiagToggle);
     assert_eq!(open.page, Page::Diagnostics);
-    assert_eq!(tokens(&e), vec!["SETTINGS_DIAG page=open rows=4".to_string()]);
+    assert_eq!(
+        tokens(&e),
+        vec!["SETTINGS_DIAG page=open rows=4".to_string()]
+    );
     // Read-only page: focus keys are no-ops, d toggles back, Esc quits.
     let (same, e2) = press(&open, Key::Down);
     assert_eq!(same, open);
@@ -238,16 +241,23 @@ fn diag_key_toggles_the_page_with_stable_tokens() {
 
 #[test]
 fn diag_rows_cap_protocol_entries_at_twelve() {
-    let many: Vec<(String, &'static str)> = (0..20)
-        .map(|i| (format!("proto_{i}"), "ok"))
-        .collect();
+    let many: Vec<(String, &'static str)> = (0..20).map(|i| (format!("proto_{i}"), "ok")).collect();
     let rows = diag_rows("wlroots", &many, "/tmp/c.toml", 2, true);
     // 1 family + 12 protocols + config + schema + saved.
     assert_eq!(rows.len(), 1 + DIAG_PROTOCOL_CAP + 3);
-    assert_eq!(rows[1], DiagRow::Protocol { name: "proto_0".into(), tier: "ok" });
+    assert_eq!(
+        rows[1],
+        DiagRow::Protocol {
+            name: "proto_0".into(),
+            tier: "ok"
+        }
+    );
     assert_eq!(
         rows[DIAG_PROTOCOL_CAP],
-        DiagRow::Protocol { name: "proto_11".into(), tier: "ok" },
+        DiagRow::Protocol {
+            name: "proto_11".into(),
+            tier: "ok"
+        },
         "first twelve in report order"
     );
     assert_eq!(
