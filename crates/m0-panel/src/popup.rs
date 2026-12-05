@@ -42,9 +42,12 @@ impl Placement {
 /// initial configure (layer-shell requires the ack before attach), and
 /// `closed` mirrors a server-side close the main loop must honor.
 pub struct PopupSurface {
+    // Bare handle for attach/damage/commit only: dropping it sends
+    // nothing on the wire; the wl_surface is owned and destroyed by
+    // `layer` (see `destroy`).
     pub surface: wl_surface::WlSurface,
-    // Held like the bar's LayerSurface: dropping it would unmap.
-    #[allow(dead_code, reason = "kept alive for the surface's lifetime")]
+    // Dropping it unmaps and destroys the wl_surface it owns, role
+    // object first, then the surface (see `destroy`).
     pub layer: LayerSurface,
     pool: RawPool,
     slots: Vec<BufferSlot>,
@@ -177,13 +180,21 @@ impl PopupSurface {
         Ok(true)
     }
 
-    /// Unmap and free everything: buffers and wl_surface destroyed
-    /// here, the zwlr_layer_surface_v1 (and with it the mapping) when
-    /// the returned struct drops. Called on menu close.
+    /// Unmap and free everything: buffers first, then the layer surface.
+    /// Dropping `LayerSurface` is the whole teardown: its Drop sends
+    /// `zwlr_layer_surface_v1.destroy`, then the `wl_surface` it owns
+    /// (sctk `compositor::Surface`) is destroyed as well, role first as
+    /// wlroots 0.17 requires. sway 1.9 (the ubuntu-24.04 CI image,
+    /// wlroots 0.17.1) treats the reverse as a fatal "surface was
+    /// destroyed before its role object" error (the old surface-first
+    /// order killed the panel there, in the menu/notify groups); sway 1.7
+    /// (the host harness, wlroots 0.15) has no such check. `surface` is a
+    /// bare handle: a second `wl_surface.destroy` would only hit the
+    /// dead proxy, so none is sent. Called on menu/notification close.
     pub fn destroy(mut self) {
         for slot in self.slots.drain(..) {
             slot.buffer.destroy();
         }
-        self.surface.destroy();
+        drop(self.layer);
     }
 }
