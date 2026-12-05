@@ -1,0 +1,6 @@
+run EXIT=0
+panel EXIT=0
+m2-tasklist EXIT=0
+m2-sni EXIT=0
+m2-menu EXIT=2
+m2-notify EXIT=2

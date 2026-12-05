@@ -1,0 +1,859 @@
+   Compiling unicode-ident v1.0.27
+   Compiling cfg-if v1.0.5
+   Compiling log v0.4.35
+   Compiling memchr v2.8.3
+   Compiling bitflags v2.13.2
+   Compiling foldhash v0.2.0
+   Compiling critical-section v1.2.0
+   Compiling smallvec v1.16.4
+   Compiling equivalent v1.0.3
+   Compiling winnow v1.0.5
+   Compiling libc v0.2.191
+   Compiling linux-raw-sys v0.12.1
+   Compiling stable_deref_trait v1.2.1
+   Compiling serde_core v1.0.229
+   Compiling writeable v0.6.4
+   Compiling libloading v0.8.9
+   Compiling litemap v0.8.3
+   Compiling portable-atomic v1.15.0
+   Compiling proc-macro2 v1.0.107
+   Compiling pin-project-lite v0.2.17
+   Compiling downcast-rs v1.2.1
+   Compiling hashbrown v0.17.1
+   Compiling slab v0.4.12
+   Compiling dlib v0.5.3
+   Compiling scoped-tls v1.0.1
+   Compiling futures-core v0.3.34
+   Compiling simd-adler32 v0.3.10
+   Compiling siphasher v1.0.4
+   Compiling float-cmp v0.9.0
+   Compiling adler2 v2.0.1
+   Compiling parking v2.2.1
+   Compiling futures-io v0.3.34
+   Compiling strict-num v0.1.1
+   Compiling endi v1.1.1
+   Compiling arrayref v0.3.9
+   Compiling utf_types v1.0.0
+   Compiling miniz_oxide v0.9.1
+   Compiling crc32fast v1.5.5
+   Compiling tinyvec v1.13.3
+   Compiling fastrand v2.5.0
+   Compiling crossbeam-utils v0.8.23
+   Compiling libm v0.2.16
+   Compiling miniz_oxide v0.8.9
+   Compiling quote v1.0.47
+   Compiling quick-xml v0.37.5
+   Compiling once_cell v1.21.4
+   Compiling utf8_iter v1.1.0
+   Compiling concurrent-queue v2.5.0
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling indexmap v2.14.2
+   Compiling wayland-sys v0.31.11
+   Compiling flate2 v1.1.11
+   Compiling fdeflate v0.3.7
+   Compiling event-listener v5.4.2
+   Compiling event-listener-strategy v0.5.4
+   Compiling futures-lite v2.6.1
+   Compiling icu_locale_fallback_data v2.4.0
+   Compiling icu_properties_data v2.4.0
+   Compiling icu_normalizer_data v2.4.0
+   Compiling tracing-core v0.1.36
+   Compiling async-task v4.7.1
+   Compiling zune-core v0.5.3
+   Compiling arrayvec v0.7.8
+   Compiling toml_parser v1.1.5+spec-1.1.0
+   Compiling memmap2 v0.9.12
+   Compiling wayland-scanner v0.31.7
+   Compiling errno v0.3.14
+   Compiling byteorder-lite v0.1.0
+   Compiling signal-hook-registry v1.4.8
+   Compiling zune-jpeg v0.5.15
+   Compiling async-channel v2.5.0
+   Compiling roxmltree v0.21.2
+   Compiling num-traits v0.2.19
+   Compiling rustix v1.1.6
+   Compiling simplecss v0.2.2
+   Compiling unicode-vo v0.1.0
+   Compiling xmlwriter v0.1.0
+   Compiling toml_edit v0.25.19+spec-1.1.0
+   Compiling data-url v0.3.2
+   Compiling unicode-bidi v0.3.18
+   Compiling pico-args v0.5.0
+   Compiling atomic-waker v1.1.2
+   Compiling base64 v0.23.1
+   Compiling unicode-segmentation v1.13.3
+   Compiling imagesize v0.15.0
+   Compiling unicode-script v0.5.9
+   Compiling piper v0.2.5
+   Compiling uuid v1.29.2
+   Compiling mio v1.2.4
+   Compiling socket2 v0.6.5
+   Compiling async-lock v3.5.0
+   Compiling proc-macro-crate v3.5.0
+   Compiling euclid v0.22.14
+   Compiling linebender_resource_handle v0.1.1
+   Compiling convert_case v0.10.0
+   Compiling parlance v0.1.1
+   Compiling quick-error v2.0.1
+   Compiling color_quant v1.1.0
+   Compiling weezl v0.1.12
+   Compiling bytes v1.12.1
+   Compiling image-webp v0.2.4
+   Compiling icu_decimal_data v2.4.0
+   Compiling blocking v1.7.0
+   Compiling async-executor v1.14.1
+   Compiling gif v0.14.2
+   Compiling async-broadcast v0.7.2
+   Compiling ordered-stream v0.2.0
+   Compiling hex v0.4.3
+   Compiling linux-raw-sys v0.4.15
+   Compiling unicase v2.10.0
+   Compiling memoffset v0.9.1
+   Compiling memmap2 v0.8.0
+   Compiling polycool v0.4.0
+   Compiling cursor-icon v1.2.0
+   Compiling tokio v1.54.1
+   Compiling xcursor v0.3.11
+   Compiling htmlparser v0.2.1
+   Compiling slotmap v1.1.1
+   Compiling zmij v1.0.23
+   Compiling png v0.18.1
+   Compiling itoa v1.0.18
+   Compiling rustix v0.38.44
+   Compiling kurbo v0.13.1
+   Compiling pxfm v0.1.30
+   Compiling fontdb v0.24.0
+   Compiling zeno v0.3.3
+   Compiling yazi v0.2.2
+   Compiling yeslogic-fontconfig-sys v6.0.1
+   Compiling unicode-linebreak v0.1.5
+   Compiling ttf-parser v0.25.1
+   Compiling pulldown-cmark v0.13.6
+   Compiling ab_glyph_rasterizer v0.1.10
+   Compiling allocator-api2 v0.2.21
+   Compiling lyon_geom v1.0.20
+   Compiling synstructure v0.14.0
+   Compiling svgtypes v0.16.2
+   Compiling accesskit v0.24.1
+   Compiling hashbrown v0.16.1
+   Compiling form_urlencoded v1.2.3
+   Compiling lyon_path v1.0.19
+   Compiling phf_shared v0.13.1
+   Compiling futures-sink v0.3.34
+   Compiling static_assertions v1.1.0
+   Compiling rowan v0.17.0
+   Compiling futures-channel v0.3.34
+   Compiling phf_generator v0.13.1
+   Compiling desktop-entry v0.1.0 (/work/crates/desktop-entry)
+   Compiling scopeguard v1.2.0
+   Compiling futures-task v0.3.34
+   Compiling foldhash v0.1.5
+   Compiling launch-core v0.1.0 (/work/crates/launch-core)
+   Compiling hashbrown v0.15.5
+   Compiling enumflags2_derive v0.7.12
+   Compiling tracing-attributes v0.1.31
+   Compiling wayland-backend v0.3.17
+   Compiling polling v3.11.0
+   Compiling thiserror-impl v1.0.69
+   Compiling derive_more-impl v2.1.1
+   Compiling bytemuck_derive v1.12.1
+   Compiling serde_derive v1.0.229
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling displaydoc v0.2.7
+   Compiling zerovec-derive v0.11.7
+   Compiling wayland-client v0.31.11
+   Compiling tracing v0.1.44
+   Compiling async-io v2.6.0
+   Compiling async-trait v0.1.92
+   Compiling thiserror-impl v2.0.21
+   Compiling serde_repr v0.1.21
+   Compiling bytemuck v1.25.2
+   Compiling async-recursion v1.2.0
+   Compiling font-types v0.12.7
+   Compiling tiny-skia-path v0.12.0
+   Compiling async-signal v0.2.14
+   Compiling rgb v0.8.53
+   Compiling zerofrom v0.1.8
+   Compiling xkeysym v0.2.1
+   Compiling yoke v0.8.4
+   Compiling thiserror v1.0.69
+   Compiling async-process v2.5.0
+   Compiling calloop v0.13.0
+   Compiling zerovec v0.11.9
+   Compiling zerotrie v0.2.5
+   Compiling read-fonts v0.41.0
+   Compiling wayland-csd-frame v0.3.0
+   Compiling moxcms v0.8.1
+   Compiling tiny-skia v0.12.0
+   Compiling xkbcommon v0.7.0
+   Compiling fixed_decimal v0.7.3
+   Compiling wayland-protocols v0.32.9
+   Compiling wayland-cursor v0.31.11
+   Compiling calloop-wayland-source v0.3.0
+   Compiling strum_macros v0.28.0
+   Compiling owned_ttf_parser v0.25.1
+   Compiling snafu-derive v0.8.9
+   Compiling thiserror v2.0.21
+   Compiling num_enum_derive v0.7.6
+   Compiling ab_glyph v0.2.32
+   Compiling lyon_extra v1.1.0
+   Compiling tinystr v0.8.5
+   Compiling potential_utf v0.1.6
+   Compiling icu_collections v2.4.0
+   Compiling futures-macro v0.3.34
+   Compiling icu_locale_core v2.4.0
+   Compiling serde v1.0.229
+   Compiling num_enum v0.7.6
+   Compiling tiny-skia-path v0.11.4
+   Compiling futures-util v0.3.34
+   Compiling zcheapstr v1.2.0
+   Compiling zvariant_utils v4.2.0
+   Compiling enumflags2 v0.7.12
+   Compiling icu_provider v2.4.0
+   Compiling derive_more v2.1.1
+   Compiling snafu v0.8.9
+   Compiling icu_locale_fallback v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling strum v0.28.0
+   Compiling icu_properties v2.4.0
+   Compiling icu_decimal v2.4.0
+   Compiling rspolib v0.1.2
+   Compiling const-field-offset-macro v0.2.1
+   Compiling phf_macros v0.13.1
+   Compiling field-offset v0.3.6
+   Compiling icu_segmenter_data v2.4.0
+   Compiling fixedbitset v0.5.9
+   Compiling zvariant_derive v5.15.1
+   Compiling percent-encoding v2.3.2
+   Compiling icu_segmenter v2.4.0
+   Compiling const-field-offset v0.2.1
+   Compiling zerocopy v0.8.63
+   Compiling getrandom v0.3.4
+   Compiling zvariant v5.15.1
+   Compiling phf v0.13.1
+   Compiling parley_data v0.11.1
+   Compiling petgraph v0.8.3
+   Compiling idna_adapter v1.2.2
+   Compiling idna v1.1.0
+   Compiling tiny-skia v0.11.4
+   Compiling image v0.25.10
+   Compiling vtable-macro v0.5.1
+   Compiling pin-project-internal v1.1.13
+   Compiling accesskit_consumer v0.38.0
+   Compiling url v2.5.9
+   Compiling serde_json v1.0.154
+   Compiling toml_datetime v0.7.5+spec-1.1.0
+   Compiling serde_spanned v1.1.3
+   Compiling nom v8.0.0
+   Compiling sys-locale v0.3.2
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling raw-window-handle v0.6.2
+   Compiling wayland-protocols-wlr v0.3.9
+   Compiling winnow v0.7.15
+   Compiling iana-time-zone v0.1.65
+   Compiling zbus_names v4.3.5
+   Compiling chrono v0.4.45
+   Compiling i-slint-core-macros v1.18.1
+   Compiling wayland-protocols-plasma v0.3.9
+   Compiling skrifa v0.44.0
+   Compiling smithay-client-toolkit v0.19.2
+   Compiling harfrust v0.12.0
+   Compiling zbus_macros v5.19.0
+   Compiling fontique v0.11.1
+   Compiling zbus_xml v5.2.1
+   Compiling zbus-lockstep v0.5.2
+   Compiling tree_magic_mini v3.2.2
+   Compiling sctk-adwaita v0.10.1
+   Compiling zbus-lockstep-macros v0.5.2
+   Compiling ahash v0.8.12
+   Compiling toml v0.9.12+spec-1.1.0
+   Compiling pin-project v1.1.13
+   Compiling vtable v0.5.1
+   Compiling swash v0.2.10
+   Compiling zbus v5.19.0
+   Compiling usvg v0.48.1
+   Compiling parking_lot_core v0.9.12
+   Compiling lyon_algorithms v1.0.22
+   Compiling xkbcommon-dl v0.4.2
+   Compiling gethostname v1.1.0
+   Compiling lock_api v0.4.14
+   Compiling clru v0.6.3
+   Compiling parley v0.11.1
+   Compiling taffy v0.10.1
+   Compiling os_pipe v1.2.3
+   Compiling dpi v0.1.2
+   Compiling pin-weak v1.1.0
+   Compiling smol_str v0.2.2
+   Compiling x11rb-protocol v0.13.2
+   Compiling winit v0.30.13
+   Compiling resvg v0.48.1
+   Compiling wl-clipboard-rs v0.9.5
+   Compiling i-slint-common v1.18.1
+   Compiling parking_lot v0.12.5
+   Compiling i-slint-compiler v1.18.1
+   Compiling wayland-probe v0.1.0 (/work/crates/wayland-probe)
+   Compiling futures-executor v0.3.34
+   Compiling futures v0.3.34
+   Compiling webbrowser v1.2.7
+   Compiling config-core v0.1.0 (/work/crates/config-core)
+   Compiling i-slint-core v1.18.1
+   Compiling softbuffer v0.4.8
+   Compiling scoped-tls-hkt v0.1.5
+   Compiling imgref v1.12.3
+   Compiling text-core v0.1.0 (/work/crates/text-core)
+   Compiling i-slint-backend-selector v1.18.1
+   Compiling x11rb v0.13.2
+   Compiling arboard v3.7.0
+   Compiling atspi-common v0.13.0
+   Compiling i-slint-renderer-software v1.18.1
+   Compiling m0-panel v0.1.0 (/work/crates/m0-panel)
+   Compiling m0-settings v0.1.0 (/work/crates/m0-settings)
+   Compiling atspi-proxies v0.13.0
+   Compiling accesskit_atspi_common v0.19.1
+   Compiling atspi v0.29.0
+   Compiling accesskit_unix v0.22.1
+   Compiling slint-build v1.18.1
+   Compiling accesskit_winit v0.33.2
+   Compiling i-slint-backend-winit v1.18.1
+   Compiling slint-macros v1.18.1
+   Compiling m0-prototype v0.1.0 (/work/crates/m0-prototype)
+   Compiling m0-launcher v0.1.0 (/work/crates/m0-launcher)
+   Compiling slint v1.18.1
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 56.05s
+     Running unittests src/lib.rs (/target/debug/deps/config_core-d0648372e86ef8b6)
+
+running 25 tests
+test migrate::step_tests::future_version_is_refused ... ok
+test migrate::step_tests::v1_step_keeps_an_existing_clock_section ... ok
+test migrate::step_tests::v1_step_renames_duration_and_seeds_clock ... ok
+test migrate::step_tests::zero_version_is_unknown ... ok
+test migrate::step_tests::current_version_is_identity ... ok
+test tests::corrupt_toml_is_a_parse_error ... ok
+test tests::fallback_kind_maps_every_variant_to_a_stable_token ... ok
+test tests::default_path_prefers_m0_config_then_xdg_then_home ... ok
+test tests::future_version_is_read_only ... ok
+test tests::missing_schema_version_is_explicit ... ok
+test tests::migration_v1_prefers_max_duration_when_both_present ... ok
+test tests::migration_v1_without_animation_uses_defaults ... ok
+test tests::migration_v1_renames_duration_and_adds_clock ... ok
+test tests::non_integer_schema_version_is_explicit ... ok
+test tests::out_of_range_values_are_invalid ... ok
+test tests::save_refuses_future_version_struct ... ok
+test tests::v1_unknown_field_survives_migration ... ok
+test tests::unknown_field_is_explicit ... ok
+test watch::tests::coalesce_math_fires_once_per_window ... ok
+test tests::valid_document_parses_with_defaults ... ok
+test tests::wrong_value_type_is_a_parse_error ... ok
+test tests::save_then_load_round_trips ... ok
+test tests::atomic_replace_is_readable_and_leaves_no_temp_files ... ok
+test tests::v2_document_round_trips_byte_stable ... ok
+test tests::watcher_rejects_missing_dir_watches_missing_file_and_fires_on_saves ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/lib.rs (/target/debug/deps/desktop_entry-063188a18e856450)
+
+running 18 tests
+test localized::tests::encoding_suffix_is_stripped ... ok
+test localized::tests::fallback_chain_exact_then_lang_then_default ... ok
+test localized::tests::modifier_and_country_are_stripped ... ok
+test localized::tests::string_list_splits_and_unescapes ... ok
+test tests::comments_and_ignored_groups_do_not_break_parsing ... ok
+test tests::duplicate_keys_keep_first_value ... ok
+test tests::bad_actions_are_dropped_but_main_entry_survives ... ok
+test tests::hidden_high_priority_shadows_same_desktop_id ... ok
+test tests::invalid_action_group_header_is_ignored ... ok
+test tests::invalid_boolean_is_diagnosed_and_treated_as_false ... ok
+test tests::locale_falls_back_to_unlocalized_name ... ok
+test tests::missing_required_keys_are_fatal ... ok
+test tests::no_display_and_non_application_types_are_hidden ... ok
+test tests::not_show_in_takes_precedence_over_only_show_in ... ok
+test tests::only_show_in_matches_colon_separated_desktops ... ok
+test tests::find_in_path_resolves_executables ... ok
+test tests::parses_full_document_and_zh_cn_localization ... ok
+test tests::try_exec_missing_filters_entry_out ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/target/debug/deps/launch_core-b945d1efc8550ef9)
+
+running 30 tests
+test exec::tests::backslash_escapes_any_char ... ok
+test exec::tests::double_quotes_group_and_can_be_partial ... ok
+test exec::tests::field_codes_become_pieces ... ok
+test exec::tests::percent_percent_is_literal_percent ... ok
+test exec::tests::splits_on_whitespace ... ok
+test exec::tests::unterminated_quote_and_dangling_escape_are_errors ... ok
+test tests::activation_token_metadata_uses_the_right_env_var ... ok
+test tests::bus_names_derive_from_desktop_ids_or_fail_visibly ... ok
+test tests::dbus_action_av_carries_the_launch_files ... ok
+test tests::dbus_activation_carries_the_token_as_platform_data ... ok
+test tests::dbus_activation_omits_platform_data_without_a_token ... ok
+test tests::deprecated_codes_are_deleted ... ok
+test tests::desktop_path_code_uses_location_or_drops ... ok
+test tests::exec_less_activatable_entries_plan_without_argv ... ok
+test tests::file_list_codes_spread_into_separate_arguments ... ok
+test tests::icon_code_yields_zero_or_two_arguments ... ok
+test tests::missing_files_remove_the_code_argument_only ... ok
+test tests::name_code_uses_caller_resolved_localization ... ok
+test tests::non_activatable_entries_stay_process_plans ... ok
+test tests::percent_percent_is_literal ... ok
+test tests::quoting_and_escaping_survive_into_argv ... ok
+test tests::single_file_codes_take_first_file ... ok
+test tests::terminal_adapter_expands_entry_field_codes_inside_the_wrap ... ok
+test tests::terminal_adapter_none_or_empty_keeps_the_rejection ... ok
+test tests::terminal_adapter_prefix_wraps_the_entry_argv ... ok
+test tests::terminal_adapter_with_empty_exec_still_reports_empty_exec ... ok
+test tests::terminal_true_is_explicitly_unsupported ... ok
+test tests::tokenize_and_empty_errors_are_diagnosable ... ok
+test tests::unknown_codes_are_rejected ... ok
+test tests::working_directory_is_carried_into_the_plan ... ok
+
+test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (/target/debug/deps/m0_launcher-e3a25c70f2eb850f)
+
+running 102 tests
+test activation::tests::decide_covers_all_tokenless_reasons ... ok
+test activation::tests::forwarded_token_is_consumed_exactly_once ... ok
+test activation::tests::fresh_token_wins_over_forwarded_and_both_go_exactly_once ... ok
+test dbus_activation::tests::a_deadline_passing_without_an_answer_times_out ... ok
+test dbus_activation::tests::a_pending_job_stays_pending_until_its_deadline ... ok
+test dbus_activation::tests::a_silent_worker_death_is_a_visible_call_failure ... ok
+test dbus_activation::tests::a_worker_answer_finishes_the_job ... ok
+test dbus_activation::tests::fail_reason_tokens_are_log_stable ... ok
+test dbus_activation::tests::request_log_lines_never_carry_the_token_value ... ok
+test dbus_activation::tests::the_method_budget_is_five_seconds ... ok
+test dbus_name::tests::degrade_reason_tokens_are_log_stable ... ok
+test dbus_name::tests::degraded_registration_logs_the_reason ... ok
+test dbus_name::tests::the_well_known_name_is_the_adr_constant ... ok
+test dbus_name::tests::without_the_feature_registration_degrades_regardless_of_bus ... ok
+test ime::tests::dismissal_without_composition_closes ... ok
+test ime::tests::enter_during_composition_commits_instead_of_launching ... ok
+test ime::tests::explicit_commit_ends_the_composition ... ok
+test ime::tests::first_escape_commits_second_closes ... ok
+test ime::tests::focus_loss_closes_only_when_configured ... ok
+test ime::tests::focus_loss_commit_then_dismiss_still_closes ... ok
+test ime::tests::focus_loss_commits_composition_even_with_close_enabled ... ok
+test ime::tests::focus_loss_only_fires_on_a_true_to_false_transition ... ok
+test index::tests::locale_chain_lc_all_beats_lc_messages_beats_lang ... ok
+test inject::tests::keys_fire_after_the_delay_and_sleeps ... ok
+test keys::tests::arrow_and_enter_keysyms_map_to_actions ... ok
+test inject::tests::spec_errors_propagate ... ok
+test keys::tests::inject_spec_accepts_left_and_right_names ... ok
+test keys::tests::inject_spec_parses_keys_and_sleeps ... ok
+test index::tests::actions_surface_localized_and_execless_dropped ... ok
+test keys::tests::inject_spec_rejects_garbage ... ok
+test keys::tests::slint_text_matches_the_key_enum ... ok
+test mode::tests::default_is_overlay ... ok
+test mode::tests::names_are_stable ... ok
+test mode::tests::parses_both_modes_case_insensitively ... ok
+test mode::tests::rejects_unknown_modes ... ok
+test index::tests::duplicate_ids_dedupe_to_the_first_root ... ok
+test pixels::tests::blend_composites_opaque_and_transparent_sources ... ok
+test pixels::tests::from_rgb_lays_out_b_g_r_x_in_memory ... ok
+test pixels::tests::slice_cast_roundtrips ... ok
+test rank::tests::empty_query_returns_all_rows_in_index_order ... ok
+test rank::tests::frequency_breaks_ties_higher_first ... ok
+test rank::tests::frequency_cannot_let_a_subsequence_outrank_a_prefix ... ok
+test rank::tests::matching_is_case_insensitive_both_sides ... ok
+test rank::tests::generic_name_and_keywords_are_searchable ... ok
+test index::tests::localized_name_comment_keywords_follow_fallback_chain ... ok
+test rank::tests::name_then_desktop_id_break_remaining_ties ... ok
+test rank::tests::non_matching_rows_are_excluded ... ok
+test rank::tests::prefix_beats_subsequence ... ok
+test rank::tests::record_launch_accumulates_and_reads_default_zero ... ok
+test rank::tests::prefix_matches_at_word_boundaries_only ... ok
+test reload::tests::reload_tokens_report_theme_and_only_motion_flips ... ok
+test rank::tests::subsequence_respects_character_order ... ok
+test reload::tests::tokens_are_stable ... ok
+test index::tests::only_show_in_matches_colon_separated_current_desktops ... ok
+test scan::tests::desktop_id_derives_hyphenated_relative_path ... ok
+test scan::tests::missing_root_is_silently_empty ... ok
+test script::tests::bad_sleeps_and_key_names_error ... ok
+test script::tests::empty_and_whitespace_specs_yield_nothing ... ok
+test script::tests::scheduler_fires_burst_steps_together ... ok
+test script::tests::text_key_and_seam_steps_parse ... ok
+test script::tests::explicit_prefixes_override_the_reading ... ok
+test script::tests::bare_key_names_win_over_text ... ok
+test script::tests::scheduler_respects_delay_and_sleeps ... ok
+test scan::tests::broken_and_invalid_utf8_files_are_isolated ... ok
+test singleton::tests::codec_rejects_malformed_lines ... ok
+test singleton::tests::codec_roundtrips_all_shapes ... ok
+test scan::tests::nested_directories_yield_hyphenated_ids ... ok
+test index::tests::build_index_carries_scan_issues ... ok
+test singleton::tests::resolve_dedups_and_never_cancels_a_close ... ok
+test singleton::tests::acquire_owner_then_forwarder ... ok
+test scan::tests::entry_cap_stops_scan_with_one_diagnostic ... ok
+test singleton::tests::acquire_self_heals_a_stale_socket ... ok
+test spawn::tests::field_codes_expand_into_a_real_argv ... ok
+test singleton::tests::socket_path_keys_by_session_identity ... ok
+test spawn::tests::terminal_rows_are_rejected_by_the_plan ... ok
+test scan::tests::symlinks_are_not_followed ... ok
+test index::tests::exec_less_dbus_activatable_rows_are_launchable ... ok
+test singleton::tests::read_request_parses_a_real_send ... ok
+test terminal::tests::field_codes_are_rejected_with_the_code_named ... ok
+test terminal::tests::percent_percent_is_a_literal_not_a_code ... ok
+test scan::tests::scan_order_is_sorted_not_readdir_order ... ok
+test terminal::tests::simple_command_splits_on_whitespace ... ok
+test terminal::tests::quoting_follows_the_exec_rules ... ok
+test terminal::tests::unset_or_blank_means_no_adapter ... ok
+test terminal::tests::unterminated_quote_is_a_tokenize_error ... ok
+test ui_state::tests::post_then_take_roundtrips_latest ... ok
+test view::tests::empty_query_is_identity ... ok
+test view::tests::launcher_items_carry_action_names_in_order ... ok
+test view::tests::out_of_range_indices_are_dropped_not_panicking ... ok
+test view::tests::prefix_query_filters_and_orders ... ok
+test scan::tests::cache_hits_and_invalidates_by_file_signature ... ok
+test index::tests::hidden_in_higher_priority_root_masks_the_id ... ok
+test scan::tests::oversized_file_is_rejected_not_truncated ... ok
+test index::tests::name_sort_ties_break_on_desktop_id ... ok
+test scan::tests::cache_evicts_oldest_insert_beyond_cap ... ok
+test index::tests::try_exec_filters_by_resolver ... ok
+test scan::tests::deep_trees_are_skipped_at_the_depth_cap ... ok
+test index::tests::rows_are_visible_apps_sorted_by_name ... ok
+test scan::tests::priority_follows_root_order ... ok
+test index::tests::nested_directory_dedupes_by_hyphenated_id ... ok
+test spawn::tests::activation_token_is_exported_to_both_env_vars ... ok
+test spawn::tests::reaper_reaps_a_real_child ... ok
+
+test result: ok. 102 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running unittests src/main.rs (/target/debug/deps/m0_panel-c7e7d772fe1e1c9f)
+
+running 94 tests
+test apploop::tests::clock_delay_aligns_to_the_next_text_change ... ok
+test apploop::tests::clock_delay_stays_inside_one_period ... ok
+test apploop::tests::clock_period_matches_rendered_digits ... ok
+test dbusmenu::tests::rejects_non_structures ... ok
+test lifecycle::tests::constants_stay_coherent ... ok
+test dbusmenu::tests::parses_children_labels_and_enabled ... ok
+test dbusmenu::tests::skips_items_without_labels ... ok
+test lifecycle::tests::disconnect_during_grace_exits_immediately ... ok
+test lifecycle::tests::drained_starts_grace_once ... ok
+test lifecycle::tests::exit_tokens_are_log_stable ... ok
+test lifecycle::tests::exited_is_terminal ... ok
+test lifecycle::tests::grace_elapses_after_period ... ok
+test lifecycle::tests::mode_follows_compositor_availability ... ok
+test lifecycle::tests::oversized_tick_is_clamped ... ok
+test lifecycle::tests::panel_exits_only_on_shutdown_or_disconnect ... ok
+test lifecycle::tests::panel_mode_is_resident ... ok
+test lifecycle::tests::reactivation_backoff_is_bounded_then_stops ... ok
+test lifecycle::tests::request_during_grace_revokes_exit ... ok
+test lifecycle::tests::zero_tick_is_absorbed ... ok
+test menu_model::tests::click_ignores_disabled_and_out_of_range ... ok
+test menu_model::tests::close_clears_state_and_orphans_in_flight_replies ... ok
+test menu_model::tests::hover_clamps_to_known_rows ... ok
+test menu_model::tests::menu_size_scales_with_longest_label ... ok
+test menu_model::tests::open_requires_matching_generation_and_rows ... ok
+test menu_model::tests::row_at_maps_text_bands_only ... ok
+test menu_model::tests::stale_reply_cannot_open ... ok
+test notify_launch::tests::hint_must_be_a_plain_basename ... ok
+test notify_model::tests::action_pairs_are_bounded_and_validated ... ok
+test notify_model::tests::close_is_owner_checked ... ok
+test notify_model::tests::dismiss_closes_with_reason_two ... ok
+test notify_model::tests::desktop_entry_hint_is_bounded_and_kept ... ok
+test notify_model::tests::expire_zero_never_expires_but_caps_do ... ok
+test notify_launch::tests::quoted_exec_plans_without_a_shell ... ok
+test notify_model::tests::global_cap_evicts_oldest_with_reason_four ... ok
+test notify_launch::tests::spawn_plan_reaps_via_thread ... ok
+test notify_model::tests::expiry_ticks_close_with_reason_one ... ok
+test notify_model::tests::invoke_emits_action_and_closes ... ok
+test notify_model::tests::next_expiry_is_the_soonest_countdown ... ok
+test notify_model::tests::notify_stores_and_ids_increase ... ok
+test notify_model::tests::oversized_text_is_truncated_on_char_boundaries ... ok
+test notify_model::tests::owner_replaces_same_sender_new_id_for_foreign ... ok
+test notify_model::tests::per_sender_flood_cap_drops_without_storing ... ok
+test notify_model::tests::render_notify::action_hit_test_splits_rows_from_dismiss_zone ... ok
+test notify_launch::tests::terminal_and_dbus_entries_are_refused_diagnosably ... ok
+test notify_launch::tests::resolve_picks_the_first_existing_root ... ok
+test notify_model::tests::view_shows_newest_notification ... ok
+test reload::reload_tests::apply_reload_reports_motion_flips_and_bottom_position ... ok
+test reload::reload_tests::apply_reload_swaps_palette_clock_and_geometry_live ... ok
+test reload::reload_tests::startup_degrades_log_stable_tokens ... ok
+test reload::reload_tests::startup_runtime_tokens_and_fields ... ok
+test reload::reload_tests::supported_positions_map_to_their_edges ... ok
+test reload::reload_tests::theme_names_are_stable_tokens ... ok
+test render::clock_tests::clock_text_12h_has_no_leading_zero ... ok
+test notify_model::tests::render_notify::size_grows_with_rows_and_is_bounded ... ok
+test render::clock_tests::clock_text_24h_formats_around_the_day ... ok
+test render::tests::chips_layout_places_between_label_and_clock ... ok
+test render::tests::chips_that_do_not_fit_are_dropped_not_overlaid ... ok
+test render::tests::layout_places_label_left_and_clock_right ... ok
+test render::tests::layout_rejects_panels_that_cannot_fit_both_texts ... ok
+test render::tests::text_width_counts_tracking_between_glyphs ... ok
+test render::tests::tray_chip_at_hits_first_chip_band ... ok
+test render::tests::paint_on_narrow_panels_still_draws_chrome ... ok
+test render::tests::tray_chips_that_do_not_fit_are_dropped ... ok
+test sni_model::tests::chip_falls_back_id_title_name ... ok
+test sni_model::tests::display_patch_reaches_the_right_slot ... ok
+test sni_model::tests::owner_vanish_removes_all_its_paths ... ok
+test sni_model::tests::re_registration_updates_in_place ... ok
+test sni_model::tests::service_parsing_covers_both_dialects ... ok
+test state::tests::first_zero_configure_falls_back_to_output_width ... ok
+test state::tests::nonzero_configure_passes_through ... ok
+test state::tests::zero_height_keeps_previous_height ... ok
+test state::tests::zero_width_keeps_previous_width ... ok
+test tasklist::tests::chip_prefers_app_id_then_title_then_placeholder ... ok
+test tasklist::tests::chip_truncates_with_dash ... ok
+test tasklist::tests::disabled_tokens_are_log_stable ... ok
+test tasklist::tests::output_count_never_goes_negative ... ok
+test tasklist::tests::model_tracks_lifecycle_in_order ... ok
+test tasklist::tests::packed_state_parses_little_endian_u32 ... ok
+test tasklist::tests::state_constants_match_the_protocol ... ok
+test render::tests::menu_paint_renders_rows_hover_band_and_border ... ok
+test tasklist::tests::unknown_ids_are_ignored ... ok
+test tests::gate_blocks_dirty_redraws_while_buffer_is_busy ... ok
+test tests::gate_requires_a_due_reason_and_a_free_buffer ... ok
+test theme::tests::auto_resolves_to_dark_headless_default ... ok
+test theme::tests::dark_keeps_the_m2_harness_colors ... ok
+test theme::tests::light_and_dark_backgrounds_are_distinguishable ... ok
+test theme::tests::light_swaps_background_and_ink ... ok
+test render::tests::paint_respects_the_supplied_palette ... ok
+test notify_model::tests::render_notify::paint_marks_border_and_hover_band ... ok
+test render::clock_tests::clock_zone_ink_is_deterministic_and_format_dependent ... ok
+test render::tests::tray_chips_continue_the_row_in_accent_ink ... ok
+test render::tests::inactive_chip_uses_dim_ink_without_underline ... ok
+test render::tests::paint_fills_background_accent_and_text ... ok
+test render::tests::activated_chip_paints_text_and_accent_underline ... ok
+
+test result: ok. 94 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/bin/m2-cursor.rs (/target/debug/deps/m2_cursor-9f31b79d383b73d3)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/m2-notify-client.rs (/target/debug/deps/m2_notify_client-12a9622f758cd8fa)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/m2-sni-item.rs (/target/debug/deps/m2_sni_item-b1d1439228c08dbf)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/m2-toplevel-client.rs (/target/debug/deps/m2_toplevel_client-9e7e8aac0d793dc6)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/t55-pool-repro.rs (/target/debug/deps/t55_pool_repro-a2ce8308f298208a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/t70-dbus-idle-probe.rs (/target/debug/deps/t70_dbus_idle_probe-52fee01c6efd9575)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/target/debug/deps/m0_prototype-b20bbceaa59574b3)
+
+running 21 tests
+test app_index::tests::applications_roots_follow_basedir_defaults ... ok
+test app_index::tests::fallback_tiles_are_labelled_demo ... ok
+test cli::tests::apps_dir_consumes_the_next_argument ... ok
+test cli::tests::apps_dir_without_value_is_a_usage_error ... ok
+test cli::tests::exit_codes_follow_the_report_contract ... ok
+test app_index::tests::only_show_in_respects_current_desktop ... ok
+test cli::tests::help_and_version_flags_short_and_long ... ok
+test cli::tests::flags_are_parsed_independently ... ok
+test app_index::tests::try_exec_resolves_against_path ... ok
+test cli::tests::help_text_documents_usage_and_license_notice ... ok
+test app_index::tests::terminal_entries_get_hint_preview ... ok
+test app_index::tests::duplicates_resolve_by_root_priority ... ok
+test cli::tests::help_wins_when_combined_with_other_flags ... ok
+test cli::tests::list_apps_flag_parses_alone_and_combined ... ok
+test cli::tests::no_arguments_runs_window_with_defaults ... ok
+test cli::tests::unknown_argument_reports_the_offending_token ... ok
+test app_index::tests::scan_filter_sort_pipeline ... ok
+test cli::tests::version_line_carries_package_version ... ok
+test summary::tests::complete_report_passes_and_shows_versions ... ok
+test summary::tests::fail_report_lists_missing_required_protocols ... ok
+test summary::tests::missing_recommended_protocol_is_degraded ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (/target/debug/deps/m0_prototype-1fc7eba10a6ffbde)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cli.rs (/target/debug/deps/cli-8f61870bd09468dc)
+
+running 8 tests
+test apps_dir_without_value_exits_with_usage_error ... ok
+test unexpected_argument_exits_64_with_hint ... ok
+test list_apps_falls_back_to_demo_tiles_when_index_is_empty ... ok
+test pretty_flag_prints_multiline_json ... ok
+test list_apps_prints_entries_from_override_dir ... ok
+test report_only_offline_emits_fail_json_and_exits_1 ... ok
+test version_flag_exits_zero_and_prints_version_line ... ok
+test help_flag_exits_zero_and_prints_usage ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/main.rs (/target/debug/deps/m0_settings-8ef26cdc3f59a37e)
+
+running 56 tests
+test apply::tests::edits_overwrite_exactly_the_five_fields ... ok
+test apply::tests::a_missing_file_base_is_stamped_to_the_current_schema ... ok
+test apply::tests::refuse_to_overwrite_a_future_schema_version ... ok
+test apply::tests::save_once_base_passes_valid_loads_through ... ok
+test apply::tests::save_failure_tokens_never_echo_content ... ok
+test apply::tests::save_tokens_are_log_stable ... ok
+test input::tests::injector_fires_after_delay_and_respects_sleeps ... ok
+test input::tests::keysyms_map_to_ui_keys ... ok
+test apply::tests::save_once_refuses_future_files_without_touching_them ... ok
+test input::tests::spec_accepts_aliases_and_rejects_garbage ... ok
+test input::tests::spec_parses_keys_and_bare_second_sleeps ... ok
+test messages::tests::every_id_differs_between_en_and_zh ... ok
+test messages::tests::lang_tokens_are_log_stable ... ok
+test messages::tests::m0_lang_env_override_drives_detect_lang ... ok
+test messages::tests::override_values_parse_by_prefix ... ok
+test messages::tests::locale_tags_resolve_through_the_fallback_chain ... ok
+test messages::tests::override_wins_over_the_os_locale ... ok
+test model_tests::a_loaded_out_of_ui_range_height_survives_until_edited ... ok
+test messages::tests::unsupported_and_garbage_tags_do_not_match ... ok
+test model_tests::diag_key_toggles_the_page_with_stable_tokens ... ok
+test model_tests::diag_rows_cap_protocol_entries_at_twelve ... ok
+test model_tests::down_and_tab_move_focus_down_up_wraps ... ok
+test model_tests::enter_cycles_theme_light_dark_auto ... ok
+test model_tests::enter_on_the_height_row_is_a_noop ... ok
+test model_tests::enter_toggles_animations ... ok
+test model_tests::enter_toggles_position_between_top_and_bottom_only ... ok
+test model_tests::from_config_maps_fields_and_degrades_side_positions ... ok
+test model_tests::height_edits_only_apply_on_the_height_row ... ok
+test model_tests::left_right_step_height_by_four_and_clamp ... ok
+test model_tests::quit_row_and_escape_both_quit ... ok
+test model_tests::row_names_are_log_stable ... ok
+test model_tests::rows_are_seven_with_save_before_quit ... ok
+test model_tests::save_row_emits_save_effect_and_flash ... ok
+test model_tests::space_toggles_hour12_with_on_off_tokens ... ok
+test model_tests::tier_tokens_map_probe_statuses ... ok
+test save_once::tests::parser_accepts_the_canned_keys ... ok
+test save_once::tests::parser_rejects_garbage ... ok
+test save_once::tests::sets_overlay_base_and_preserve_untouched_fields ... ok
+test singleton::tests::claim_tokens_are_log_stable ... ok
+test singleton::tests::no_bus_address_degrades_without_touching_the_system ... ok
+test singleton::tests::the_well_known_name_is_the_adr_constant ... ok
+test tests::defaults_and_help ... ok
+test tests::lang_and_delay_flags_parse ... ok
+test tests::inject_spec_validated_at_parse_time ... ok
+test tests::save_once_flags_parse_and_validate ... ok
+test view_tests::flash_is_time_gated_only_when_animations_are_on ... ok
+test view_tests::row_values_are_localized_and_formatted ... ok
+test view_tests::pick_fonts_fills_lower_tiers_only_when_present ... ok
+test view_tests::pick_fonts_walks_nested_dirs_and_ignores_empty_trees ... ok
+test view_tests::pick_fonts_prefers_tiers_and_regular_cuts ... ok
+test singleton::tests::an_unreachable_bus_address_degrades_to_connect_failed ... ok
+test view_tests::pick_fonts_on_system_dirs_when_present ... ok
+test apply::tests::save_then_load_round_trips_the_edits ... ok
+test view_tests::paint_never_panics_on_undersized_buffers_or_empty_stacks ... ok
+test view_tests::layout_places_labels_left_values_right_focus_marked ... ok
+test view_tests::paint_fills_background_draws_ink_and_focus_bar ... ok
+
+test result: ok. 56 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running unittests src/lib.rs (/target/debug/deps/text_core-fad3606a65c0bd78)
+
+running 7 tests
+test tests::system_font_dirs_lists_conventional_paths ... ok
+test tests::missing_char_yields_visible_tofu_box ... ok
+test tests::latin_digits_16px_have_width_and_ink ... ok
+test tests::cjk_settings_renders_dense_glyphs ... ok
+test tests::ttc_collection_contributes_multiple_faces ... ok
+test tests::fallback_chain_fills_cjk_from_secondary ... ok
+test tests::empty_and_whitespace_text_never_panic ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running unittests src/bin/text-ink-audit.rs (/target/debug/deps/text_ink_audit-8819980abdb0d42b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (/target/debug/deps/wayland_probe-4052c3b78175b7c2)
+
+running 15 tests
+test json_tests::live_probe_against_real_compositor ... ignored, requires a running Wayland compositor
+test json_tests::spec_names_match_generated_bindings ... ok
+test tests::dedupe_drops_duplicate_registry_ids_and_sorts_by_name ... ok
+test tests::compositor_family_is_heuristic_with_basis ... ok
+test tests::empty_registry_fails_with_all_required_missing ... ok
+test json_tests::connection_failure_serializes_without_panicking ... ok
+test tests::dedupe_picks_highest_version_and_counts_instances ... ok
+test tests::full_advertisement_is_pass_with_empty_missing_lists ... ok
+test tests::missing_recommended_only_is_degraded ... ok
+test tests::missing_required_protocol_fails_and_is_listed ... ok
+test tests::optional_protocols_never_change_the_verdict ... ok
+test tests::outdated_required_version_fails_like_missing ... ok
+test tests::tier_split_matches_specs ... ok
+test json_tests::json_compact_is_single_line_and_pretty_is_multiline ... ok
+test json_tests::json_report_has_stable_key_fields ... ok
+
+test result: ok. 14 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (/target/debug/deps/wayland_probe-4df4cfe50b64782f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/fake_compositor.rs (/target/debug/deps/fake_compositor-d88d1958220f51f5)
+
+running 2 tests
+test collect_globals_maps_backend_failure_to_registry_error ... ok
+test wire_roundtrip_against_fake_compositor ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests config_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests desktop_entry
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests launch_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests m0_prototype
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests text_core
+
+running 1 test
+test crates/text-core/src/lib.rs - (line 37) ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+   Doc-tests wayland_probe
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

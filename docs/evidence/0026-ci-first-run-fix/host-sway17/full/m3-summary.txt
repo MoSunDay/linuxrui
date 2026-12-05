@@ -1,0 +1,5 @@
+state=light verdict=pass token=yes alive=yes reload=n/a light_px=23828,dark_px=0,accent_px=640,light_px=True,no_dark_strip=True,accent_row=True
+state=corrupt verdict=pass token=yes alive=yes reload=n/a dark_px=23826,light_px=0,dark_px=True,no_light_strip=True
+state=future verdict=pass token=yes alive=yes reload=n/a dark_px=23814,light_px=0,dark_px=True,no_light_strip=True readonly=ok
+state=clock12 verdict=pass token=yes alive=yes reload=n/a dark_px=23918,light_px=0,clock_ink=312,dark_px=True,no_light_strip=True,clock_ink=True
+state=live-theme verdict=pass token=yes alive=yes reload=yes light_px=23818,dark_px=0,accent_px=640,light_px=True,no_dark_strip=True,accent_row=True

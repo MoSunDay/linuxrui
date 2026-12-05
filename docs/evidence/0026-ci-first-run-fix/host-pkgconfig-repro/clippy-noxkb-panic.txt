@@ -1,0 +1,42 @@
+# host repro 1: clippy with xkbcommon.pc hidden (PKG_CONFIG_LIBDIR=/tmp/pc-noxkb), 2026-12-05
+# cmd: CARGO_TARGET_DIR=/data/caches/ci-repro/pcfail/target cargo clippy --workspace --all-targets --locked --offline --config source.vendored-sources.directory=/data/caches/vendor-m4 -- -D warnings
+   Compiling simd-adler32 v0.3.10
+   Compiling icu_decimal_data v2.4.0
+   Compiling litemap v0.8.3
+error: failed to run custom build command for `smithay-client-toolkit v0.19.2`
+
+Caused by:
+  process didn't exit successfully: `/data/caches/ci-repro/pcfail/target/debug/build/smithay-client-toolkit-567479f1f435b1b4/build-script-build` (exit status: 101)
+  --- stdout
+  cargo:rerun-if-env-changed=XKBCOMMON_NO_PKG_CONFIG
+  cargo:rerun-if-env-changed=PKG_CONFIG_x86_64-unknown-linux-gnu
+  cargo:rerun-if-env-changed=PKG_CONFIG_x86_64_unknown_linux_gnu
+  cargo:rerun-if-env-changed=HOST_PKG_CONFIG
+  cargo:rerun-if-env-changed=PKG_CONFIG
+  cargo:rerun-if-env-changed=XKBCOMMON_STATIC
+  cargo:rerun-if-env-changed=XKBCOMMON_DYNAMIC
+  cargo:rerun-if-env-changed=PKG_CONFIG_ALL_STATIC
+  cargo:rerun-if-env-changed=PKG_CONFIG_ALL_DYNAMIC
+  cargo:rerun-if-env-changed=PKG_CONFIG_PATH_x86_64-unknown-linux-gnu
+  cargo:rerun-if-env-changed=PKG_CONFIG_PATH_x86_64_unknown_linux_gnu
+  cargo:rerun-if-env-changed=HOST_PKG_CONFIG_PATH
+  cargo:rerun-if-env-changed=PKG_CONFIG_PATH
+  cargo:rerun-if-env-changed=PKG_CONFIG_LIBDIR_x86_64-unknown-linux-gnu
+  cargo:rerun-if-env-changed=PKG_CONFIG_LIBDIR_x86_64_unknown_linux_gnu
+  cargo:rerun-if-env-changed=HOST_PKG_CONFIG_LIBDIR
+  cargo:rerun-if-env-changed=PKG_CONFIG_LIBDIR
+  cargo:rerun-if-env-changed=PKG_CONFIG_SYSROOT_DIR_x86_64-unknown-linux-gnu
+  cargo:rerun-if-env-changed=PKG_CONFIG_SYSROOT_DIR_x86_64_unknown_linux_gnu
+  cargo:rerun-if-env-changed=HOST_PKG_CONFIG_SYSROOT_DIR
+  cargo:rerun-if-env-changed=PKG_CONFIG_SYSROOT_DIR
+
+  --- stderr
+
+  thread 'main' (1589233) panicked at /data/caches/vendor-m4/smithay-client-toolkit-0.19.2/build.rs:3:49:
+  called `Result::unwrap()` on an `Err` value: "\npkg-config exited with status code 1\n> PKG_CONFIG_LIBDIR=/tmp/pc-noxkb PKG_CONFIG_ALLOW_SYSTEM_LIBS=1 PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1 pkg-config --libs --cflags xkbcommon\n\npkg-config output:\n  Package xkbcommon was not found in the pkg-config search path.\n  Perhaps you should add the directory containing `xkbcommon.pc'\n  to the PKG_CONFIG_PATH environment variable\n  No package 'xkbcommon' found\n\nThe system library `xkbcommon` required by crate `smithay-client-toolkit` was not found.\nThe file `xkbcommon.pc` needs to be installed and the PKG_CONFIG_PATH environment variable must contain its parent directory.\nThe PKG_CONFIG_PATH environment variable is not set.\n\nHINT: if you have installed the library, try setting PKG_CONFIG_PATH to the directory containing `xkbcommon.pc`.\n"
+  note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+warning: build failed, waiting for other jobs to finish...
+
+real	0m5.126s
+user	0m14.139s
+sys	0m2.002s

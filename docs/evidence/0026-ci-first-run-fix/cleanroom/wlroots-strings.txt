@@ -1,0 +1,19 @@
+# wlroots 'surface destroyed before role object' check — presence per library (captured 2026-12-05T23:23:36+08:00)
+## clean room image ci-repro-snap:b0 (ubuntu 24.04.5 LTS)
+/usr/lib/x86_64-linux-gnu/libwlroots.so.12
+libwlroots12t64 0.17.1-2.1build1
+sway 1.9-1build2
+9391:xdg_wm_base was destroyed before children
+9394:Cannot reassign role %s to xdg_surface@%u, role object still exists
+9411:surface was destroyed before its role object
+9421:Cannot reassign role %s to wl_surface@%u, role object still exists
+9441:xdg_surface must have a role object
+9678:xdg_toplevel destroyed before xdg_toplevel_decoration
+## host (Debian 12)
+/usr/lib/x86_64-linux-gnu/libwlroots.so.10
+libwlroots10 0.15.1-2
+sway 1.7-1
+6332:xdg_wm_base was destroyed before children
+6351:[%s:%d] Tried to destroy an xdg_surface before its role object
+6767:Cannot reassign role %s to wl_surface@%u,role object still exists
+(host libwlroots.so.10 has no 'surface was destroyed before its role object' string: the check does not exist in wlroots 0.15.1)

@@ -1,0 +1,1 @@
+FAIL: no A_S3_SHOT

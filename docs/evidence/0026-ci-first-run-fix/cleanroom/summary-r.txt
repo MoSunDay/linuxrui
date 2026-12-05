@@ -1,0 +1,10 @@
+STEP R0-apt-bc EXIT=0 5s
+STEP R1-fmt EXIT=0 1s
+STEP R2-clippy EXIT=0 0s
+STEP R3-test EXIT=0 2s
+TEST_TOTAL passed=378 failed=0
+STEP R4-build-bins EXIT=0 1s
+STEP R5-harness EXIT=0 231s
+STEP R6-build-rel EXIT=0 0s
+STEP R7-ldd EXIT=0 0s
+RUN-DONE 23:34:54

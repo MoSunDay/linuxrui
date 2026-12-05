@@ -1,0 +1,19 @@
+wayland-1
+/work/scripts/sway-headless-launcher.sh: line 167: bc: command not found
+/work/scripts/sway-headless-launcher.sh: line 168: bc: command not found
+/work/scripts/sway-headless-launcher.sh: line 168: [: : integer expression expected
+/work/scripts/sway-headless-launcher.sh: line 167: bc: command not found
+/work/scripts/sway-headless-launcher.sh: line 168: bc: command not found
+/work/scripts/sway-headless-launcher.sh: line 168: [: : integer expression expected
+/work/scripts/sway-headless-launcher.sh: line 198: bc: command not found
+/work/scripts/sway-headless-launcher.sh: line 199: bc: command not found
+/work/scripts/sway-headless-launcher.sh: line 199: [: : integer expression expected
+/work/scripts/sway-headless-launcher.sh: line 198: bc: command not found
+/work/scripts/sway-headless-launcher.sh: line 199: bc: command not found
+/work/scripts/sway-headless-launcher.sh: line 199: [: : integer expression expected
+/work/scripts/sway-headless-launcher.sh: line 227: bc: command not found
+/work/scripts/sway-headless-launcher.sh: line 228: bc: command not found
+/work/scripts/sway-headless-launcher.sh: line 228: [: : integer expression expected
+/work/scripts/sway-headless-launcher.sh: line 227: bc: command not found
+/work/scripts/sway-headless-launcher.sh: line 228: bc: command not found
+/work/scripts/sway-headless-launcher.sh: line 228: [: : integer expression expected

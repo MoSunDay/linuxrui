@@ -1,0 +1,14 @@
+STEP A0-apt-baseline EXIT=0 99s
+STEP A1-fmt EXIT=0 1s
+STEP A2-clippy EXIT=101 8s
+STEP A3-build-rel EXIT=101 17s
+STEP B0-apt EXIT=0 281s
+STEP B1-fmt EXIT=0 0s
+STEP B2-clippy EXIT=0 43s
+STEP B3-test EXIT=0 57s
+TEST_TOTAL passed=378 failed=0
+STEP B4-build-bins EXIT=0 19s
+STEP B5-harness EXIT=2
+STEP B6-build-rel EXIT=0 306s
+STEP B7-ldd EXIT=0 0s
+STEP B5-harness(rerun) EXIT=1 0s

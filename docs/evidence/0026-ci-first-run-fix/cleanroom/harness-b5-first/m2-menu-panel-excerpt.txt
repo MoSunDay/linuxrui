@@ -1,0 +1,17 @@
+# head -12 and tail -3 of m2-menu/panel.log (33829 lines; the Protocol error line repeats 33818 times until the next clock repaint fails the flush and the panel exits)
+m0-panel: CONFIG_FALLBACK kind=missing
+m0-panel: REDUCED_MOTION=off
+m0-panel: TASKLIST_OK n=0
+m0-panel: NOTIFYD_OK name=org.freedesktop.Notifications
+m0-panel: SNI_WATCHER_OK name=org.kde.StatusNotifierWatcher host=self
+m0-panel: SNI_ITEM_ADDED n=1
+m0-panel: SNI_ITEM_DISPLAY id=MOCKT
+m0-panel: MENU_OPENED n=3
+[destroyed object]: error 4: surface was destroyed before its role object
+Protocol error 4 on object @0
+Protocol error 4 on object @0
+Protocol error 4 on object @0
+...
+Protocol error 4 on object @0
+Protocol error 4 on object @0
+m0-panel: flush after commit failed: Protocol error 4 on object @0

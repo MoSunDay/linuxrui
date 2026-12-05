@@ -1,0 +1,63 @@
+# GitHub REST API (unauthenticated) — fetched 2026-12-05T15:11:50Z
+# repo MoSunDay/linuxrui run 45825139054 (run #8, head_sha 71117ed)
+RUN id=45825139054
+RUN run_number=8
+RUN run_attempt=1
+RUN status=completed
+RUN conclusion=failure
+RUN head_sha=71117eddb56f57d33736c041fa1a8309fce1cfe1
+RUN head_branch=main
+RUN event=push
+RUN created_at=2026-11-26T13:01:36Z
+RUN updated_at=2026-11-26T13:06:08Z
+RUN run_started_at=2026-11-26T13:01:36Z
+RUN html_url=https://github.com/MoSunDay/linuxrui/actions/runs/45825139054
+JOB 139927239797 'test' status=completed conclusion=failure started=2026-11-26T13:01:38Z completed=2026-11-26T13:02:12Z runner=GitHub Actions 1000005916
+   [ 1] completed success  Set up job
+   [ 2] completed success  Run actions/checkout@v4
+   [ 3] completed success  Run dtolnay/rust-toolchain@stable
+   [ 4] completed success  Run Swatinem/rust-cache@v2
+   [ 5] completed success  Run cargo fmt --all --check
+   [ 6] completed failure  Run cargo clippy --workspace --all-targets --locked -- -D warnings
+   [ 7] completed skipped  Run cargo test --workspace --locked
+   [ 8] completed skipped  headless harness groups
+   [15] completed skipped  Post Run Swatinem/rust-cache@v2
+   [16] completed success  Post Run actions/checkout@v4
+   [17] completed success  Complete job
+JOB 139927240401 'supply-chain' status=completed conclusion=success started=2026-11-26T13:01:39Z completed=2026-11-26T13:06:08Z runner=GitHub Actions 1000005917
+   [ 1] completed success  Set up job
+   [ 2] completed success  Run actions/checkout@v4
+   [ 3] completed success  Run dtolnay/rust-toolchain@stable
+   [ 4] completed success  cargo tree record (§10.2)
+   [ 5] completed success  cargo audit (RustSec, policy .cargo/audit.toml)
+   [ 6] completed success  cargo deny (licenses/bans/sources, policy deny.toml)
+   [ 7] completed success  secrets scan (gitleaks, full history)
+   [14] completed success  Post Run actions/checkout@v4
+   [15] completed success  Complete job
+JOB 139927240468 'no-x11-client' status=completed conclusion=failure started=2026-11-26T13:01:39Z completed=2026-11-26T13:02:59Z runner=GitHub Actions 1000005918
+   [ 1] completed success  Set up job
+   [ 2] completed success  Run actions/checkout@v4
+   [ 3] completed success  Run dtolnay/rust-toolchain@stable
+   [ 4] completed success  Run Swatinem/rust-cache@v2
+   [ 5] completed failure  Run cargo build --workspace --release --locked --bins
+   [ 6] completed skipped  ldd every release binary
+   [11] completed skipped  Post Run Swatinem/rust-cache@v2
+   [12] completed success  Post Run actions/checkout@v4
+   [13] completed success  Complete job
+=== annotations job 139927239797: 2
+- warning .github 2 :: Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+- failure .github 594 :: Process completed with exit code 101.
+=== annotations job 139927240401: 1
+- warning .github 2 :: Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+=== annotations job 139927240468: 2
+- warning .github 2 :: Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+- failure .github 631 :: Process completed with exit code 101.
+# all runs on the repo:
+RUNS id=45825139054 #8 ci sha=71117ed status=completed conclusion=failure created=2026-11-26T13:01:36Z event=push
+RUNS id=44114843460 #7 CI sha=75aa146 status=completed conclusion=success created=2026-11-17T15:29:06Z event=push
+RUNS id=44108051666 #6 CI sha=d478297 status=completed conclusion=success created=2026-11-17T14:53:20Z event=push
+RUNS id=44104184736 #5 CI sha=0c08a99 status=completed conclusion=success created=2026-11-17T14:32:14Z event=push
+RUNS id=44102878449 #4 CI sha=e5d5f5b status=completed conclusion=success created=2026-11-17T14:25:06Z event=push
+RUNS id=43888975851 #3 CI sha=84f7279 status=completed conclusion=success created=2026-11-16T14:44:50Z event=push
+RUNS id=43887799900 #2 CI sha=632ddf5 status=completed conclusion=success created=2026-11-16T14:38:10Z event=push
+RUNS id=43887054431 #1 CI sha=99570f2 status=completed conclusion=failure created=2026-11-16T14:33:58Z event=push

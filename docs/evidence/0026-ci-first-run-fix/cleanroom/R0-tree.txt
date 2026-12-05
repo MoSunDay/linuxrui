@@ -1,0 +1,4 @@
+date=2026-12-05T23:30:54+00:00
+sway version 1.9
+a1d7f526ccaae3b651b2ccfa65d8d6c4056780a81875a1eff1cc992b21013d01  /work/crates/m0-panel/src/popup.rs
+explicit surface.destroy() calls in popup.rs: 0

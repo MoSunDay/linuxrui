@@ -1,0 +1,7 @@
+== ldd target/release/m0-launcher
+ldd: target/release/m0-launcher: No such file or directory
+== ldd target/release/m0-panel
+ldd: target/release/m0-panel: No such file or directory
+== ldd target/release/m0-settings
+ldd: target/release/m0-settings: No such file or directory
+LDD_GATE=PASS (no X11 client libs)

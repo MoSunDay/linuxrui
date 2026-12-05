@@ -1,0 +1,17 @@
+HEAD=71117ed dirty=14 sway=sway version 1.7 2026-12-05T23:24:10+08:00
+STEP harness(11 groups, as m0run) EXIT=0 195s
+run EXIT=0
+panel EXIT=0
+m2-tasklist EXIT=0
+m2-sni EXIT=0
+m2-menu EXIT=0
+m2-notify EXIT=0
+launcher EXIT=0
+m3 EXIT=0
+fault-matrix EXIT=0
+t53-ink EXIT=0
+t54 EXIT=0
+HARNESS PASS: 11/11 groups (23:27:25)
+LEFTOVER m0run procs:
+    PID     ELAPSED COMMAND
+HOST-FULL-DONE 23:27:25

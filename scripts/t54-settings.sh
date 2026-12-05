@@ -23,7 +23,8 @@
 # usage: scripts/t54-settings.sh <binary> <outdir> [stage]
 #   stage ∈ {singleton,keys,i18n,save,all} (default all)
 # Requires sway, swaymsg, grim, python3 with PIL; root runs everything
-# as the unprivileged m0run user.
+# as the unprivileged m0run user, an unprivileged CI runner as itself
+# (headless-session.sh convention; only hs_kill_tree is sourced from it).
 set -euo pipefail
 
 BIN=${1:?usage: t54-settings.sh <binary> <outdir> [singleton|keys|i18n|save|all]}
@@ -34,6 +35,8 @@ mkdir -p "$OUTDIR"
 OUTDIR=$(readlink -f "$OUTDIR")
 
 [ -x "$BIN" ] || { echo "missing binary $BIN" >&2; exit 1; }
+# shellcheck source=scripts/headless-session.sh
+. "$(dirname "$(readlink -f "$0")")/headless-session.sh"
 
 RESULTS=()
 
@@ -55,13 +58,16 @@ CFG
   if [ "$(id -u)" -eq 0 ]; then
     id m0run >/dev/null 2>&1 || useradd -m -s /usr/sbin/nologin m0run
     chown -R m0run:m0run "$RUN" "$OUTDIR"
+    RU=(runuser -u m0run --)
+  else
+    RU=() # unprivileged already (CI runner): same session env, current user
   fi
   XDG="$RUN/xdg"
   SOCK="$XDG/sway-ipc.sock"
   WL_SOCK=""
   DBUS_ADDR=""
   as_user() {
-    runuser -u m0run -- env \
+    "${RU[@]}" env \
       XDG_RUNTIME_DIR="$XDG" \
       WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
       SWAYSOCK="$SOCK" WAYLAND_DISPLAY="$WL_SOCK" \
@@ -71,7 +77,7 @@ CFG
   # Like as_user but with the session bus variable unset entirely (the
   # no-session-bus degrade probe must not see the real bus).
   as_user_nodbus() {
-    runuser -u m0run -- env -u DBUS_SESSION_BUS_ADDRESS \
+    "${RU[@]}" env -u DBUS_SESSION_BUS_ADDRESS \
       XDG_RUNTIME_DIR="$XDG" \
       WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
       SWAYSOCK="$SOCK" WAYLAND_DISPLAY="$WL_SOCK" \
@@ -91,8 +97,10 @@ CFG
 }
 
 teardown_session() {
-  [ -n "${SWAY_PID:-}" ] && kill "$SWAY_PID" 2>/dev/null || true
-  [ -n "${BUS_PID:-}" ] && kill "$BUS_PID" 2>/dev/null || true
+  # Tree kill: the bus wrapper's dbus-daemon and `sleep 600` must not
+  # outlive the stage (see hs_kill_tree).
+  [ -n "${SWAY_PID:-}" ] && hs_kill_tree "$SWAY_PID" || true
+  [ -n "${BUS_PID:-}" ] && hs_kill_tree "$BUS_PID" || true
   if [ "$(id -u)" -eq 0 ]; then
     pkill -9 -u m0run -f 'm0-settings' 2>/dev/null || true
     pkill -9 -u m0run sway 2>/dev/null || true
@@ -144,9 +152,9 @@ wait_exit() { # wait_exit <pid> <seconds>
     fi
     sleep 0.25
   done
-  kill "$pid" 2>/dev/null || true
+  hs_kill_tree "$pid"
   sleep 0.5
-  kill -9 "$pid" 2>/dev/null || true
+  hs_kill_tree "$pid" KILL
   wait "$pid" 2>/dev/null || true
   WAIT_RC=-1
   return 1
@@ -160,8 +168,8 @@ stage_singleton() {
   # Owner: stays alive (no injection), maps its window.
   as_user "$RUN/m0-settings" >"$log" 2>&1 &
   local owner=$!
-  wait_token "SETTINGS_SINGLETON_OWNER" "$log" || { kill "$owner"; record "$name" fail "owner never claimed"; return; }
-  wait_token "SETTINGS_READY" "$log" || { kill "$owner"; record "$name" fail "owner never mapped"; return; }
+  wait_token "SETTINGS_SINGLETON_OWNER" "$log" || { hs_kill_tree "$owner"; record "$name" fail "owner never claimed"; return; }
+  wait_token "SETTINGS_READY" "$log" || { hs_kill_tree "$owner"; record "$name" fail "owner never mapped"; return; }
   # Challenger: must exit 0 by itself (bounded: a broken singleton that
   # opens a second window would otherwise hang the stage), owner untouched.
   local log2="$OUTDIR/$name-second.log" second_rc=0
@@ -180,8 +188,8 @@ stage_singleton() {
   local ok3
   if wait_token "SETTINGS_SINGLETON_DEGRADED name=org.m0.Settings reason=no-session-bus" "$log3" 40 \
      && wait_token "SETTINGS_READY" "$log3"; then ok3=yes; else ok3="no degrade/map"; fi
-  kill "$probe" 2>/dev/null || true
-  kill "$owner" 2>/dev/null || true
+  hs_kill_tree "$probe"
+  hs_kill_tree "$owner"
   wait "$owner" 2>/dev/null || true
   teardown_session
   if [ "$ok" = yes ] && [ "$ok3" = yes ]; then
@@ -322,7 +330,7 @@ position = "top"
 height_px = 60
 modules = ["clock"]
 TOML
-  chown -R m0run:m0run "$RUN"
+  [ "$(id -u)" -eq 0 ] && chown -R m0run:m0run "$RUN" || true
   # Enter (theme light->dark), 5x Down (Save row), Enter, Escape.
   XDG_CONFIG_HOME="$cfg_home" M0_LANG=en as_user "$RUN/m0-settings" \
     --inject-keys "Enter,Down,Down,Down,Down,Down,Enter,Escape" >"$log" 2>&1 &

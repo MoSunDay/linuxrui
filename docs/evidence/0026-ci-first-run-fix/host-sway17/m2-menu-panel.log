@@ -1,0 +1,12 @@
+m0-panel: CONFIG_FALLBACK kind=missing
+m0-panel: REDUCED_MOTION=off
+m0-panel: TASKLIST_OK n=0
+m0-panel: NOTIFYD_OK name=org.freedesktop.Notifications
+m0-panel: SNI_WATCHER_OK name=org.kde.StatusNotifierWatcher host=self
+m0-panel: SNI_ITEM_ADDED n=1
+m0-panel: SNI_ITEM_DISPLAY id=MOCKT
+m0-panel: MENU_OPENED n=3
+m0-panel: MENU_ACTIVATED id=20
+Io error: Broken pipe (os error 32)
+m0-panel: LIFECYCLE exit=disconnected
+m0-panel: dispatch failed: other error during loop operation

@@ -1,0 +1,11 @@
+BUS_PID=11
+    PID    PPID    PGID     SID STAT COMMAND
+     11       8       8       8 S    dbus-run-session -- bash -c printf %s "$DBUS_SESSION_BUS_ADDRESS" > /tmp/leak.8/dbus.addr; sleep 600 _
+     13      11       8       8 S    dbus-daemon --nofork --print-address 4 --session
+     14      11       8       8 S    sleep 600
+child matching sleep 600=14
+    PID    PPID    PGID     SID STAT COMMAND
+     14      11       8       8 S    sleep 600
+--- after kill TERM ---
+     13       1       8       8 S    dbus-daemon --nofork --print-address 4 --session
+     14       1       8       8 S    sleep 600

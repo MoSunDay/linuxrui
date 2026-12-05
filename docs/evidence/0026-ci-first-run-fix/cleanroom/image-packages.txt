@@ -1,0 +1,35 @@
+# ci-repro-snap:b0 — image state captured 2026-12-05 (UTC 2026-12-05T15:21:50Z) after Phase B/C; read-only query container
+## os-release
+PRETTY_NAME="Ubuntu 24.04.5 LTS"
+VERSION_ID="24.04"
+## sway --version
+sway version 1.9
+## libwlroots sonames
+/usr/lib/x86_64-linux-gnu/libwlroots.so.12
+## dpkg (install ok installed)
+dbus 1.14.10-4ubuntu4.1
+dbus-bin 1.14.10-4ubuntu4.1
+dbus-daemon 1.14.10-4ubuntu4.1
+dbus-session-bus-common 1.14.10-4ubuntu4.1
+dbus-system-bus-common 1.14.10-4ubuntu4.1
+dbus-user-session 1.14.10-4ubuntu4.1
+fonts-noto-cjk 1:20230817+repack1-3
+gcc 4:13.2.0-7ubuntu1
+grim 1.4.0+ds-2build2
+libc6-dev 2.39-0ubuntu8.12
+libfontconfig-dev 2.15.0-1.1ubuntu2
+libfontconfig1 2.15.0-1.1ubuntu2
+libfontconfig1-dev 2.15.0-1.1ubuntu2
+libwlroots12t64 0.17.1-2.1build1
+libxkbcommon-dev 1.6.0-1build1
+libxkbcommon0 1.6.0-1build1
+pkg-config 1.8.1-2build1
+python3-pil 10.2.0-1ubuntu1.5
+sway 1.9-1build2
+sway-backgrounds 1.9-1build2
+swaybg 1.2.0-2build2
+## pkg-config files
+/usr/lib/x86_64-linux-gnu/pkgconfig/fontconfig.pc
+/usr/lib/x86_64-linux-gnu/pkgconfig/xkbcommon.pc
+## runner user
+uid=1001(runner) gid=1001(runner) groups=1001(runner)

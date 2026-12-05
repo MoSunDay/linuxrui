@@ -1,0 +1,7 @@
+== ldd /target/release/m0-launcher
+== ldd /target/release/m0-panel
+== ldd /target/release/m0-settings
+LDD_GATE=PASS (no X11 client libs)
+POSITIVE EXIT=0 (ci.yml ldd step logic incl. test -x, set -e)
+== ldd /target/release/m0-does-not-exist
+NEGATIVE EXIT=1 (missing binary with test -x; expected non-zero, no PASS line)

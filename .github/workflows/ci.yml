@@ -4,6 +4,16 @@
 # are driven by scripts/m4/ on the maintainer harness (see
 # deploy/README.md and docs/verification/) — a container is NOT a
 # substitute for the real-session human gates (§10.2).
+#
+# System packages must be installed BEFORE any cargo build/clippy/test step:
+# smithay-client-toolkit's build.rs pkg-config-probes xkbcommon.pc
+# (libxkbcommon-dev) and Slint's yeslogic-fontconfig-sys probes fontconfig.pc
+# (libfontconfig1-dev); the runner image ships neither (first remote run #8 on
+# 71117ed, 2026-11-26, failed exactly there in `test` and `no-x11-client`).
+# The headless harness groups go through scripts/ci-harness.sh, which owns the
+# per-script argument lists (a bare `bash scripts/sway-headless-*.sh` aborts on
+# `${1:?usage}`). The ldd gate checks the binary exists first: `ldd missing |
+# tee` prints the error but exits 0, which would make the gate a vacuous PASS.
 name: ci
 on:
   push:
@@ -24,16 +34,18 @@ jobs:
           toolchain: "1.97.1"
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      - name: system packages (pkg-config build deps + headless harness)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq \
+            libxkbcommon-dev libfontconfig1-dev \
+            sway grim python3-pil dbus bc fonts-noto-cjk
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
-      - name: headless harness groups
+      - name: headless harness groups (T6.3, 11 groups via scripts/ci-harness.sh)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq \
-            libxkbcommon-dev libfontconfig1-dev clang
-          for s in scripts/sway-headless-*.sh; do
-            echo "== $s"; bash "$s"
-          done
+          cargo build --workspace --locked --bins
+          bash scripts/ci-harness.sh target/debug target/ci-harness
 
   supply-chain:
     runs-on: ubuntu-24.04
@@ -75,13 +87,17 @@ jobs:
         with:
           toolchain: "1.97.1"
       - uses: Swatinem/rust-cache@v2
+      - name: system packages (pkg-config build deps)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq \
+            libxkbcommon-dev libfontconfig1-dev
       - run: cargo build --workspace --release --locked --bins
       - name: ldd every release binary
         run: |
           set -e
           for b in target/release/m0-launcher target/release/m0-panel \
                    target/release/m0-settings; do
-            echo "== ldd $b"; ldd "$b" | tee ldd.txt
+            echo "== ldd $b"; test -x "$b"; ldd "$b" | tee ldd.txt
             if grep -E 'libX11|libxcb|libXext|libXrender|libXfixes' ldd.txt; then
               echo "X11 client library leaked into $b" >&2; exit 1
             fi

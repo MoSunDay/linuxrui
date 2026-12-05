@@ -1,0 +1,5 @@
+   Compiling m0-panel v0.1.0 (/data2/linuxrui/crates/m0-panel)
+   Compiling text-core v0.1.0 (/data2/linuxrui/crates/text-core)
+   Compiling m0-settings v0.1.0 (/data2/linuxrui/crates/m0-settings)
+   Compiling m0-launcher v0.1.0 (/data2/linuxrui/crates/m0-launcher)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.33s

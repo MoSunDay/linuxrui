@@ -1,7 +1,8 @@
 # 2026-11-25 T7 M4.1 收口：D1 route A 落地 + fmt 基线清零 + 固定 VM suite 4（逐包构建）+ 打包/SBOM 重跑，tag v1.3.0-m4 仍暂扣
 
 - Commit: 本文件所在 T7 收尾批（文档/证据/脚本），与 `t70-d1-route-a-panel-dbus-runtime.md`
-  的代码同属一个工作树；fmt-only 提交（暂存区，独立）与 route A 代码提交**均待批准**。
+  的代码同属一个工作树；fmt-only 提交 `3c30dc5` 与 route A 代码提交 `71117ed`
+  （2026-11-26 提交并推送，origin/main = `71117ed`）。
   基线 HEAD `7ec05fc`（T6.9）；lock 对照基线 `d9dca20`
 - Scope: `docs/evidence/0025-t70-m4-closeout/**`（新：README、measure/、idle/、
   idle12h/、gates/、build/、packaging/）、`docs/verification/2026-11-25-t70-m4-closeout.md`
@@ -90,5 +91,11 @@
   `systemd-run --unit=… --collect` 轮询，脚本内部自行 `exec > log`。
 - idle 测量窗口内不要 ssh 进 VM（场景 B 的 4 次 sshd 唤醒即观测轮询带入，已计入
   「外部」）；场景 A 复测全程未轮询。VM 时钟 UTC，证据时间戳比宿主早 8 h。
-- 发布者待决：fmt-only 与 route A 两个 commit 的批准、push/远端 CI、人工 gate、
-  rpm 原生 vs deb-only、默认时钟 a/b/c。
+- 发布者待决（2026-12-05 更新）：commit 批准与 push 已完成（`3c30dc5`、
+  `71117ed`）；远端 Actions 首跑 run #8 **FAIL**（ci.yml 系统包在 clippy 之后安装、
+  harness 无参调用）；修复批 = ci.yml + `scripts/ci-harness.sh` + harness 可移植性
+  修正 + 其在净室 sway 1.9 上暴露的 panel 弹层销毁顺序缺陷修复（evidence 0025
+  `host-harness/` 11 组全绿所在的 sway 1.7 环境查不出；候选包不含该修复，发布
+  前须重建），整批待提交推送复跑，见
+  `features/changelog/2026-12-05/ci-first-run-fix.md`；人工 gate、rpm 原生 vs
+  deb-only、默认时钟 a/b/c 仍待决。

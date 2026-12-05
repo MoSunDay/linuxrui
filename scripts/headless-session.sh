@@ -9,7 +9,7 @@
 #   as_user() { hs_as_user "$@"; }    # thin alias for the harness body
 #   trap hs_stop EXIT                 # idempotent teardown
 #   hs_start "$OUTDIR/sway.log"       # sway up; then WL_SOCK=$HS_WL_SOCK
-#   hs_register_pids "$APP_PID"       # hs_stop kills these (best effort)
+#   hs_register_pids "$APP_PID"       # hs_stop kills these + their children
 #   hs_register_comms "pa$$"          # hs_stop pkill -u <user> -x these
 #   hs_shot out.png                   # grim -o HEADLESS-1
 #
@@ -160,11 +160,23 @@ hs_register_comms() { # hs_register_comms <comm...> — hs_stop will pkill -x th
   return 0
 }
 
+hs_kill_tree() { # hs_kill_tree <pid> [signal=TERM] — signal a pid and every descendant, leaves first
+  # A plain `kill $BUS_PID` on `dbus-run-session -- bash -c '...; sleep 600'`
+  # orphans the dbus-daemon and the sleep (reparented to init, never reaped
+  # by a later pkill in the unprivileged path); walking /proc's ppid links
+  # reaches them whatever runuser/env/exec did to the process tree.
+  local pid=$1 sig=${2:-TERM} c
+  for c in $(pgrep -P "$pid" 2>/dev/null); do
+    hs_kill_tree "$c" "$sig"
+  done
+  kill -s "$sig" "$pid" 2>/dev/null || true
+}
+
 hs_stop() { # hs_stop — idempotent teardown: kills, swaymsg exit, rm -rf run dir
   local p c
   # shellcheck disable=SC2086  # HS_PIDS/HS_COMMS are deliberate word lists
   for p in $HS_PIDS; do
-    kill "$p" 2>/dev/null || true
+    hs_kill_tree "$p"
   done
   # shellcheck disable=SC2086
   for c in $HS_COMMS; do

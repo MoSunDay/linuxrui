@@ -1,0 +1,23 @@
+=== run 23:24:10
+run EXIT=0
+=== panel 23:24:13
+panel EXIT=0
+=== m2-tasklist 23:24:19
+m2-tasklist EXIT=0
+=== m2-sni 23:24:30
+m2-sni EXIT=0
+=== m2-menu 23:24:38
+m2-menu EXIT=0
+=== m2-notify 23:24:50
+m2-notify EXIT=0
+=== launcher 23:25:58
+launcher EXIT=0
+=== m3 23:26:39
+m3 EXIT=0
+=== fault-matrix 23:27:07
+fault-matrix EXIT=0
+=== t53-ink 23:27:08
+t53-ink EXIT=0
+=== t54 23:27:08
+t54 EXIT=0
+HARNESS PASS: 11/11 groups (23:27:25)

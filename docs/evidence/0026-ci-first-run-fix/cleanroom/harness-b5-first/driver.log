@@ -1,0 +1,13 @@
+=== run 14:49:20
+run EXIT=0
+=== panel 14:49:22
+panel EXIT=0
+=== m2-tasklist 14:49:28
+m2-tasklist EXIT=0
+=== m2-sni 14:49:40
+m2-sni EXIT=0
+=== m2-menu 14:49:47
+m2-menu EXIT=2
+=== m2-notify 14:50:00
+m2-notify EXIT=2
+=== launcher 14:50:18

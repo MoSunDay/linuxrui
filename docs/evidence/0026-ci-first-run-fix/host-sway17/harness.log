@@ -1,0 +1,7 @@
+=== m2-menu 23:15:21
+m2-menu EXIT=0
+=== m2-notify 23:16:53
+m2-notify EXIT=0
+=== panel 23:18:02
+panel EXIT=0
+HARNESS PASS: 3/3 groups (23:18:07)

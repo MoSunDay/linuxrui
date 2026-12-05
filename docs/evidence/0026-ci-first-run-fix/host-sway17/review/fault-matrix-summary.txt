@@ -1,0 +1,4 @@
+stage=concurrent verdict=pass writers=8 ok=8 err=0 schema=2 theme=light tmp_debris=0
+stage=enospc verdict=skip reason=no-mount-privilege mount=failed
+stage=rename-interrupt verdict=pass saves=60 killed=6 completed=43 raced=11 integrity_failures=0 final=ok
+stage=future verdict=pass exit=2 bytes=same

@@ -1,0 +1,26 @@
+wayland-1
+AUDIT_S1_PRESENT=pass:card=True,border=True,ink=10680,accent=60
+AUDIT_S2_HOVER=pass:mapped=True,band=True,ink=8612,accent=2112
+S2_MARKER_FILE=yes
+AUDIT_S2_GONE=pass:unmapped=True,ink=0,accent=0
+AUDIT_S3_REPLACED=pass:card=True,border=True,ink=6408,accent=36
+AUDIT_S6_CLOSED=pass:unmapped=True,ink=0,accent=0
+S4_CLIENT_B_EXITED=yes
+AUDIT_S4_FOREIGN=pass:card=True,border=True,ink=6408,accent=36
+AUDIT_S4_DISMISSED=pass:unmapped=True,ink=0,accent=0
+AUDIT_S7_TRUNCATED=pass:card=True,border=True,ink=12816,accent=72
+AUDIT_S7_CLOSED=pass:unmapped=True,ink=0,accent=0
+S8_RATE_DROPS=2
+AUDIT_S8_FLOOD=pass:card=True,border=True,ink=6408,accent=36
+S8_EVICTIONS=6
+AUDIT_S8_EMPTY=pass:unmapped=True,ink=0,accent=0
+AUDIT_S9_EPHEMERAL=pass:card=True,border=True,ink=6408,accent=36
+AUDIT_S9_GONE=pass:unmapped=True,ink=0,accent=0
+S10_NAME_TAKEN=1
+S10_PANEL_B_EXITED=yes
+AUDIT_S10_PANEL_A=pass:card=True,border=True,ink=6408,accent=36
+S11_NOTIFY_ONLY_EXITED=yes
+S11_CRASH_REACTIVATION=1
+PANEL_ALIVE=yes
+PASS
+dbus-run-session: dbus-daemon exited with code 0

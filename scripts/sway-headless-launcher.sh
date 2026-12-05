@@ -270,7 +270,7 @@ as_user "$RUN/launcher" --apps-dir "$RUN/apps" \
   >"$OUTDIR/launcher-g1.log" 2>&1 &
 G1_PID=$!
 sleep 2.0
-pkill -9 -u m0run -f "$RUN/launcher" 2>/dev/null || true
+pkill -9 -u "$HS_USER" -f "$RUN/launcher" 2>/dev/null || true
 wait "$G1_PID" 2>/dev/null || true
 sleep 0.5
 as_user "$RUN/launcher" --apps-dir "$RUN/apps" --toggle \

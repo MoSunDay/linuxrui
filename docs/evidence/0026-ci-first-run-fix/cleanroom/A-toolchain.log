@@ -1,0 +1,5 @@
+rustc 1.97.1 (8bab26f4f 2026-07-14)
+clippy 0.1.97 (8bab26f4f6 2026-07-14)
+rustfmt 1.9.0-stable (8bab26f4f6 2026-07-14)
+xkbcommon.pc: ABSENT (same as runner run #8)
+fontconfig.pc: ABSENT

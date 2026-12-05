@@ -1,0 +1,12 @@
+run EXIT=0
+panel EXIT=0
+m2-tasklist EXIT=0
+m2-sni EXIT=0
+m2-menu EXIT=0
+m2-notify EXIT=0
+launcher EXIT=0
+m3 EXIT=0
+fault-matrix EXIT=0
+t53-ink EXIT=0
+t54 EXIT=0
+HARNESS PASS: 11/11 groups (07:29:42)

@@ -3,7 +3,11 @@
 日期：2026-11-25（构建 22:25–22:34、suite 4 22:37–22:51、宿主 harness 21:08、
 宿主门禁 21:22）与 2026-11-26（打包 07:33、最终树门禁复跑 07:34、12h 场景复测
 07:34–07:44，均宿主 CST）· 代码 `7ec05fc` + T7 工作树（VM 构建快照 tree
-`8fe59cfa…`；fmt-only 与 route A 两个提交**待批准**）· 数据 /data/caches/m4/
+`8fe59cfa…`；fmt-only 与 route A 两个提交**待批准**——状态注 2026-11-26：已提交
+并推送 `3c30dc5`、`71117ed`；状态注 2026-12-05：`host-harness/` 的 11 组全绿
+在 sway 1.7 / wlroots 0.15.1 上取得，同一 panel 在 sway 1.9 / wlroots 0.17.1 上
+因弹层销毁顺序退出——见文末「附：宿主回归」状态注与 evidence 0026）· 数据
+/data/caches/m4/
 measure-deb12.tar.gz（suite 4，含场景 B 的 600 s）与 idle12h-deb12.tar.gz
 （场景 A 单独一次 600 s），sha256 见 build/sha256.txt；判读见
 `docs/verification/2026-11-25-t70-m4-closeout.md`，裁决见 ADR 0013。
@@ -138,6 +142,14 @@ m2-notify/launcher/m3/fault-matrix/t53-ink/t54 全 EXIT=0。m2-notify
 S8 evictions=6、S8 逐出后空、S9 ephemeral、S10 名字冲突退出 + panel A 存活、
 S11 notify-only 退出 + 崩溃重激活（`m2-notify-summary.txt`）；m2-sni tray
 注册/接管全过（`m2-sni-summary.txt`）。`driver.sh` 为运行脚本。
+
+> 状态注（2026-12-05）：以上 11/11 在宿主 sway 1.7 / wlroots 0.15.1 上取得。
+> 远端 CI 首跑修复后的净室（ubuntu-24.04，sway 1.9 / wlroots 0.17.1，非根）
+> harness 暴露 panel 弹层销毁顺序缺陷：`PopupSurface::destroy` 先销毁
+> `wl_surface`，wlroots 0.17 报致命错误「surface was destroyed before its role
+> object」，m2-menu/m2-notify 组 panel 退出。wlroots 0.15 的二进制没有这条检查，
+> 所以本节与 T6.3 以来的宿主结果都无法发现它。修复与其净室/宿主复跑见
+> [evidence 0026](../0026-ci-first-run-fix/README.md)。
 
 ## 附：构建与门禁留档
 

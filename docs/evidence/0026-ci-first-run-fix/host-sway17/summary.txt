@@ -1,0 +1,13 @@
+HEAD=71117ed dirty=12 sway=sway version 1.7 2026-12-05T23:13:00+08:00
+toolchain: rustc 1.97.1 (8bab26f4f 2026-07-14) / rustfmt 1.9.0-stable (8bab26f4f6 2026-07-14) / clippy 0.1.97 (8bab26f4f6 2026-07-14)
+STEP fmt EXIT=0 0s
+STEP clippy EXIT=0 51s
+STEP test EXIT=0 72s
+TEST_TOTAL passed=378 failed=0
+STEP build EXIT=0 13s
+STEP harness(m2-menu m2-notify panel, as m0run) EXIT=0 169s
+m2-menu EXIT=0
+m2-notify EXIT=0
+panel EXIT=0
+HARNESS PASS: 3/3 groups (23:18:07)
+HOST-RUN-DONE 23:18:07

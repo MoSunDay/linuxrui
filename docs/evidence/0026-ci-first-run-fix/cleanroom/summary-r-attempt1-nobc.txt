@@ -1,0 +1,9 @@
+STEP R1-fmt EXIT=0 0s
+STEP R2-clippy EXIT=0 3s
+STEP R3-test EXIT=0 5s
+TEST_TOTAL passed=378 failed=0
+STEP R4-build-bins EXIT=0 3s
+STEP R5-harness EXIT=2 0s
+STEP R6-build-rel EXIT=0 40s
+STEP R7-ldd EXIT=0 0s
+RUN-DONE 23:30:50

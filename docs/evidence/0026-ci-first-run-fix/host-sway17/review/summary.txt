@@ -1,0 +1,22 @@
+HEAD=71117ed dirty=15 sway=sway version 1.7 2026-12-06T07:26:09+08:00
+toolchain: rustc 1.97.1 (8bab26f4f 2026-07-14) / rustfmt 1.9.0-stable (8bab26f4f6 2026-07-14) / clippy 0.1.97 (8bab26f4f6 2026-07-14)
+popup.rs sha256=a1d7f526ccaae3b651b2ccfa65d8d6c4056780a81875a1eff1cc992b21013d01 explicit surface.destroy()=0
+STEP fmt EXIT=0 3s
+STEP clippy EXIT=0 4s
+STEP test EXIT=0 6s
+TEST_TOTAL passed=378 failed=0
+STEP build EXIT=0 2s
+STEP harness(11 groups, as m0run) EXIT=0 198s
+run EXIT=0
+panel EXIT=0
+m2-tasklist EXIT=0
+m2-sni EXIT=0
+m2-menu EXIT=0
+m2-notify EXIT=0
+launcher EXIT=0
+m3 EXIT=0
+fault-matrix EXIT=0
+t53-ink EXIT=0
+t54 EXIT=0
+HARNESS PASS: 11/11 groups (07:29:42)
+HOST-RUN-DONE 07:29:42

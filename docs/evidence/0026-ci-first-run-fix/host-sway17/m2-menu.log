@@ -1,0 +1,12 @@
+wayland-1
+CHIP_X=442
+AUDIT_TRAY=pass:accent_ink=True,ink=144
+AUDIT_OPEN=pass:mapped=True,border=True,accent=186,fill=6916
+AUDIT_DISABLED_STILL_OPEN=pass:mapped=True,border=True,accent=186,fill=6915
+MENU_EVENTS_AFTER_DISABLED_PRESS=0
+AUDIT_HOVER=pass:mapped=True,hover_band=True,accent=1833,fill=5263
+AUDIT_GONE=pass:unmapped=True,accent=0,fill=32
+MENU_ACTIVATED=1
+PANEL_ALIVE=yes
+PASS
+dbus-run-session: dbus-daemon exited with code 0

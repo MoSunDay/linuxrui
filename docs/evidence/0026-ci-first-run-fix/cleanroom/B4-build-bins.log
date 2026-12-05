@@ -1,0 +1,5 @@
+   Compiling text-core v0.1.0 (/work/crates/text-core)
+   Compiling m0-panel v0.1.0 (/work/crates/m0-panel)
+   Compiling m0-settings v0.1.0 (/work/crates/m0-settings)
+   Compiling m0-launcher v0.1.0 (/work/crates/m0-launcher)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 19.54s

@@ -1,0 +1,11 @@
+STEP C0-apt-bc EXIT=0 4s
+STEP C1-fmt EXIT=0 0s
+STEP C2-clippy EXIT=0 4s
+STEP C3-test EXIT=0 5s
+TEST_TOTAL passed=378 failed=0
+STEP C4-build-bins EXIT=0 3s
+STEP C5-harness EXIT=0
+NOTE B7-ldd (earlier) looked for target/release under /work: vacuous; redone here against /target/release
+STEP C6-build-rel EXIT=0 56s
+STEP C7-ldd EXIT=0 0s
+RUN-DONE 15:14:45
