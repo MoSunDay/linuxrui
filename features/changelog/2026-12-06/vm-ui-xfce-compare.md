@@ -26,7 +26,7 @@
   - 运行状态：`TASKLIST_OK n=0` / `NOTIFYD_OK` / `SNI_WATCHER_OK` / `CONFIG_FALLBACK
     kind=missing`，窗口增减 → `TASKLIST_CHANGED`，通知 `NOTIFY_ADDED` → `NOTIFY_EXPIRED`，
     面板 accent 底边 5760 px、活动芯片下划线位移可像素核验；全屏时面板被盖住（accent
-    0 px）；journal 内 6 次启动 / 5 次停止均 `Deactivated successfully`，无 panic。
+    0 px）；journal 内 6 次启动 / 6 次停止均 `Deactivated successfully`，无 panic。
   - 资源：空闲 PSS **28.6 MB / 5 进程 / 13 线程** vs XFCE **297–331 MB / 26 / 78–87**；
     两终端窗 54.6 vs 366.1 MB。**空闲 CPU 不占优**（0.55–0.60% vs 0.18–0.25%），差值来自
     sway headless 的 ~60 Hz 定时器（无面板仍 0.467%），面板自身 0.05–0.07%。
@@ -58,6 +58,10 @@
   (e) 两个 B 侧测量（首个会话空闲、A4/A5）只存控制台转录，原始文件丢失，已单独标注，结论
   不依赖它们；(f) B 侧截图在 Xvfb 上窗口变化后偶有未重绘黑区，判定以操作回执 + 像素差分
   区域为准。
+- **补正（`34de93e` 之后的 docs 提交）**：journal 启停计数「6 起 / 5 停」→「6 起 / 6 停」——
+  `A/journal-m0-panel.txt` 是在 sway-only 会话停止（06:28:30Z）后重新抓取的，摘要计数未同步；
+  结论不变（全部 `Deactivated successfully`）。README 结论速览的窗口功能 ✓ 清单同步补齐「焦点」，
+  与矩阵 / 判读文档的 8 项对齐一致。
 - 体积控制：B 侧截图由 PNG（15–494 KB/张）转 JPEG q68 1920x1080，收录 12/16 张；目录
   `du` 1016 KB（与 evidence 0026 相当），文件字节合计约 0.82 MB。
 - 顺延（未做、不伪称）：人工 gate 六项、Fedora 原生构建/验收、wlroots 0.16 验证、真实

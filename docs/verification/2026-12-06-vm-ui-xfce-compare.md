@@ -17,7 +17,7 @@ UI 操作。全部操作经 swaymsg / wmctrl / xdotool IPC 驱动，**无人参�
 1. **运行状态**：`exec m0-panel` 起来即 `TASKLIST_OK n=0` / `NOTIFYD_OK` / `SNI_WATCHER_OK
    host=self` / `CONFIG_FALLBACK kind=missing`（无用户配置 → 默认值）；窗口增减驱动
    每轮走查 `TASKLIST_CHANGED n=1→2→3→2→1`，关窗后回 `n=0`；通知 `NOTIFY_ADDED id=1` →
-   `NOTIFY_EXPIRED id=1`；会话 unit 多次启停（journal 内 6 起 5 停）全部 `Deactivated
+   `NOTIFY_EXPIRED id=1`；会话 unit 多次启停（journal 内 6 起 6 停）全部 `Deactivated
    successfully`，无 panic / 退出（0028 `A/journal-m0-panel.txt`）。
 2. **资源**（60 s，PSS）：空闲 **28.6 MB / 5 进程 / 13 线程** vs XFCE **297–331 MB / 26 /
    78–87**；两个终端窗 **54.6 vs 366.1 MB**；关窗后 29.1 vs 350.4 MB。
@@ -39,7 +39,7 @@ UI 操作。全部操作经 swaymsg / wmctrl / xdotool IPC 驱动，**无人参�
 | 通知 | busctl Notify → 弹层 360x106@(1560,42)，面板通知指示芯片 x442..565；6 s 后 `NOTIFY_EXPIRED` | `a10-notification.png`、journal |
 | 应用启动器 / 设置 | `m0-launcher --toggle` 弹层 480x400@(720,96)；`m0-settings` 按配置规则浮动 480x420@(720,351) | `a9-launcher.png`、`a8-settings.png` |
 | 全屏 | `fullscreen toggle` 后 accent 0 px → 面板被全屏窗盖住 | `a6-fullscreen.png` |
-| 稳定性 | journal 内 6 次启动 / 5 次停止，均 `Deactivated successfully`（文件最后一行 06:28:30Z，其后的最后一次走查会话不在其中）；测量窗口内 `exited_during=[] started_during=[]` | journal、`A/measure-*.txt` |
+| 稳定性 | journal 内 6 次启动 / 6 次停止（5 轮 `sess-sway.sh` 会话 + 1 轮 sway-only 对照），均 `Deactivated successfully`（最后一行 06:28:30Z 为 sway-only 会话的 Stopped）；测量窗口内 `exited_during=[] started_during=[]` | journal、`A/measure-*.txt` |
 
 ## 2. 资源对照（会话 B：XFCE 4.18 on Xvfb `:99`，同一 VM）
 

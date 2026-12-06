@@ -12,10 +12,10 @@ XFCE、资源是否小于 XFCE」。本目录五个编号节：（一）环境�
 
 | 项 | 结果 | 证据 |
 | --- | --- | --- |
-| deb 在 VM 内的运行状态 | sway 会话 `exec m0-panel` 启动即 `TASKLIST_OK n=0` / `NOTIFYD_OK` / `SNI_WATCHER_OK host=self` / `CONFIG_FALLBACK kind=missing`（无用户配置 → 默认值）；走查期间任务列表、通知事件均有日志（`TASKLIST_CHANGED n=1→2→3→2→1`、`NOTIFY_ADDED` → `NOTIFY_EXPIRED`）；journal 内 6 次启动 / 5 次停止全部 `Deactivated successfully`，无 panic | `A/journal-m0-panel.txt` |
+| deb 在 VM 内的运行状态 | sway 会话 `exec m0-panel` 启动即 `TASKLIST_OK n=0` / `NOTIFYD_OK` / `SNI_WATCHER_OK host=self` / `CONFIG_FALLBACK kind=missing`（无用户配置 → 默认值）；走查期间任务列表、通知事件均有日志（`TASKLIST_CHANGED n=1→2→3→2→1`、`NOTIFY_ADDED` → `NOTIFY_EXPIRED`）；journal 内 6 次启动 / 6 次停止全部 `Deactivated successfully`，无 panic | `A/journal-m0-panel.txt` |
 | 内存 / 进程数 | 空闲 PSS **28.6 MB / 5 进程 / 13 线程** vs XFCE **297–331 MB / 26 进程 / 78–87 线程**（约 1/10）；两个终端窗 54.6 vs 366.1 MB | `A/measure-A*.txt`、`B/measure-B*.txt`、`transcript-only-measures.txt` |
 | 空闲 CPU | **不占优**：m0 会话 0.55–0.60% 单核 vs XFCE/Xvfb 0.18–0.25%。差值来自 sway headless 合成器的 ~60 Hz 定时器（去掉面板仍 0.467% / 62 ctx/s），面板自身 0.05–0.07% | `A/measure-A-sway-only-no-panel.txt`、（二）注 2 |
-| 窗口功能 | 平铺 / 浮动 / 调整大小 / 全屏 / 工作区 / scratchpad / 关闭 ✓；**无最小化、无 Alt-Tab、无显示桌面、无卷起、无最大化命令**（窗口管理按计划 §3 委托 sway，不复制 xfwm4 功能面） | （三）、`A/sway-ops.txt`、`B/xfce-ops.txt` |
+| 窗口功能 | 对齐 8 项：焦点 / 移动 / 调整大小 / 浮动 / 全屏 / 工作区 / 关闭 / scratchpad ✓；**无最小化、无 Alt-Tab、无显示桌面、无卷起、无最大化命令**（窗口管理按计划 §3 委托 sway，不复制 xfwm4 功能面；新窗默认平铺，属设计差异） | （三）、`A/sway-ops.txt`、`B/xfce-ops.txt` |
 | UI 元素 | 面板（标签 / UTC 时钟 / 3 px accent / 任务芯片 / 托盘 / 通知指示）、m0-launcher、m0-settings、通知弹层均按设计出现，几何与像素可核 | （四）、`screenshot-pixel-diffs.txt` |
 | 远端 Actions run #14（`e7d003e`，push） | conclusion=success，三 job 全 success；注解每 job 仅 1 条 Node.js 20 弃用 warning（非阻塞） | `ci/run-14-summary.txt` |
 
