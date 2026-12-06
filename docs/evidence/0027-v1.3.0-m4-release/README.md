@@ -68,6 +68,18 @@ deb12 VM（`m4-vm-deb12.service`，4 vCPU）从零构建，rustc 1.97.1，vendor
 导出 `PKG_VER=1.3.0 PKG_REL=1` 复跑即上表 PASS。打 `v1.3.0-m4` tag 后该回退自然给出
 1.3.0。`pkg-build.sh` 两次调用均已正确 pin，产物未受影响。
 
+## （三）发布裁决与 tag（2026-12-06）
+
+发布者（MoSunDay）经 OpenCoder 会话明示裁决「全部按默认放行」：#3 人工 gate
+未执行、接受为已知限制（`docs/verification/real-session-gate.md` §6）；#4 deb-only
+（rpm 仅留档）；#5 默认时钟 (a) 保持默认并醒目写明。轻量 tag `v1.3.0-m4` 指向
+收口提交 T7.6（仅文档；代码 = `221a47d`），tag 推送前要求该提交的远端 Actions 绿
+（T7.6 自身的 run 无法在本提交内留档）。
+
+文档提交的远端 Actions（REST `actions/runs` 列表，未认证，2026-12-06 00:22Z 前后）：
+run #10 `5a5905c` success（00:10:21Z → 00:14:59Z）；run #11 `c0b82fe` success
+（00:16:34Z → 00:21:08Z）。
+
 ## sha256.txt
 
 覆盖本目录全部文件（不含自身）；`sha256sum -c sha256.txt` 校验。
