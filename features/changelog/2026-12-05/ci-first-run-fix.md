@@ -74,9 +74,10 @@
 - **发布影响**：候选 deb/rpm 原构建自 `71117ed`，不含弹层销毁顺序修复；release
   notes「发布前必须完成」新增 #6（从含修复的提交重建候选包并重跑 `pkg-verify`
   与 deb12 VM 装卸验收）——**已完成**：2026-12-06 自 `221a47d` 重建，`pkg-verify`
-  PASS ×2、deb12 VM 装卸验收干净（`docs/verification/2026-12-06-v1.3.0-m4-candidate-
-  rebuild.md`，evidence 0027 `build/`、`packaging/`）。sway 1.9 / wlroots 0.17.x 必现；其它基于 wlroots 0.17
-  的合成器同理属推断（检查在 wlroots 核心）；wlroots 0.16（sway 1.8）未验证。
+  PASS ×2、deb12 VM 装卸验收干净（`docs/verification/2026-12-06-v1.3.0-m4-candidate-rebuild.md`，
+  evidence 0027 `build/`、`packaging/`）。sway 1.9 / wlroots 0.17.x 必现；其它基于
+  wlroots 0.17 的合成器同理属推断（检查在 wlroots 核心）；wlroots 0.16（sway 1.8）
+  未验证。
 - 净室 B7 的 ldd 步骤曾因相对路径空跑（`ldd` 报 No such file，管道退出码仍为
   0 → 打印 PASS），C7 已用 `/target/release` 重做并据此给 ci.yml 加 `test -x`。
 - 非根 runner 上 `m3-fault-matrix` 的 `enospc` 阶段按设计 `skip`（无挂载权限）。

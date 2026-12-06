@@ -1,18 +1,28 @@
 # deploy/ — §10.3 deployment manifest + packaging materials (M4, T6.6)
 
 Packaging **materials and build/verify scripts** (T6.6) plus the
-**release-candidate packages** (T6.9 close-out, 2026-11-24): both the deb
-and the rpm were built with `PKG_VER=1.3.0` from the locked Debian 12 VM
-binaries (`scripts/m4/vm-build.sh` → `vm-pull.sh`, `1f6dcd5`) and pass
-`pkg-verify.sh`; the deb passed install / reinstall / remove / purge
-acceptance inside the Debian 12 VM. The rpm is a **cross-build from the
-deb12 binaries** (the Fedora-native build and Fedora VM install/run
-acceptance are still deferred). Status: release **candidates only** —
-`v1.3.0-m4` is not tagged (§9.2 idle wakeups budget FAIL pending D1, see
-`docs/verification/2026-11-24-t69-m4-closeout.md`). Hashes, sizes and the
-acceptance log are indexed in `docs/verification/2026-11-24-t66-packaging.md`.
-The earlier T6.6 trial build in `/data/caches/m4/testpkg/` used host-built
-binaries purely to prove the scripts; it is not a release.
+**release packages** they produce (T6.9 close-out, 2026-11-24; rebuilt and
+released 2026-12-06; the artifacts live on the build host under
+`/data/caches/m4/pkg-v1.3.0-m4/`, not in the repo). Status: **released,
+deb-only** — lightweight tag `v1.3.0-m4` (2026-12-06) points at close-out
+commit `9211c90` (code = `221a47d`). The released deb
+`m0-shell_1.3.0-1_amd64.deb` was built with `PKG_VER=1.3.0` from the
+locked Debian 12 VM binaries of `221a47d` (`scripts/m4/vm-build.sh` →
+`vm-pull.sh`; includes the popup teardown fix `cbd92a0`) and passes
+`pkg-verify.sh`; it passed install / reinstall / remove / purge acceptance
+inside the Debian 12 VM (release notes
+`docs/release-notes/v1.3.0-m4-draft.md`, evidence
+`docs/evidence/0027-v1.3.0-m4-release/`). The rpm is a **cross-build from
+the deb12 binaries** and, by publisher ruling, **not a release artifact**
+(archive only); the Fedora-native build and Fedora VM install/run
+acceptance are still deferred. History: the first T6.9 candidates
+(`1f6dcd5`; hashes, sizes and the acceptance log indexed in
+`docs/verification/2026-11-24-t66-packaging.md`) were held back by the
+§9.2 idle wakeups budget FAIL (see
+`docs/verification/2026-11-24-t69-m4-closeout.md`) and superseded by the
+rebuilt packages. The earlier T6.6 trial build in
+`/data/caches/m4/testpkg/` used host-built binaries purely to prove the
+scripts; it is not a release.
 
 ## Tree
 
@@ -74,9 +84,10 @@ Version rule (single source: `m4_pkg_version()` in
 1. `PKG_VER` env override (must match `X.Y.Z`);
 2. else the nearest `v*` git tag via
    `git describe --tags --abbrev=0 --match 'v*'`, stripping the leading
-   `v` and any `-mN` milestone suffix — `v1.2.0-m3` → `1.2.0` (today;
-   the T6.9 packages were built with rule 1, `PKG_VER=1.3.0`, because no
-   `v1.3.0*` tag exists yet);
+   `v` and any `-mN` milestone suffix — `v1.2.0-m3` → `1.2.0`,
+   `v1.3.0-m4` → `1.3.0` (tag of 2026-12-06; before it existed, rule 2
+   fell back to `1.2.0`, so the T6.9 and the released packages were built
+   with rule 1, `PKG_VER=1.3.0`);
 3. otherwise the script stops with an explicit error (exit 2) — no silent
    fallback: the former hard-coded `1.2.0` produced a wrong `1.2.0-1`
    package from the 1.3.0 tree on the first T7 run; a clone without
@@ -84,11 +95,11 @@ Version rule (single source: `m4_pkg_version()` in
 
 `[workspace.package] version = 0.1.0` in `Cargo.toml` is deliberately
 **not** read: it is a pre-release placeholder never bumped through
-M1–M3 — the `v*` tag line is the real release history. When M4 bumps
-and tags `v1.3.0*`, rule 2 picks it up unchanged; preview with
-`PKG_VER=1.3.0`. Packaging release is `PKG_REL` (default `1`), deb arch
-overridable via `PKG_ARCH` (default `amd64`); rpm arch is pinned by
-`BuildArch: x86_64`.
+M1–M4 — the `v*` tag line is the real release history. M4 was tagged
+`v1.3.0-m4` without touching it, and rule 2 picks `1.3.0` up unchanged;
+preview a future version with `PKG_VER=<X.Y.Z>`. Packaging release is
+`PKG_REL` (default `1`), deb arch overridable via `PKG_ARCH` (default
+`amd64`); rpm arch is pinned by `BuildArch: x86_64`.
 
 ## Dual-distro strategy
 
@@ -119,3 +130,11 @@ overridable via `PKG_ARCH` (default `amd64`); rpm arch is pinned by
   still **not done**. `pkg-build.sh rpm` still exits 2 with an install
   hint on hosts without rpmbuild. Neither package is installed on this
   host; details in `docs/verification/2026-11-24-t66-packaging.md`.
+- Status (v1.3.0-m4 release, 2026-12-06): candidates rebuilt from
+  `221a47d` via the locked deb12 VM build; `pkg-build.sh` and
+  `pkg-verify.sh deb/rpm` PASS, and the deb12 VM install / reinstall /
+  remove / purge acceptance clean again
+  (`docs/verification/2026-12-06-v1.3.0-m4-candidate-rebuild.md`,
+  `docs/evidence/0027-v1.3.0-m4-release/`). Publisher ruling: **deb-only**
+  — the deb is the release artifact, the rpm (still a cross-build) is
+  archive only. Tag `v1.3.0-m4` → `9211c90`.
