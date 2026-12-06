@@ -1,0 +1,13 @@
+# 候选二进制对照：v1.3.0-m4（SRC_TREE 33e0b7ad…，2026-12-06 构建）vs M4.1 候选（SRC_TREE 8fe59cfa…，2026-11-25 构建）
+# 源：新 /data/caches/m4/out-deb12/SHA256SUMS.vm（= build/SHA256SUMS.vm），旧 /data/caches/m4/out-deb12.m41/（= evidence 0025 build/SHA256SUMS.vm）
+
+file              old-B      new-B  sha      verdict
+m0-launcher    16605072   16605072  2d4211baae95 -> 2d4211baae95  identical
+m0-panel        4302776    4303032  58d4f349ceea -> 7dcfb063aed4  CHANGED
+m0-settings     3048200    3048200  f97a3f44763d -> f97a3f44763d  identical
+
+预期：仅 m0-panel 变化（cbd92a0 popup.rs 弹层销毁顺序修复）；launcher/settings 源码与依赖未变，同 VM/同工具链/同 vendor 下逐字节相同。
+
+ldd-all.txt：17 条 '=>' 依赖行；与 M4.1 的差异仅为 ASLR 装载地址 (0x…)，
+  去地址后 diff 为空（sed -E 's/\(0x[0-9a-f]+\)//g'）；'not found' 计数 = 0（M4.1 同）。
+deb 内容集：dpkg-deb -c 路径+权限 22 条与 M4.1 候选 deb 逐行相同；deb/rpm 解包后 usr/bin/m0-* sha256 = SHA256SUMS.vm。

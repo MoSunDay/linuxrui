@@ -1,0 +1,72 @@
+/usr/bin/m0-launcher
+/usr/bin/m0-panel
+/usr/bin/m0-settings
+/usr/lib/.build-id
+/usr/lib/.build-id/2a
+/usr/lib/.build-id/2a/aab03178e565285cc83b949121641d97f380ee
+/usr/lib/.build-id/94
+/usr/lib/.build-id/94/82cf7af6a7998ba3572d6c0d336a35bd7d83aa
+/usr/lib/.build-id/e2
+/usr/lib/.build-id/e2/d2fbbd44b6374bf673dd9ff704e5767c7c68b8
+/usr/share/applications/m0-settings.desktop
+/usr/share/dbus-1/services/org.freedesktop.Notifications.service
+/usr/share/icons/hicolor/scalable/apps/m0-launcher.svg
+/usr/share/icons/hicolor/scalable/apps/m0-panel.svg
+/usr/share/icons/hicolor/scalable/apps/m0-settings.svg
+/usr/share/licenses/m0-shell/LICENSE
+-- generated requires (auto: ELF DT_NEEDED closure; no libwayland)
+  ld-linux-x86-64.so.2()(64bit)
+  ld-linux-x86-64.so.2(GLIBC_2.3)(64bit)
+  libc.so.6()(64bit)
+  libc.so.6(GLIBC_2.10)(64bit)
+  libc.so.6(GLIBC_2.14)(64bit)
+  libc.so.6(GLIBC_2.15)(64bit)
+  libc.so.6(GLIBC_2.16)(64bit)
+  libc.so.6(GLIBC_2.17)(64bit)
+  libc.so.6(GLIBC_2.18)(64bit)
+  libc.so.6(GLIBC_2.2.5)(64bit)
+  libc.so.6(GLIBC_2.25)(64bit)
+  libc.so.6(GLIBC_2.28)(64bit)
+  libc.so.6(GLIBC_2.29)(64bit)
+  libc.so.6(GLIBC_2.3)(64bit)
+  libc.so.6(GLIBC_2.3.2)(64bit)
+  libc.so.6(GLIBC_2.3.4)(64bit)
+  libc.so.6(GLIBC_2.30)(64bit)
+  libc.so.6(GLIBC_2.32)(64bit)
+  libc.so.6(GLIBC_2.33)(64bit)
+  libc.so.6(GLIBC_2.34)(64bit)
+  libc.so.6(GLIBC_2.4)(64bit)
+  libc.so.6(GLIBC_2.7)(64bit)
+  libc.so.6(GLIBC_2.9)(64bit)
+  libfontconfig.so.1()(64bit)
+  libgcc_s.so.1()(64bit)
+  libgcc_s.so.1(GCC_3.0)(64bit)
+  libgcc_s.so.1(GCC_3.3)(64bit)
+  libgcc_s.so.1(GCC_4.2.0)(64bit)
+  libm.so.6()(64bit)
+  libm.so.6(GLIBC_2.2.5)(64bit)
+  libm.so.6(GLIBC_2.27)(64bit)
+  libm.so.6(GLIBC_2.29)(64bit)
+  libm.so.6(GLIBC_2.35)(64bit)
+  libxkbcommon.so.0()(64bit)
+  libxkbcommon.so.0(V_0.5.0)(64bit)
+  rpmlib(CompressedFileNames) <= 3.0.4-1
+  rpmlib(FileDigests) <= 4.6.0-1
+  rpmlib(PayloadFilesHavePrefix) <= 4.0-1
+  rtld(GNU_HASH)
+pkg-verify: ok   rpm NAME=m0-shell
+pkg-verify: ok   rpm VERSION-RELEASE=1.3.0-1
+pkg-verify: ok   rpm ARCH=x86_64
+pkg-verify: ok   rpm auto-dep present: libc.so.6
+pkg-verify: ok   rpm ships usr/bin/m0-launcher
+pkg-verify: ok   rpm ships usr/share/icons/hicolor/scalable/apps/m0-launcher.svg
+pkg-verify: ok   rpm ships usr/bin/m0-panel
+pkg-verify: ok   rpm ships usr/share/icons/hicolor/scalable/apps/m0-panel.svg
+pkg-verify: ok   rpm ships usr/bin/m0-settings
+pkg-verify: ok   rpm ships usr/share/icons/hicolor/scalable/apps/m0-settings.svg
+pkg-verify: ok   rpm ships usr/share/applications/m0-settings.desktop
+pkg-verify: ok   rpm ships usr/share/dbus-1/services/org.freedesktop.Notifications.service
+pkg-verify: ok   rpm ships usr/share/licenses/m0-shell/LICENSE
+pkg-verify: note rpm content checks (desktop-file-validate, dbus
+pkg-verify: Exec) are exercised on the same payload by the deb run.
+pkg-verify: PASS (rpm, /data/caches/m4/pkg-v1.3.0-m4/m0-shell-1.3.0-1.x86_64.rpm)

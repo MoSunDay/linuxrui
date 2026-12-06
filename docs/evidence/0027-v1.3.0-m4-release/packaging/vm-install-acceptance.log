@@ -1,0 +1,42 @@
+== precheck
+PRE-DPKG-AUDIT-RC=0
+== sha256 of candidate deb (VM copy)
+857e49e5010c2e44850964c7927a660f0ca5510c06a48280dbb4415ed684db78  /home/m4/incoming/m0-shell-candidate.deb
+== dpkg -i
+Selecting previously unselected package m0-shell.
+(Reading database ... 32102 files and directories currently installed.)
+Preparing to unpack .../m0-shell-candidate.deb ...
+Unpacking m0-shell (1.3.0-1) ...
+Setting up m0-shell (1.3.0-1) ...
+== dpkg -s
+Status: install ok installed
+Version: 1.3.0-1
+STATUS-OK
+== files
+22
+m0-panel listed
+-rwxr-xr-x 1 root root 4303032 Dec  6 00:11 /usr/bin/m0-panel
+== reinstall over installed (upgrade path)
+(Reading database ... 32112 files and directories currently installed.)
+Preparing to unpack .../m0-shell-candidate.deb ...
+Unpacking m0-shell (1.3.0-1) over (1.3.0-1) ...
+Setting up m0-shell (1.3.0-1) ...
+== sha256 of installed vs expected
+7dcfb063aed42e20cc5086eafecd9954ede5106c2cebdd5da95ffdb0c3164bfa  /usr/bin/m0-panel
+7dcfb063aed42e20cc5086eafecd9954ede5106c2cebdd5da95ffdb0c3164bfa  expected
+PANEL-SHA-MATCH
+== dpkg -r
+(Reading database ... 32112 files and directories currently installed.)
+Removing m0-shell (1.3.0-1) ...
+== after remove
+Status: deinstall ok config-files
+/usr/bin/m0-panel gone
+== dpkg -P
+(Reading database ... 32102 files and directories currently installed.)
+Purging configuration files for m0-shell (1.3.0-1) ...
+dpkg-query: no packages found matching m0-shell
+== dpkg --audit
+DPKG-AUDIT-EXIT=0
+Notifications service files left: 0
+/usr/bin/m0-* : 0 left
+VM-ACCEPTANCE-DONE

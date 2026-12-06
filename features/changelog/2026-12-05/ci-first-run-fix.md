@@ -64,16 +64,18 @@
   日志、`harness-b5-first/`、`harness-c5/`、`image-packages.txt`、
   `wlroots-strings.txt`、`dbusleak.txt`、`ldd-gate-testx.txt`、Phase R 的
   `summary-r.txt`/`R*`/`harness-r5/`）、`host-sway17/`（含 `full/`、评审后复跑
-  `host-sway17/`（含 `full/`、评审后复跑 `review/`）、`scripts/`。
+  `review/`）、`scripts/`。
 - 远端复跑 run #9（`221a47d`，2026-12-05T23:58Z push 触发）：三 job 全绿；REST 取回的
   run / jobs JSON 与注解在 `docs/evidence/0027-v1.3.0-m4-release/ci/`。
 
 ## Notes
 
 - commit + push 已于 2026-12-06 完成（`cbd92a0`+`221a47d`），远端 Actions run #9 全绿。
-- **发布影响**：候选 deb/rpm 构建自 `71117ed`，不含弹层销毁顺序修复；release
+- **发布影响**：候选 deb/rpm 原构建自 `71117ed`，不含弹层销毁顺序修复；release
   notes「发布前必须完成」新增 #6（从含修复的提交重建候选包并重跑 `pkg-verify`
-  与 deb12 VM 装卸验收）。sway 1.9 / wlroots 0.17.x 必现；其它基于 wlroots 0.17
+  与 deb12 VM 装卸验收）——**已完成**：2026-12-06 自 `221a47d` 重建，`pkg-verify`
+  PASS ×2、deb12 VM 装卸验收干净（`docs/verification/2026-12-06-v1.3.0-m4-candidate-
+  rebuild.md`，evidence 0027 `build/`、`packaging/`）。sway 1.9 / wlroots 0.17.x 必现；其它基于 wlroots 0.17
   的合成器同理属推断（检查在 wlroots 核心）；wlroots 0.16（sway 1.8）未验证。
 - 净室 B7 的 ldd 步骤曾因相对路径空跑（`ldd` 报 No such file，管道退出码仍为
   0 → 打印 PASS），C7 已用 `/target/release` 重做并据此给 ci.yml 加 `test -x`。

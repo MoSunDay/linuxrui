@@ -1,0 +1,29 @@
+-- ldd m0-launcher
+	linux-vdso.so.1 (0x00007ffd269da000)
+	libxkbcommon.so.0 => /lib/x86_64-linux-gnu/libxkbcommon.so.0 (0x00007fcd7aae1000)
+	libfontconfig.so.1 => /lib/x86_64-linux-gnu/libfontconfig.so.1 (0x00007fcd7aa96000)
+	libgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1 (0x00007fcd7aa76000)
+	libm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x00007fcd79920000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007fcd7973e000)
+	/lib64/ld-linux-x86-64.so.2 (0x00007fcd7ab2e000)
+	libfreetype.so.6 => /lib/x86_64-linux-gnu/libfreetype.so.6 (0x00007fcd79674000)
+	libexpat.so.1 => /lib/x86_64-linux-gnu/libexpat.so.1 (0x00007fcd7aa46000)
+	libz.so.1 => /lib/x86_64-linux-gnu/libz.so.1 (0x00007fcd7aa27000)
+	libpng16.so.16 => /lib/x86_64-linux-gnu/libpng16.so.16 (0x00007fcd7a9f1000)
+	libbrotlidec.so.1 => /lib/x86_64-linux-gnu/libbrotlidec.so.1 (0x00007fcd7a9e4000)
+	libbrotlicommon.so.1 => /lib/x86_64-linux-gnu/libbrotlicommon.so.1 (0x00007fcd79651000)
+
+-- ldd m0-panel
+	linux-vdso.so.1 (0x00007ffff7dd9000)
+	libgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1 (0x00007f538eee8000)
+	libm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x00007f538e920000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007f538e73e000)
+	/lib64/ld-linux-x86-64.so.2 (0x00007f538ef0f000)
+
+-- ldd m0-settings
+	linux-vdso.so.1 (0x00007ffc65b9f000)
+	libxkbcommon.so.0 => /lib/x86_64-linux-gnu/libxkbcommon.so.0 (0x00007f46e2be5000)
+	libgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1 (0x00007f46e2bc5000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007f46e261e000)
+	/lib64/ld-linux-x86-64.so.2 (0x00007f46e2c32000)
+

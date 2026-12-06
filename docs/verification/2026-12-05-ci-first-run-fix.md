@@ -223,8 +223,10 @@ build 0 / ldd 门禁 PASS（`cleanroom/summary-r.txt`、`R*`、`harness-r5/`，`
    2026-12-06 推送，run #9 全绿（§10）。
 2. 人工 gate（IME/Orca/多屏、真实全新登录/注销再登录）签署、rpm 原生 vs deb-only、
    默认时钟 a/b/c——与 CI 无关，状态不变。
-3. 候选 deb/rpm 构建自 `71117ed`，不含弹层销毁顺序修复：发布前须从含修复的
-   提交重建并重跑 `pkg-verify` 与 deb12 VM 装卸验收（release notes 前置清单 #6）。
+3. ~~候选 deb/rpm 构建自 `71117ed`，不含弹层销毁顺序修复：发布前须从含修复的
+   提交重建并重跑 `pkg-verify` 与 deb12 VM 装卸验收（release notes 前置清单 #6）。~~
+   **已完成**（2026-12-06）：自 `221a47d` 重建，`pkg-verify` PASS ×2、deb12 VM 装卸
+   验收干净，见 `2026-12-06-v1.3.0-m4-candidate-rebuild.md`。
 4. 评审核实后撤销原「可选后续」：`apploop.rs:117–119` 的回调已原样返回 `dispatch_pending`
    的 Result，`event_loop.dispatch` 一出错即 `return Err`（`:85–93`），「直接返回错误」
    已是现状；§5.1 的 1 s 错误洪泛来自错误之后的收尾路径，其为何未以 Err 从

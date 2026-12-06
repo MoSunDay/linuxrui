@@ -1,9 +1,9 @@
-# v1.3.0-m4 发布收尾留档（一）：远端 Actions run #9——CI 首跑修复复跑全绿
+# v1.3.0-m4 发布收尾留档：远端 Actions run #9 全绿 + 候选包自 `221a47d` 重建
 
-日期：2026-12-06（宿主 CST；GitHub API 时间戳为 UTC）· 对象 run #9 = `221a47d`（T7.4，
-含 `cbd92a0` 弹层销毁顺序修复）· 判读见
-`docs/verification/2026-12-05-ci-first-run-fix.md` §10。候选包重建与验收的留档（二）
-见本目录 `build/`、`packaging/`（随后追加）。
+日期：2026-12-06（宿主 CST；GitHub API 时间戳为 UTC）· 对象 = `221a47d`（T7.4，
+含 `cbd92a0` 弹层销毁顺序修复）。（一）远端 run #9 判读见
+`docs/verification/2026-12-05-ci-first-run-fix.md` §10；（二）候选包重建与验收判读见
+`docs/verification/2026-12-06-v1.3.0-m4-candidate-rebuild.md`。
 
 ## 结论速览
 
@@ -27,6 +27,46 @@
 - `run-9-summary.txt`：以上 JSON 的人读摘要（run 行 + job/步骤行 + 注解行）。
 - 取回方式：python3 `urllib`（与 0026 `actions-run8-jobs.txt` 同口径，2026-12-06 00:07Z
   前后取回）；日志端点未认证返回 403，未取。
+
+## （二）build/——候选二进制自 `221a47d` 重建（2026-12-06 00:03–00:11Z）
+
+`scripts/m4/vm-build.sh deb12`（`git archive HEAD`，HEAD = `221a47d`，工作树干净）→
+deb12 VM（`m4-vm-deb12.service`，4 vCPU）从零构建，rustc 1.97.1，vendor
+`vendor-m4.tar.gz`；`vm-pull.sh deb12` 回拉并双侧 sha256 校验。
+
+| 项 | 结果 | 证据 |
+| --- | --- | --- |
+| 源树 | `SRC_TREE=33e0b7adaaabb6363247756a375393b846643201`（= `221a47d` 树） | `build/build-deb12.log` 首行 |
+| 耗时 | panel 2m39.9s / settings 1m16.2s / launcher 3m49.2s，`BUILD-ORCHESTRATION-DONE rc=0` | 同上 |
+| 二进制 | launcher `2d4211ba…52ea` / panel **`7dcfb063…4bfa`** / settings `f97a3f44…2347` | `build/SHA256SUMS.vm` |
+| 与 M4.1 候选对照 | 仅 m0-panel 变化（`58d4f349…` → `7dcfb063…`，4,302,776 → 4,303,032 B）；launcher/settings 逐字节相同 | `build/compare-m41.txt` |
+| ldd | 17 条依赖行与 M4.1 相同（仅 ASLR 地址不同），`not found` 0 | `build/ldd-all.txt` |
+
+`build/build-deb12.log` 是宿主 `/data/caches/m4/logs/build-deb12.log` 的副本（该文件
+每次运行被截断，故留存）。
+
+## （二）packaging/——deb/rpm 打包、静态校验与 deb12 VM 安装验收（00:12–00:13Z）
+
+`PKG_VER=1.3.0 PKG_REL=1`，`pkg-build.sh deb|rpm /data/caches/m4/out-deb12 …`
+（秒级），输入 = `build/SHA256SUMS.vm` 逐包二进制（解包核对一致）。
+
+| 项 | 结果 | 证据 |
+| --- | --- | --- |
+| deb | `m0-shell_1.3.0-1_amd64.deb` `857e49e5…db78` 7,711,180 B（M4.1 `ab43a9f4…` 7,710,790 B） | `packaging/SHA256SUMS` |
+| rpm | `m0-shell-1.3.0-1.x86_64.rpm` `1e0b0dd1…bc0f` 11,066,454 B（M4.1 `bdd774a3…` 11,066,304 B；仍为 deb12 交叉构建） | 同上 |
+| `pkg-verify.sh deb` | PASS（30 ok：Version 1.3.0-1、desktop-file-validate、dbus 服务、ELF 等） | `packaging/verify.log` |
+| `pkg-verify.sh rpm` | PASS（13 ok） | `packaging/verify-rpm.log` |
+| deb 内容集 | `dpkg-deb -c` 路径+权限 22 条与 M4.1 候选逐行相同 | `build/compare-m41.txt` |
+| deb12 VM 安装验收 | `VM-ACCEPTANCE-DONE`：`dpkg -i` → Status install ok 1.3.0-1 → 22 路径 → 装入 `/usr/bin/m0-panel` sha = `7dcfb063…` → 同版本重装 → `dpkg -r`（config-files）→ `dpkg -P` → `dpkg --audit` EXIT=0，残留 0 | `packaging/vm-install-acceptance.log` |
+
+验收驱动脚本 `packaging/vm-install-acceptance.sh`（经 `vm-ssh.sh deb12` 上传后以
+`bash ~/incoming/accept.sh <panel sha>` 运行；0025 同流程为半手工，本次固化为脚本，
+脚本本身首次使用即为本次）。验收前 VM 无 m0-shell、`dpkg --audit` 0。
+
+注：`pkg-verify.sh` 首次调用未导出 `PKG_VER`，期望版本经 `pkg-lib.sh` 由最近 `v*` tag
+（`v1.2.0-m3`）推得 1.2.0，deb/rpm 各报 1 行版本 pin FAIL（其余 30/13 ok 行相同，rc=1）；
+导出 `PKG_VER=1.3.0 PKG_REL=1` 复跑即上表 PASS。打 `v1.3.0-m4` tag 后该回退自然给出
+1.3.0。`pkg-build.sh` 两次调用均已正确 pin，产物未受影响。
 
 ## sha256.txt
 

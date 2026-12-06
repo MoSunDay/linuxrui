@@ -1,0 +1,11 @@
+pkg-build: log /data/caches/m4/logs/pkg-build.log
+dpkg-deb: 正在 '/data/caches/m4/pkg-v1.3.0-m4/m0-shell_1.3.0-1_amd64.deb' 中构建软件包 'm0-shell'。
+pkg-build: advisory DT_NEEDED closure of staged binaries:
+pkg-build: (cross-check deb/control Depends at release time)
+  ld-linux-x86-64.so.2
+  libc.so.6
+  libfontconfig.so.1
+  libgcc_s.so.1
+  libm.so.6
+  libxkbcommon.so.0
+pkg-build: built /data/caches/m4/pkg-v1.3.0-m4/m0-shell_1.3.0-1_amd64.deb
