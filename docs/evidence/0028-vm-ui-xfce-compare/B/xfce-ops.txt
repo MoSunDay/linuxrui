@@ -1,0 +1,133 @@
+fact wm-xfwm4.txt (4 lines)
+fact desktops.txt (4 lines)
+  dimensions:    1920x1080 pixels (488x274 millimeters)
+  resolution:    100x100 dots per inch
+fact xprop-root.txt (5 lines)
+xfconf xfwm4 use_compositing         rc=0 reply=true
+fact xfconf-xfwm4-keys.txt (80 lines)
+fact xfconf-panel.txt (49 lines)
+fact xfconf-session-values.txt (35 lines)
+fact xwininfo-tree.txt (140 lines)
+shot b1-idle.xwd 8297579B
+shot b2-settings.xwd 8297579B
+    0x00c00003 -1 0    0    1920 27   m4-deb12 xfce4-panel
+    0x00c00010 -1 -9999 -9999 306  3    m4-deb12 xfce4-panel
+    0x00a00028 -1 0    0    1920 1080 m4-deb12 Desktop
+    0x00c00014 -1 807  1031 306  49   m4-deb12 xfce4-panel
+    0x02000007  0 645  319  640  500  m4-deb12 Settings
+systemctl stop xfapp1 (close settings) rc=0 reply=
+shot b3-appfinder.xwd 8297579B
+    0x00c00003 -1 0    0    1920 27   m4-deb12 xfce4-panel
+    0x00c00010 -1 -9999 -9999 306  3    m4-deb12 xfce4-panel
+    0x00a00028 -1 0    0    1920 1080 m4-deb12 Desktop
+    0x00c00014 -1 807  1031 306  49   m4-deb12 xfce4-panel
+    0x02000008  0 680  400  580  422  m4-deb12 Application Finder
+systemctl stop xfapp2 (close appfinder) rc=0 reply=
+notify-send                          rc=0 reply=
+     0x1600186 "xfce4-notifyd": ("xfce4-notifyd" "Xfce4-notifyd")  277x62+1627+43  +1627+43
+shot b4-notification.xwd 8297579B
+shot b5-one-terminal.xwd 8297579B
+    0x00c00003 -1 0    0    1920 27   m4-deb12 xfce4-panel
+    0x00c00010 -1 -9999 -9999 306  3    m4-deb12 xfce4-panel
+    0x00a00028 -1 0    0    1920 1080 m4-deb12 Desktop
+    0x00c00014 -1 807  1031 306  49   m4-deb12 xfce4-panel
+    0x02000003  0 10   85   817  483  m4-deb12 Terminal - m4@m4-deb12: /
+shot b6-two-terminals.xwd 8297579B
+    0x00c00003 -1 0    0    1920 27   m4-deb12 xfce4-panel
+    0x00c00010 -1 -9999 -9999 306  3    m4-deb12 xfce4-panel
+    0x00a00028 -1 0    0    1920 1080 m4-deb12 Desktop
+    0x00c00014 -1 807  1031 306  49   m4-deb12 xfce4-panel
+    0x02000003  0 10   85   817  483  m4-deb12 Terminal - m4@m4-deb12: /
+    0x02000031  0 837  85   817  483  m4-deb12 Terminal - m4@m4-deb12: /
+W1=33554435 W2=33554481
+xdotool windowactivate --sync W2     rc=0 reply=
+xdotool key super+Right (XTEST, xfwm4 tile) rc=0 reply=
+shot b7-tile-right-attempt.xwd 8297579B
+    0x00c00003 -1 0    0    1920 27   m4-deb12 xfce4-panel
+    0x00c00010 -1 -9999 -9999 306  3    m4-deb12 xfce4-panel
+    0x00a00028 -1 0    0    1920 1080 m4-deb12 Desktop
+    0x00c00014 -1 807  1031 306  49   m4-deb12 xfce4-panel
+    0x02000003  0 10   85   817  483  m4-deb12 Terminal - m4@m4-deb12: /
+    0x02000031  0 837  85   817  483  m4-deb12 Terminal - m4@m4-deb12: /
+wmctrl -e W1 -> left half            rc=0 reply=
+wmctrl -e W2 -> right half           rc=0 reply=
+    0x00c00003 -1 0    0    1920 27   m4-deb12 xfce4-panel
+    0x00c00010 -1 807  1077 306  3    m4-deb12 xfce4-panel
+    0x00a00028 -1 0    0    1920 1080 m4-deb12 Desktop
+    0x00c00014 -1 807  1149 306  49   m4-deb12 xfce4-panel
+    0x02000003  0 10   85   957  1053 m4-deb12 Terminal - m4@m4-deb12: /
+    0x02000031  0 963  85   957  1053 m4-deb12 Terminal - m4@m4-deb12: /
+shot b8-two-terminals-placed.xwd 8297579B
+wmctrl -r W1 -b add,maximized_vert,maximized_horz rc=0 reply=
+shot b9-maximized.xwd 8297579B
+    0x00c00003 -1 0    0    1920 27   m4-deb12 xfce4-panel
+    0x00c00010 -1 807  1077 306  3    m4-deb12 xfce4-panel
+    0x00a00028 -1 0    0    1920 1080 m4-deb12 Desktop
+    0x00c00014 -1 807  1149 306  49   m4-deb12 xfce4-panel
+    0x02000003  0 0    75   1920 1029 m4-deb12 Terminal - m4@m4-deb12: /
+    0x02000031  0 963  85   957  1053 m4-deb12 Terminal - m4@m4-deb12: /
+wmctrl -r W1 -b remove,maximized_vert,maximized_horz rc=0 reply=
+wmctrl -r W1 -b add,fullscreen       rc=0 reply=
+shot b10-fullscreen.xwd 8297579B
+    0x00c00003 -1 0    0    1920 27   m4-deb12 xfce4-panel
+    0x00c00010 -1 807  1077 306  3    m4-deb12 xfce4-panel
+    0x00a00028 -1 0    0    1920 1080 m4-deb12 Desktop
+    0x00c00014 -1 807  1149 306  49   m4-deb12 xfce4-panel
+    0x02000003  0 0    0    1920 1080 m4-deb12 Terminal - m4@m4-deb12: /
+    0x02000031  0 963  85   957  1053 m4-deb12 Terminal - m4@m4-deb12: /
+wmctrl -r W1 -b remove,fullscreen    rc=0 reply=
+wmctrl -r W1 -b add,shaded           rc=0 reply=
+shot b11-shaded.xwd 8297579B
+    0x00c00003 -1 0    0    1920 27   m4-deb12 xfce4-panel
+    0x00c00010 -1 807  1077 306  3    m4-deb12 xfce4-panel
+    0x00a00028 -1 0    0    1920 1080 m4-deb12 Desktop
+    0x00c00014 -1 807  1149 306  49   m4-deb12 xfce4-panel
+    0x02000003  0 10   85   957  1053 m4-deb12 Terminal - m4@m4-deb12: /
+    0x02000031  0 963  85   957  1053 m4-deb12 Terminal - m4@m4-deb12: /
+wmctrl -r W1 -b remove,shaded        rc=0 reply=
+xdotool windowminimize W1            rc=0 reply=
+shot b12-minimized.xwd 8297579B
+    0x00c00003 -1 0    0    1920 27   m4-deb12 xfce4-panel
+    0x00c00010 -1 807  1077 306  3    m4-deb12 xfce4-panel
+    0x00a00028 -1 0    0    1920 1080 m4-deb12 Desktop
+    0x00c00014 -1 807  1149 306  49   m4-deb12 xfce4-panel
+    0x02000003  0 10   85   957  1053 m4-deb12 Terminal - m4@m4-deb12: /
+    0x02000031  0 963  85   957  1053 m4-deb12 Terminal - m4@m4-deb12: /
+xdotool windowmap W1                 rc=0 reply=
+wmctrl -r W1 -t 1 (move to workspace 2) rc=0 reply=
+wmctrl -s 1 (switch to workspace 2)  rc=0 reply=
+shot b13-workspace-2.xwd 8297579B
+    0x00c00003 -1 0    0    1920 27   m4-deb12 xfce4-panel
+    0x00c00010 -1 807  1077 306  3    m4-deb12 xfce4-panel
+    0x00a00028 -1 0    0    1920 1080 m4-deb12 Desktop
+    0x00c00014 -1 807  1149 306  49   m4-deb12 xfce4-panel
+    0x02000003  1 10   85   957  1053 m4-deb12 Terminal - m4@m4-deb12: /
+    0x02000031  0 963  85   957  1053 m4-deb12 Terminal - m4@m4-deb12: /
+wmctrl -s 0 (back to workspace 1)    rc=0 reply=
+wmctrl -k on (show desktop)          rc=0 reply=
+shot b14-show-desktop.xwd 8297579B
+    0x00c00003 -1 0    0    1920 27   m4-deb12 xfce4-panel
+    0x00c00010 -1 -9999 -9999 306  3    m4-deb12 xfce4-panel
+    0x00a00028 -1 0    0    1920 1080 m4-deb12 Desktop
+    0x00c00014 -1 807  1031 306  49   m4-deb12 xfce4-panel
+    0x02000003  1 10   85   957  1053 m4-deb12 Terminal - m4@m4-deb12: /
+    0x02000031  0 963  85   957  1053 m4-deb12 Terminal - m4@m4-deb12: /
+wmctrl -k off (undo show desktop)    rc=0 reply=
+xdotool windowactivate --sync W1     rc=0 reply=
+xdotool keydown alt+Tab (xfwm4 cycle popup) rc=0 reply=
+shot b15-alt-tab-cycle.xwd 8297579B
+xdotool keyup alt+Tab                rc=0 reply=
+wmctrl -c W2 (graceful close)        rc=0 reply=
+shot b16-after-close.xwd 8297579B
+    0x00c00003 -1 0    0    1920 27   m4-deb12 xfce4-panel
+    0x00c00010 -1 807  1077 306  3    m4-deb12 xfce4-panel
+    0x00a00028 -1 0    0    1920 1080 m4-deb12 Desktop
+    0x00c00014 -1 807  1149 306  49   m4-deb12 xfce4-panel
+    0x02000003  1 10   85   957  1053 m4-deb12 Terminal - m4@m4-deb12: /
+wmctrl -c W1 (graceful close)        rc=0 reply=
+    0x00c00003 -1 0    0    1920 27   m4-deb12 xfce4-panel
+    0x00c00010 -1 -9999 -9999 306  3    m4-deb12 xfce4-panel
+    0x00a00028 -1 0    0    1920 1080 m4-deb12 Desktop
+    0x00c00014 -1 807  1031 306  49   m4-deb12 xfce4-panel
+fact wm-windows-final.txt (4 lines)
+DONE

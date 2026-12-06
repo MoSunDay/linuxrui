@@ -1,0 +1,63 @@
+{
+ "label": "A3",
+ "units": [
+  "m0-shell"
+ ],
+ "elapsed_s": 60.0,
+ "clk_tck": 100,
+ "procs": 5,
+ "threads": 13,
+ "pss_kb": 29130,
+ "rss_kb": 43544,
+ "cpu_pct": 0.567,
+ "ctxt_per_s": 65.01,
+ "exited_during": [],
+ "started_during": [],
+ "rows": [
+  {
+   "pid": 20728,
+   "comm": "sway",
+   "threads": 1,
+   "pss_kb": 20554,
+   "rss_kb": 25776,
+   "cpu_pct": 0.517,
+   "ctxt_per_s": 63.01
+  },
+  {
+   "pid": 20747,
+   "comm": "m0-panel",
+   "threads": 9,
+   "pss_kb": 7188,
+   "rss_kb": 9512,
+   "cpu_pct": 0.05,
+   "ctxt_per_s": 2.0
+  },
+  {
+   "pid": 20727,
+   "comm": "dbus-daemon",
+   "threads": 1,
+   "pss_kb": 762,
+   "rss_kb": 4220,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 20719,
+   "comm": "dbus-run-sessio",
+   "threads": 1,
+   "pss_kb": 362,
+   "rss_kb": 2420,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 20746,
+   "comm": "sh",
+   "threads": 1,
+   "pss_kb": 264,
+   "rss_kb": 1616,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  }
+ ]
+}

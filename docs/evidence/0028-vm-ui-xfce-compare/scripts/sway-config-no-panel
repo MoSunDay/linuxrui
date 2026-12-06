@@ -1,0 +1,2 @@
+set $mod Mod4
+output HEADLESS-1 mode 1920x1080

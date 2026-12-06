@@ -1,0 +1,4 @@
+0  * DG: 1920x1080  VP: 0,0  WA: 0,27 1920x1053  Workspace 1
+1  - DG: 1920x1080  VP: N/A  WA: 0,27 1920x1053  Workspace 2
+2  - DG: 1920x1080  VP: N/A  WA: 0,27 1920x1053  Workspace 3
+3  - DG: 1920x1080  VP: N/A  WA: 0,27 1920x1053  Workspace 4

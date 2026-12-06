@@ -1,0 +1,108 @@
+# sway facts of session A (swaymsg IPC), captured at the end of the first walkthrough run
+## version-a.json  (swaymsg -t get_version)
+{
+  "human_readable": "1.7",
+  "variant": "sway",
+  "major": 1,
+  "minor": 7,
+  "patch": 0,
+  "loaded_config_file_name": "\/tmp\/m0sess\/config"
+}
+
+## outputs-a.json  (swaymsg -t get_outputs)
+[
+  {
+    "id": 3,
+    "type": "output",
+    "orientation": "none",
+    "percent": 1.0,
+    "urgent": false,
+    "marks": [
+    ],
+    "layout": "output",
+    "border": "none",
+    "current_border_width": 0,
+    "rect": {
+      "x": 0,
+      "y": 0,
+      "width": 1920,
+      "height": 1080
+    },
+    "deco_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0
+    },
+    "window_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0
+    },
+    "geometry": {
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0
+    },
+    "name": "HEADLESS-1",
+    "window": null,
+    "nodes": [
+    ],
+    "floating_nodes": [
+    ],
+    "focus": [
+      9
+    ],
+    "fullscreen_mode": 0,
+    "sticky": false,
+    "active": true,
+    "dpms": true,
+    "primary": false,
+    "make": "headless",
+    "model": "headless",
+    "serial": "",
+    "scale": 1.0,
+    "scale_filter": "nearest",
+    "transform": "normal",
+    "adaptive_sync_status": "disabled",
+    "current_workspace": "1",
+    "modes": [
+    ],
+    "current_mode": {
+      "width": 1920,
+      "height": 1080,
+      "refresh": 60000
+    },
+    "max_render_time": 0,
+    "focused": true,
+    "subpixel_hinting": "unknown"
+  }
+]
+
+## seats-a.json  (swaymsg -t get_seats)
+[
+  {
+    "name": "seat0",
+    "capabilities": 0,
+    "focus": 9,
+    "devices": [
+    ]
+  }
+]
+
+## inputs-a.json  (swaymsg -t get_inputs)
+[
+]
+
+## binding-modes-a.json  (swaymsg -t get_binding_modes)
+[
+  "default"
+]
+
+## config-a.json  (swaymsg -t get_config)
+{
+  "config": "set $mod Mod4\noutput HEADLESS-1 mode 1920x1080\nfor_window [app_id=\"m0-settings\"] floating enable\nbindsym $mod+s exec m0-settings\nbindsym --release $mod+d exec m0-launcher --toggle\nexec m0-panel\n"
+}
+

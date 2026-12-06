@@ -1,0 +1,187 @@
+get_version                          rc=0 reply={  "human_readable": "1.7",  "variant": "sway",  "major": 1,  "minor": 7,  "patch": 0,  "loaded_config_file_name": "\/tm
+[
+  {
+    "id": 4,
+    "type": "workspace",
+    "orientation": "horizontal",
+    "percent": null,
+    "urgent": false,
+    "marks": [
+    ],
+    "layout": "splith",
+    "border": "none",
+    "current_border_width": 0,
+    "rect": {
+      "x": 0,
+      "y": 42,
+      "width": 1920,
+      "height": 1038
+    },
+    "deco_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0
+    },
+    "window_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0
+    },
+    "geometry": {
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0
+    },
+    "name": "1",
+    "window": null,
+    "nodes": [
+    ],
+    "floating_nodes": [
+    ],
+    "focus": [
+    ],
+    "fullscreen_mode": 1,
+    "sticky": false,
+    "num": 1,
+    "output": "HEADLESS-1",
+    "representation": null,
+    "focused": true,
+    "visible": true
+  }
+]
+shot a1-idle.png 9162B
+exec foot #1                         rc=0 reply=[  {    "success": true  }]
+exec foot #2                         rc=0 reply=[  {    "success": true  }]
+shot a2-two-windows-tiled.png 12036B
+        workspace name=__i3_scratch           app_id=None           pid=None visible=None layer=None rect=0,0,1920x1080
+        workspace name=1                      app_id=None           pid=None visible=None layer=None rect=0,42,1920x1038
+          con       name=foot                   app_id=foot           pid=2420 visible=True layer=None rect=0,67,960x1013
+          con       name=foot                   app_id=foot           pid=2444 visible=True layer=None rect=960,67,960x1013
+focus left                           rc=0 reply=[  {    "success": true  }]
+shot a3-focus-left.png 12040B
+move container to workspace 2        rc=0 reply=[  {    "success": true  }]
+workspace 2                          rc=0 reply=[  {    "success": true  }]
+shot a4-workspace-2.png 11473B
+        workspace name=__i3_scratch           app_id=None           pid=None visible=None layer=None rect=0,0,1920x1080
+        workspace name=1                      app_id=None           pid=None visible=None layer=None rect=0,42,1920x1038
+          con       name=foot                   app_id=foot           pid=2444 visible=False layer=None rect=0,67,1920x1013
+        workspace name=2                      app_id=None           pid=None visible=None layer=None rect=0,42,1920x1038
+          con       name=foot                   app_id=foot           pid=2420 visible=True layer=None rect=0,67,1920x1013
+workspace back_and_forth             rc=0 reply=[  {    "success": true  }]
+floating toggle                      rc=0 reply=[  {    "success": true  }]
+shot a5-floating.png 11562B
+        workspace name=__i3_scratch           app_id=None           pid=None visible=None layer=None rect=0,0,1920x1080
+        workspace name=1                      app_id=None           pid=None visible=None layer=None rect=0,42,1920x1038
+          floating_con name=foot                   app_id=foot           pid=2444 visible=True layer=None rect=608,311,704x502
+        workspace name=2                      app_id=None           pid=None visible=None layer=None rect=0,42,1920x1038
+          con       name=foot                   app_id=foot           pid=2420 visible=False layer=None rect=0,67,1920x1013
+resize shrink width 200 px           rc=0 reply=[  {    "success": true  }]
+        workspace name=__i3_scratch           app_id=None           pid=None visible=None layer=None rect=0,0,1920x1080
+        workspace name=1                      app_id=None           pid=None visible=None layer=None rect=0,42,1920x1038
+          floating_con name=foot                   app_id=foot           pid=2444 visible=True layer=None rect=708,311,504x502
+        workspace name=2                      app_id=None           pid=None visible=None layer=None rect=0,42,1920x1038
+          con       name=foot                   app_id=foot           pid=2420 visible=False layer=None rect=0,67,1920x1013
+fullscreen toggle                    rc=0 reply=[  {    "success": true  }]
+shot a6-fullscreen.png 10178B
+        workspace name=__i3_scratch           app_id=None           pid=None visible=None layer=None rect=0,0,1920x1080
+        workspace name=1                      app_id=None           pid=None visible=None layer=None rect=0,42,1920x1038
+          floating_con name=foot                   app_id=foot           pid=2444 visible=True layer=None rect=0,0,1920x1080
+        workspace name=2                      app_id=None           pid=None visible=None layer=None rect=0,42,1920x1038
+          con       name=foot                   app_id=foot           pid=2420 visible=False layer=None rect=0,67,1920x1013
+fullscreen toggle (back)             rc=0 reply=[  {    "success": true  }]
+move to scratchpad                   rc=0 reply=[  {    "success": true  }]
+        workspace name=__i3_scratch           app_id=None           pid=None visible=None layer=None rect=0,0,1920x1080
+          floating_con name=foot                   app_id=foot           pid=2444 visible=False layer=None rect=708,286,504x527
+        workspace name=1                      app_id=None           pid=None visible=None layer=None rect=0,42,1920x1038
+        workspace name=2                      app_id=None           pid=None visible=None layer=None rect=0,42,1920x1038
+          con       name=foot                   app_id=foot           pid=2420 visible=False layer=None rect=0,67,1920x1013
+scratchpad show                      rc=0 reply=[  {    "success": true  }]
+shot a7-scratchpad-show.png 11551B
+move to scratchpad (hide)            rc=0 reply=[  {    "success": true  }]
+exec m0-settings                     rc=0 reply=[  {    "success": true  }]
+shot a8-settings.png 24944B
+        workspace name=__i3_scratch           app_id=None           pid=None visible=None layer=None rect=0,0,1920x1080
+          floating_con name=foot                   app_id=foot           pid=2444 visible=False layer=None rect=708,286,504x527
+        workspace name=1                      app_id=None           pid=None visible=None layer=None rect=0,42,1920x1038
+          floating_con name=Settings               app_id=m0-settings    pid=2618 visible=True layer=None rect=720,351,480x420
+        workspace name=2                      app_id=None           pid=None visible=None layer=None rect=0,42,1920x1038
+          con       name=foot                   app_id=foot           pid=2420 visible=False layer=None rect=0,67,1920x1013
+[app_id=m0-settings] kill            rc=0 reply=[  {    "success": true  }]
+exec m0-launcher --toggle (open)     rc=0 reply=[  {    "success": true  }]
+shot a9-launcher.png 32020B
+        workspace name=__i3_scratch           app_id=None           pid=None visible=None layer=None rect=0,0,1920x1080
+          floating_con name=foot                   app_id=foot           pid=2444 visible=False layer=None rect=708,286,504x527
+        workspace name=1                      app_id=None           pid=None visible=None layer=None rect=0,42,1920x1038
+        workspace name=2                      app_id=None           pid=None visible=None layer=None rect=0,42,1920x1038
+          con       name=foot                   app_id=foot           pid=2420 visible=False layer=None rect=0,67,1920x1013
+exec m0-launcher --toggle (close)    rc=0 reply=[  {    "success": true  }]
+        workspace name=__i3_scratch           app_id=None           pid=None visible=None layer=None rect=0,0,1920x1080
+          floating_con name=foot                   app_id=foot           pid=2444 visible=False layer=None rect=708,286,504x527
+        workspace name=1                      app_id=None           pid=None visible=None layer=None rect=0,42,1920x1038
+        workspace name=2                      app_id=None           pid=None visible=None layer=None rect=0,42,1920x1038
+          con       name=foot                   app_id=foot           pid=2420 visible=False layer=None rect=0,67,1920x1013
+busctl Notify                        rc=0 reply=u 1
+shot a10-notification.png 9522B
+workspace 2                          rc=0 reply=[  {    "success": true  }]
+kill (foot #1)                       rc=0 reply=[  {    "success": true  }]
+        workspace name=__i3_scratch           app_id=None           pid=None visible=None layer=None rect=0,0,1920x1080
+          floating_con name=foot                   app_id=foot           pid=2444 visible=False layer=None rect=708,286,504x527
+        workspace name=2                      app_id=None           pid=None visible=None layer=None rect=0,42,1920x1038
+workspace back_and_forth             rc=0 reply=[  {    "success": true  }]
+[
+  {
+    "id": 9,
+    "type": "workspace",
+    "orientation": "horizontal",
+    "percent": null,
+    "urgent": false,
+    "marks": [
+    ],
+    "layout": "splith",
+    "border": "none",
+    "current_border_width": 0,
+    "rect": {
+      "x": 0,
+      "y": 42,
+      "width": 1920,
+      "height": 1038
+    },
+    "deco_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0
+    },
+    "window_rect": {
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0
+    },
+    "geometry": {
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0
+    },
+    "name": "1",
+    "window": null,
+    "nodes": [
+    ],
+    "floating_nodes": [
+    ],
+    "focus": [
+    ],
+    "fullscreen_mode": 1,
+    "sticky": false,
+    "num": 1,
+    "output": "HEADLESS-1",
+    "representation": null,
+    "focused": true,
+    "visible": true
+  }
+]
+DONE

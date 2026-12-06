@@ -1,0 +1,117 @@
+{
+ "label": "A2",
+ "units": [
+  "m0-shell"
+ ],
+ "elapsed_s": 60.0,
+ "clk_tck": 100,
+ "procs": 11,
+ "threads": 27,
+ "pss_kb": 54551,
+ "rss_kb": 97344,
+ "cpu_pct": 0.6,
+ "ctxt_per_s": 65.03,
+ "exited_during": [],
+ "started_during": [],
+ "rows": [
+  {
+   "pid": 20728,
+   "comm": "sway",
+   "threads": 1,
+   "pss_kb": 22458,
+   "rss_kb": 33392,
+   "cpu_pct": 0.533,
+   "ctxt_per_s": 63.03
+  },
+  {
+   "pid": 20808,
+   "comm": "foot",
+   "threads": 5,
+   "pss_kb": 10637,
+   "rss_kb": 17772,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 20828,
+   "comm": "foot",
+   "threads": 5,
+   "pss_kb": 8505,
+   "rss_kb": 15584,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 20747,
+   "comm": "m0-panel",
+   "threads": 9,
+   "pss_kb": 7156,
+   "rss_kb": 9512,
+   "cpu_pct": 0.067,
+   "ctxt_per_s": 2.0
+  },
+  {
+   "pid": 20829,
+   "comm": "bash",
+   "threads": 1,
+   "pss_kb": 2095,
+   "rss_kb": 4748,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 20810,
+   "comm": "bash",
+   "threads": 1,
+   "pss_kb": 2084,
+   "rss_kb": 4700,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 20727,
+   "comm": "dbus-daemon",
+   "threads": 1,
+   "pss_kb": 716,
+   "rss_kb": 4220,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 20719,
+   "comm": "dbus-run-sessio",
+   "threads": 1,
+   "pss_kb": 349,
+   "rss_kb": 2420,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 20807,
+   "comm": "sh",
+   "threads": 1,
+   "pss_kb": 188,
+   "rss_kb": 1712,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 20826,
+   "comm": "sh",
+   "threads": 1,
+   "pss_kb": 185,
+   "rss_kb": 1668,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 20746,
+   "comm": "sh",
+   "threads": 1,
+   "pss_kb": 178,
+   "rss_kb": 1616,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  }
+ ]
+}

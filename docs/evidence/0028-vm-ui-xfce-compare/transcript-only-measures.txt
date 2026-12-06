@@ -1,0 +1,20 @@
+# Measures that exist only as console transcript (raw files were lost with a guest run-dir
+# cleanup before being pulled). Values copied verbatim from the console output of the same
+# scripts/measure.py. They are NOT needed for the conclusions in README.md: every state
+# below was re-measured later with the raw files kept (see A/ and B/measure-*.txt).
+
+## session A, first walkthrough session (05:56-05:59Z)
+# A2 (two foot windows tiled, 60 s):   PSS 51,437 kB (11 procs)
+# A3 (after closing both windows, 60 s): PSS 27,607 kB (5 procs)
+## session A, fresh session 3 (05:57-06:00Z)
+# A4 (idle, 60 s):  panel 7,170-7,172 kB ; total 28,300-28,406 kB (5 procs)
+# A5 (after walkthrough, idle, 60 s):   panel 7,172 kB ; total 28,406 kB
+
+## session B, first XFCE session (started 06:07:07Z; idle, 60 s, 06:08-06:09Z)
+# TOTAL procs=26 threads=78 PSS_kB=297295 RSS_kB=655824 CPU%1core=0.250 ctxt/s=11.4
+# Xvfb 91,857 | xfdesktop 42,876 | xfce4-session 41,293 | xfce4-panel 14,318 | xfwm4 12,704
+# tumblerd 9,985 | panel plugins 6.8-10.9k each | xiccd 8,033 | xfsettingsd 7,627 | Thunar 6,978
+# xfce4-notifyd 5,566 | xfconfd 1,249 | gvfs*, at-spi*, ssh-agent, 2x dbus-daemon
+# xfwm4 logged "Another compositing manager is running on screen 0" at 06:07:09Z
+# (B/journal-xfce.txt) -> compositing was not acquired in that session; the xfwm4 figure
+# (12.7 MB) contrasts with 47.3 MB in the compositing session (B/measure-B.txt).

@@ -1,0 +1,6 @@
+set $mod Mod4
+output HEADLESS-1 mode 1920x1080
+for_window [app_id="m0-settings"] floating enable
+bindsym $mod+s exec m0-settings
+bindsym --release $mod+d exec m0-launcher --toggle
+exec m0-panel

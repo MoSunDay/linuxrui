@@ -1,0 +1,11 @@
+label=B-sysdaemons units=avahi-daemon,colord,polkit,rtkit-daemon,udisks2,upower elapsed=20.0s clk_tck=100
+comm                pid  threads   PSS_kB   RSS_kB  CPU%1core   ctxt/s
+udisksd            8413        5     8922    15716      0.000     0.00
+colord            14546        3     6776    12460      0.000     0.00
+polkitd            8419        3     4213    10020      0.000     0.00
+upowerd           14499        3     1916     6592      0.000     0.00
+avahi-daemon       8342        1      802     3752      0.000     0.00
+rtkit-daemon      14165        3      609     3424      0.000     0.00
+avahi-daemon       8343        1      364     1456      0.000     0.00
+TOTAL procs=7 threads=19 PSS_kB=23602 RSS_kB=53420 CPU%1core=0.000 ctxt/s=0.00
+exited_during=[] started_during=[]

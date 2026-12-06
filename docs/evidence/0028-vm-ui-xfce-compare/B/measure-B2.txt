@@ -1,0 +1,32 @@
+label=B2 units=xfvfb,xfce-sess,xfterm1 elapsed=60.02s clk_tck=100
+comm                pid  threads   PSS_kB   RSS_kB  CPU%1core   ctxt/s
+Xvfb              14414        1   101429   143092      0.000     0.22
+xfdesktop         14516        3    50682    86820      0.000     0.02
+xfwm4             14481       12    50612   106196      0.000     0.10
+xfce4-session     14438        3    34038    79836      0.000     0.00
+xfce4-panel       14504        3    18321    46532      0.000     0.13
+xfce4-terminal    20119        3    13796    37024      0.000     0.00
+panel-10-notifi   14590        3    10653    37764      0.000     0.00
+xfce4-notifyd     14529        3     9517    29192      0.000     0.00
+panel-8-pulseau   14588        3     9184    30984      0.167    10.00
+panel-14-action   14608        3     9140    28724      0.000     0.00
+panel-6-systray   14586        3     8728    25848      0.000     0.00
+xiccd             14523        3     8048    14880      0.000     0.00
+xfsettingsd       14496        3     7541    25612      0.000     0.00
+Thunar            14508        3     6914    23420      0.000     0.00
+gvfs-udisks2-vo   14558        4     5321    14744      0.000     0.00
+at-spi2-registr   14466        3     3396    10536      0.000     0.00
+at-spi-bus-laun   14451        4     3333    10444      0.000     0.00
+xfconfd           15081        3     3188     8480      0.000     0.00
+bash              20197        1     2038     4792      0.000     0.00
+bash              20165        1     2036     4740      0.000     0.00
+gvfsd-trash       14572        3     1910     8672      0.000     0.00
+gvfsd             14485        3     1543     7556      0.000     0.00
+ssh-agent         14472        1     1120     1988      0.000     0.00
+dbus-daemon       14437        1      934     4556      0.017     1.00
+gvfsd-metadata    14589        3      881     6220      0.000     0.00
+dconf-service     14536        3      774     5524      0.000     0.00
+dbus-daemon       14456        1      722     4296      0.000     0.00
+dbus-run-sessio   14433        1      307     2360      0.000     0.00
+TOTAL procs=28 threads=81 PSS_kB=366106 RSS_kB=810832 CPU%1core=0.184 ctxt/s=11.47
+exited_during=[] started_during=[]

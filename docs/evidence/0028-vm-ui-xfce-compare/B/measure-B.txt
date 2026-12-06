@@ -1,0 +1,30 @@
+label=B units=xfvfb,xfce-sess elapsed=60.02s clk_tck=100
+comm                pid  threads   PSS_kB   RSS_kB  CPU%1core   ctxt/s
+Xvfb              21017        1    92048   126584      0.000     0.20
+xfwm4             21070       12    47274   102924      0.000     0.10
+xfdesktop         21106        3    41077    68664      0.000     0.02
+xfce4-session     21028        3    36342    82968      0.000     0.00
+xfce4-panel       21097        3    16362    43912      0.017     0.13
+panel-10-notifi   21157        3    11017    37692      0.000     0.00
+tumblerd          21119       11     9937    19728      0.000     0.00
+panel-8-pulseau   21155        3     9423    30964      0.167    10.00
+panel-14-action   21185        3     9340    28516      0.000     0.00
+Thunar            21101        3     8905    25180      0.000     0.00
+xfsettingsd       21094        3     7435    25148      0.000     0.00
+gvfs-udisks2-vo   21143        4     7381    16832      0.000     0.00
+panel-6-systray   21150        3     6815    23916      0.000     0.00
+at-spi-bus-laun   21040        4     5370    12336      0.000     0.00
+xiccd             21113        3     4087    10864      0.000     0.00
+gvfsd-trash       21175        3     3965    10552      0.000     0.00
+xfce4-notifyd     21121        3     3513    18644      0.000     0.00
+at-spi2-registr   21054        3     3377    10256      0.000     0.00
+gvfsd             21074        3     1587     7568      0.000     0.00
+xfconfd           21049        3     1178     6248      0.000     0.00
+ssh-agent         21061        1     1109     1976      0.000     0.00
+dbus-daemon       21027        1      901     4564      0.033     1.00
+gvfsd-metadata    21181        3      890     6216      0.000     0.00
+dconf-service     21152        3      817     5696      0.000     0.00
+dbus-daemon       21045        1      701     4364      0.000     0.00
+dbus-run-sessio   21023        1      317     2496      0.000     0.00
+TOTAL procs=26 threads=87 PSS_kB=331168 RSS_kB=734808 CPU%1core=0.217 ctxt/s=11.45
+exited_during=[] started_during=[]

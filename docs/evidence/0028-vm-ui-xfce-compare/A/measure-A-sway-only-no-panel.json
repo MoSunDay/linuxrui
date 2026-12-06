@@ -1,0 +1,27 @@
+{
+ "label": "A-sway-only-no-panel",
+ "units": [
+  "m0-shell"
+ ],
+ "elapsed_s": 30.0,
+ "clk_tck": 100,
+ "procs": 1,
+ "threads": 1,
+ "pss_kb": 21626,
+ "rss_kb": 26548,
+ "cpu_pct": 0.467,
+ "ctxt_per_s": 62.0,
+ "exited_during": [],
+ "started_during": [],
+ "rows": [
+  {
+   "pid": 20535,
+   "comm": "sway",
+   "threads": 1,
+   "pss_kb": 21626,
+   "rss_kb": 26548,
+   "cpu_pct": 0.467,
+   "ctxt_per_s": 62.0
+  }
+ ]
+}

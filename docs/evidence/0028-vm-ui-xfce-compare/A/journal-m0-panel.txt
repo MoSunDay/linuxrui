@@ -1,0 +1,96 @@
+# sudo journalctl -u m0-shell (system.slice/m0-shell.service; session runs 1-5 via sess-sway.sh + 1 sway-only run without panel; last line 06:28:30Z; m0-panel lines + sway/wlr start errors + unit start/stop; foot chatter dropped)
+2026-12-06T05:50:42+0000 systemd[1]: Started m0-shell.service - /usr/bin/bash /tmp/m0sess/sess-sway.sh.
+2026-12-06T05:50:43+0000 bash[915]: 00:00:00.006 [ERROR] [wlr] [render/wlr_renderer.c:322] drmGetDevices2 failed: No such file or directory
+2026-12-06T05:50:43+0000 bash[915]: 00:00:00.006 [ERROR] [wlr] [types/wlr_drm_lease_v1.c:705] No DRM backend supplied, failed to create wlr_drm_lease_v1_manager
+2026-12-06T05:50:43+0000 bash[915]: 00:00:00.080 [ERROR] [wlr] [xwayland/server.c:443] Cannot find Xwayland binary "/usr/bin/Xwayland"
+2026-12-06T05:50:43+0000 bash[915]: 00:00:00.080 [ERROR] [sway/server.c:273] Failed to start Xwayland
+2026-12-06T05:50:43+0000 bash[925]: m0-panel: CONFIG_FALLBACK kind=missing
+2026-12-06T05:50:43+0000 bash[925]: m0-panel: REDUCED_MOTION=off
+2026-12-06T05:50:43+0000 bash[925]: m0-panel: TASKLIST_OK n=0
+2026-12-06T05:50:43+0000 bash[925]: m0-panel: NOTIFYD_OK name=org.freedesktop.Notifications
+2026-12-06T05:50:43+0000 bash[925]: m0-panel: SNI_WATCHER_OK name=org.kde.StatusNotifierWatcher host=self
+2026-12-06T05:53:31+0000 bash[925]: m0-panel: TASKLIST_CHANGED n=1
+2026-12-06T05:53:32+0000 bash[925]: m0-panel: TASKLIST_CHANGED n=2
+2026-12-06T05:53:44+0000 bash[925]: m0-panel: TASKLIST_CHANGED n=3
+2026-12-06T05:53:46+0000 bash[925]: m0-panel: TASKLIST_CHANGED n=2
+2026-12-06T05:53:59+0000 bash[925]: m0-panel: TASKLIST_CHANGED n=1
+2026-12-06T05:54:27+0000 systemd[1]: m0-shell.service: Deactivated successfully.
+2026-12-06T05:54:27+0000 systemd[1]: Stopped m0-shell.service - /usr/bin/bash /tmp/m0sess/sess-sway.sh.
+2026-12-06T05:54:28+0000 systemd[1]: Started m0-shell.service - /usr/bin/bash /tmp/m0sess/sess-sway.sh.
+2026-12-06T05:54:28+0000 bash[1459]: 00:00:00.004 [ERROR] [wlr] [render/wlr_renderer.c:322] drmGetDevices2 failed: No such file or directory
+2026-12-06T05:54:28+0000 bash[1459]: 00:00:00.005 [ERROR] [wlr] [types/wlr_drm_lease_v1.c:705] No DRM backend supplied, failed to create wlr_drm_lease_v1_manager
+2026-12-06T05:54:28+0000 bash[1459]: 00:00:00.035 [ERROR] [wlr] [xwayland/server.c:443] Cannot find Xwayland binary "/usr/bin/Xwayland"
+2026-12-06T05:54:28+0000 bash[1459]: 00:00:00.036 [ERROR] [sway/server.c:273] Failed to start Xwayland
+2026-12-06T05:54:28+0000 bash[1469]: m0-panel: CONFIG_FALLBACK kind=missing
+2026-12-06T05:54:28+0000 bash[1469]: m0-panel: REDUCED_MOTION=off
+2026-12-06T05:54:28+0000 bash[1469]: m0-panel: TASKLIST_OK n=0
+2026-12-06T05:54:28+0000 bash[1469]: m0-panel: SNI_WATCHER_OK name=org.kde.StatusNotifierWatcher host=self
+2026-12-06T05:54:28+0000 bash[1469]: m0-panel: NOTIFYD_OK name=org.freedesktop.Notifications
+2026-12-06T05:54:45+0000 bash[1469]: m0-panel: TASKLIST_CHANGED n=1
+2026-12-06T05:54:46+0000 bash[1469]: m0-panel: TASKLIST_CHANGED n=2
+2026-12-06T05:54:57+0000 bash[1469]: m0-panel: TASKLIST_CHANGED n=3
+2026-12-06T05:55:00+0000 bash[1469]: m0-panel: TASKLIST_CHANGED n=2
+2026-12-06T05:55:12+0000 bash[1469]: m0-panel: TASKLIST_CHANGED n=1
+2026-12-06T05:55:27+0000 bash[1469]: m0-panel: LIFECYCLE exit=disconnected
+2026-12-06T05:55:27+0000 bash[1469]: m0-panel: dispatch failed: other error during loop operation
+2026-12-06T05:55:27+0000 systemd[1]: m0-shell.service: Deactivated successfully.
+2026-12-06T05:55:27+0000 systemd[1]: Stopped m0-shell.service - /usr/bin/bash /tmp/m0sess/sess-sway.sh.
+2026-12-06T05:55:28+0000 systemd[1]: Started m0-shell.service - /usr/bin/bash /tmp/m0sess/sess-sway.sh.
+2026-12-06T05:55:28+0000 bash[1904]: 00:00:00.004 [ERROR] [wlr] [render/wlr_renderer.c:322] drmGetDevices2 failed: No such file or directory
+2026-12-06T05:55:28+0000 bash[1904]: 00:00:00.004 [ERROR] [wlr] [types/wlr_drm_lease_v1.c:705] No DRM backend supplied, failed to create wlr_drm_lease_v1_manager
+2026-12-06T05:55:28+0000 bash[1904]: 00:00:00.034 [ERROR] [wlr] [xwayland/server.c:443] Cannot find Xwayland binary "/usr/bin/Xwayland"
+2026-12-06T05:55:28+0000 bash[1904]: 00:00:00.034 [ERROR] [sway/server.c:273] Failed to start Xwayland
+2026-12-06T05:55:28+0000 bash[1914]: m0-panel: CONFIG_FALLBACK kind=missing
+2026-12-06T05:55:28+0000 bash[1914]: m0-panel: REDUCED_MOTION=off
+2026-12-06T05:55:28+0000 bash[1914]: m0-panel: TASKLIST_OK n=0
+2026-12-06T05:55:28+0000 bash[1914]: m0-panel: NOTIFYD_OK name=org.freedesktop.Notifications
+2026-12-06T05:55:28+0000 bash[1914]: m0-panel: SNI_WATCHER_OK name=org.kde.StatusNotifierWatcher host=self
+2026-12-06T05:55:36+0000 bash[1914]: m0-panel: TASKLIST_CHANGED n=1
+2026-12-06T05:55:37+0000 bash[1914]: m0-panel: TASKLIST_CHANGED n=2
+2026-12-06T05:55:49+0000 bash[1914]: m0-panel: TASKLIST_CHANGED n=3
+2026-12-06T05:55:51+0000 bash[1914]: m0-panel: TASKLIST_CHANGED n=2
+2026-12-06T05:56:03+0000 bash[1914]: m0-panel: TASKLIST_CHANGED n=1
+2026-12-06T05:56:17+0000 systemd[1]: m0-shell.service: Deactivated successfully.
+2026-12-06T05:56:17+0000 systemd[1]: Stopped m0-shell.service - /usr/bin/bash /tmp/m0sess/sess-sway.sh.
+2026-12-06T05:56:18+0000 systemd[1]: Started m0-shell.service - /usr/bin/bash /tmp/m0sess/sess-sway.sh.
+2026-12-06T05:56:18+0000 bash[2343]: 00:00:00.004 [ERROR] [wlr] [render/wlr_renderer.c:322] drmGetDevices2 failed: No such file or directory
+2026-12-06T05:56:18+0000 bash[2343]: 00:00:00.004 [ERROR] [wlr] [types/wlr_drm_lease_v1.c:705] No DRM backend supplied, failed to create wlr_drm_lease_v1_manager
+2026-12-06T05:56:18+0000 bash[2343]: 00:00:00.034 [ERROR] [wlr] [xwayland/server.c:443] Cannot find Xwayland binary "/usr/bin/Xwayland"
+2026-12-06T05:56:18+0000 bash[2343]: 00:00:00.034 [ERROR] [sway/server.c:273] Failed to start Xwayland
+2026-12-06T05:56:18+0000 bash[2353]: m0-panel: CONFIG_FALLBACK kind=missing
+2026-12-06T05:56:18+0000 bash[2353]: m0-panel: REDUCED_MOTION=off
+2026-12-06T05:56:18+0000 bash[2353]: m0-panel: TASKLIST_OK n=0
+2026-12-06T05:56:18+0000 bash[2353]: m0-panel: NOTIFYD_OK name=org.freedesktop.Notifications
+2026-12-06T05:56:18+0000 bash[2353]: m0-panel: SNI_WATCHER_OK name=org.kde.StatusNotifierWatcher host=self
+2026-12-06T05:56:23+0000 bash[2353]: m0-panel: TASKLIST_CHANGED n=1
+2026-12-06T05:56:25+0000 bash[2353]: m0-panel: TASKLIST_CHANGED n=2
+2026-12-06T05:56:36+0000 bash[2353]: m0-panel: TASKLIST_CHANGED n=3
+2026-12-06T05:56:38+0000 bash[2353]: m0-panel: TASKLIST_CHANGED n=2
+2026-12-06T05:56:43+0000 bash[2353]: m0-panel: NOTIFY_ADDED id=1
+2026-12-06T05:56:50+0000 bash[2353]: m0-panel: NOTIFY_EXPIRED id=1
+2026-12-06T05:56:51+0000 bash[2353]: m0-panel: TASKLIST_CHANGED n=1
+2026-12-06T05:57:51+0000 bash[2353]: m0-panel: TASKLIST_CHANGED n=0
+2026-12-06T05:57:51+0000 bash[2353]: m0-panel: TASKLIST_CHANGED n=1
+2026-12-06T05:57:52+0000 bash[2353]: m0-panel: TASKLIST_CHANGED n=2
+2026-12-06T05:59:12+0000 bash[2353]: m0-panel: TASKLIST_CHANGED n=0
+2026-12-06T06:00:35+0000 systemd[1]: m0-shell.service: Deactivated successfully.
+2026-12-06T06:00:35+0000 systemd[1]: Stopped m0-shell.service - /usr/bin/bash /tmp/m0sess/sess-sway.sh.
+2026-12-06T06:00:36+0000 systemd[1]: Started m0-shell.service - /usr/bin/bash /tmp/m0sess/sess-sway.sh.
+2026-12-06T06:00:36+0000 bash[2898]: 00:00:00.004 [ERROR] [wlr] [render/wlr_renderer.c:322] drmGetDevices2 failed: No such file or directory
+2026-12-06T06:00:36+0000 bash[2898]: 00:00:00.004 [ERROR] [wlr] [types/wlr_drm_lease_v1.c:705] No DRM backend supplied, failed to create wlr_drm_lease_v1_manager
+2026-12-06T06:00:36+0000 bash[2898]: 00:00:00.028 [ERROR] [wlr] [xwayland/server.c:443] Cannot find Xwayland binary "/usr/bin/Xwayland"
+2026-12-06T06:00:36+0000 bash[2898]: 00:00:00.029 [ERROR] [sway/server.c:273] Failed to start Xwayland
+2026-12-06T06:00:36+0000 bash[2908]: m0-panel: CONFIG_FALLBACK kind=missing
+2026-12-06T06:00:36+0000 bash[2908]: m0-panel: REDUCED_MOTION=off
+2026-12-06T06:00:36+0000 bash[2908]: m0-panel: TASKLIST_OK n=0
+2026-12-06T06:00:36+0000 bash[2908]: m0-panel: SNI_WATCHER_OK name=org.kde.StatusNotifierWatcher host=self
+2026-12-06T06:00:36+0000 bash[2908]: m0-panel: NOTIFYD_OK name=org.freedesktop.Notifications
+2026-12-06T06:03:26+0000 systemd[1]: m0-shell.service: Deactivated successfully.
+2026-12-06T06:03:26+0000 systemd[1]: Stopped m0-shell.service - /usr/bin/bash /tmp/m0sess/sess-sway.sh.
+2026-12-06T06:27:35+0000 systemd[1]: Started m0-shell.service - /usr/bin/bash -c mkdir -p /tmp/m0sess/xdg-a && chmod 700 /tmp/m0sess/xdg-a && exec sway --unsupported-gpu -c /tmp/m0sess/config-sway-only.
+2026-12-06T06:27:35+0000 bash[20535]: 00:00:00.005 [ERROR] [wlr] [render/wlr_renderer.c:322] drmGetDevices2 failed: No such file or directory
+2026-12-06T06:27:35+0000 bash[20535]: 00:00:00.005 [ERROR] [wlr] [types/wlr_drm_lease_v1.c:705] No DRM backend supplied, failed to create wlr_drm_lease_v1_manager
+2026-12-06T06:27:35+0000 bash[20535]: 00:00:00.038 [ERROR] [wlr] [xwayland/server.c:443] Cannot find Xwayland binary "/usr/bin/Xwayland"
+2026-12-06T06:27:35+0000 bash[20535]: 00:00:00.038 [ERROR] [sway/server.c:273] Failed to start Xwayland
+2026-12-06T06:28:30+0000 systemd[1]: m0-shell.service: Deactivated successfully.
+2026-12-06T06:28:30+0000 systemd[1]: Stopped m0-shell.service - /usr/bin/bash -c mkdir -p /tmp/m0sess/xdg-a && chmod 700 /tmp/m0sess/xdg-a && exec sway --unsupported-gpu -c /tmp/m0sess/config-sway-only.

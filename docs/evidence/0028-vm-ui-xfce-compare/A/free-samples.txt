@@ -1,0 +1,16 @@
+## free-before-A
+               total        used        free      shared  buff/cache   available
+Mem:            7953         360        7445           9         390        7592
+Swap:              0           0           0
+## free-after-A
+               total        used        free      shared  buff/cache   available
+Mem:            7953         362        7442           9         390        7590
+Swap:              0           0           0
+## free-before-A2
+               total        used        free      shared  buff/cache   available
+Mem:            7953         444        5739          23        2070        7509
+Swap:              0           0           0
+## free-after-A2
+               total        used        free      shared  buff/cache   available
+Mem:            7953         444        5739          23        2070        7508
+Swap:              0           0           0

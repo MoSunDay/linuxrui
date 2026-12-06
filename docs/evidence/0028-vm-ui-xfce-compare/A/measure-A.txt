@@ -1,0 +1,9 @@
+label=A units=m0-shell elapsed=60.0s clk_tck=100
+comm                pid  threads   PSS_kB   RSS_kB  CPU%1core   ctxt/s
+sway                915        1    19742    23804      0.483    62.96
+m0-panel            925        9     7173     9416      0.067     2.03
+dbus-daemon         914        1      964     4172      0.000     0.00
+dbus-run-sessio     909        1      424     2344      0.000     0.00
+sh                  924        1      279     1592      0.000     0.00
+TOTAL procs=5 threads=13 PSS_kB=28582 RSS_kB=41328 CPU%1core=0.550 ctxt/s=64.99
+exited_during=[] started_during=[]

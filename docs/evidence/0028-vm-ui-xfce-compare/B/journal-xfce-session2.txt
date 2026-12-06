@@ -1,0 +1,31 @@
+2026-12-06T06:33:01+0000 m4-deb12 systemd[1]: Started xfvfb.service - /usr/bin/Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp -ac -noreset.
+2026-12-06T06:33:04+0000 m4-deb12 systemd[1]: Started xfce-sess.service - /usr/bin/bash /tmp/m0sess/sess-xfce.sh.
+2026-12-06T06:33:04+0000 m4-deb12 bash[21028]: /usr/bin/startxfce4: X server already running on display :99
+2026-12-06T06:33:04+0000 m4-deb12 bash[21027]: dbus-daemon[21027]: [session uid=1000 pid=21027] Activating service name='org.freedesktop.systemd1' requested by ':1.0' (uid=1000 pid=21036 comm="systemctl --user list-jobs")
+2026-12-06T06:33:04+0000 m4-deb12 bash[21027]: dbus-daemon[21027]: [session uid=1000 pid=21027] Activated service 'org.freedesktop.systemd1' failed: Process org.freedesktop.systemd1 exited with status 1
+2026-12-06T06:33:04+0000 m4-deb12 bash[21027]: dbus-daemon[21027]: [session uid=1000 pid=21027] Activating service name='org.a11y.Bus' requested by ':1.1' (uid=1000 pid=21028 comm="xfce4-session")
+2026-12-06T06:33:04+0000 m4-deb12 bash[21027]: dbus-daemon[21027]: [session uid=1000 pid=21027] Successfully activated service 'org.a11y.Bus'
+2026-12-06T06:33:04+0000 m4-deb12 bash[21027]: dbus-daemon[21027]: [session uid=1000 pid=21027] Activating service name='org.xfce.Xfconf' requested by ':1.3' (uid=1000 pid=21028 comm="xfce4-session")
+2026-12-06T06:33:04+0000 m4-deb12 bash[21027]: dbus-daemon[21027]: [session uid=1000 pid=21027] Successfully activated service 'org.xfce.Xfconf'
+2026-12-06T06:33:04+0000 m4-deb12 bash[21045]: dbus-daemon[21045]: Activating service name='org.a11y.atspi.Registry' requested by ':1.0' (uid=1000 pid=21028 comm="xfce4-session")
+2026-12-06T06:33:04+0000 m4-deb12 bash[21045]: dbus-daemon[21045]: Successfully activated service 'org.a11y.atspi.Registry'
+2026-12-06T06:33:04+0000 m4-deb12 bash[21054]: SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+2026-12-06T06:33:04+0000 m4-deb12 bash[21059]: /usr/bin/iceauth:  creating new authority file /tmp/m0sess/xdg-b/ICEauthority
+2026-12-06T06:33:04+0000 m4-deb12 bash[21067]: gpg-agent: a gpg-agent is already running - not starting a new one
+2026-12-06T06:33:05+0000 m4-deb12 bash[21027]: dbus-daemon[21027]: [session uid=1000 pid=21027] Activating service name='org.gtk.vfs.Daemon' requested by ':1.7' (uid=1000 pid=21070 comm="xfwm4")
+2026-12-06T06:33:05+0000 m4-deb12 bash[21027]: dbus-daemon[21027]: [session uid=1000 pid=21027] Successfully activated service 'org.gtk.vfs.Daemon'
+2026-12-06T06:33:05+0000 m4-deb12 xfwm4[21070]: Unsupported GL renderer (llvmpipe (LLVM 15.0.6, 256 bits)).
+2026-12-06T06:33:05+0000 m4-deb12 bash[21027]: dbus-daemon[21027]: [session uid=1000 pid=21027] Activating service name='org.freedesktop.thumbnails.Thumbnailer1' requested by ':1.12' (uid=1000 pid=21106 comm="xfdesktop")
+2026-12-06T06:33:05+0000 m4-deb12 bash[21112]: Connection failure: Connection refused
+2026-12-06T06:33:05+0000 m4-deb12 bash[21112]: pa_context_connect() failed: Connection refused
+2026-12-06T06:33:05+0000 m4-deb12 polkit-gnome-au[21110]: Unable to determine the session we are in: No session for pid 21110
+2026-12-06T06:33:05+0000 m4-deb12 xiccd[21113]: EDID is empty
+2026-12-06T06:33:05+0000 m4-deb12 bash[21027]: dbus-daemon[21027]: [session uid=1000 pid=21027] Activating service name='org.gtk.vfs.UDisks2VolumeMonitor' requested by ':1.14' (uid=1000 pid=21119 comm="/usr/lib/x86_64-linux-gnu/tumbler-1/tumblerd")
+2026-12-06T06:33:05+0000 m4-deb12 xiccd[21113]: failed to create colord device: failed to obtain org.freedesktop.color-manager.create-device auth
+2026-12-06T06:33:05+0000 m4-deb12 bash[21027]: dbus-daemon[21027]: [session uid=1000 pid=21027] Activating service name='ca.desrt.dconf' requested by ':1.17' (uid=1000 pid=21114 comm="light-locker")
+2026-12-06T06:33:05+0000 m4-deb12 bash[21027]: dbus-daemon[21027]: [session uid=1000 pid=21027] Successfully activated service 'ca.desrt.dconf'
+2026-12-06T06:33:05+0000 m4-deb12 light-locker[21114]: session_id is not set, is /proc mounted with hidepid>0?
+2026-12-06T06:33:06+0000 m4-deb12 bash[21027]: dbus-daemon[21027]: [session uid=1000 pid=21027] Successfully activated service 'org.gtk.vfs.UDisks2VolumeMonitor'
+2026-12-06T06:33:06+0000 m4-deb12 bash[21027]: dbus-daemon[21027]: [session uid=1000 pid=21027] Successfully activated service 'org.freedesktop.thumbnails.Thumbnailer1'
+2026-12-06T06:33:06+0000 m4-deb12 bash[21027]: dbus-daemon[21027]: [session uid=1000 pid=21027] Activating service name='org.gtk.vfs.Metadata' requested by ':1.12' (uid=1000 pid=21106 comm="xfdesktop")
+2026-12-06T06:33:06+0000 m4-deb12 bash[21027]: dbus-daemon[21027]: [session uid=1000 pid=21027] Successfully activated service 'org.gtk.vfs.Metadata'

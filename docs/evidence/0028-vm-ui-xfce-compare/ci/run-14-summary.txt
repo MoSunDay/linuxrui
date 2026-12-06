@@ -1,0 +1,41 @@
+run #14 id=47614456572 completed/success sha=e7d003e attempt=1 event=push created=2026-12-06T05:43:45Z started=2026-12-06T05:43:45Z updated=2026-12-06T05:48:11Z
+job no-x11-client id=145971311642 completed/success started=2026-12-06T05:43:49Z completed=2026-12-06T05:46:14Z
+   [1] Set up job completed/success
+   [2] Run actions/checkout@v4 completed/success
+   [3] Run dtolnay/rust-toolchain@stable completed/success
+   [4] Run Swatinem/rust-cache@v2 completed/success
+   [5] system packages (pkg-config build deps) completed/success
+   [6] Run cargo build --workspace --release --locked --bins completed/success
+   [7] ldd every release binary completed/success
+   [13] Post Run Swatinem/rust-cache@v2 completed/success
+   [14] Post Run actions/checkout@v4 completed/success
+   [15] Complete job completed/success
+annot no-x11-client: warning .github:2 Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+annot no-x11-client: 1 entry
+job supply-chain id=145971311837 completed/success started=2026-12-06T05:43:49Z completed=2026-12-06T05:48:04Z
+   [1] Set up job completed/success
+   [2] Run actions/checkout@v4 completed/success
+   [3] Run dtolnay/rust-toolchain@stable completed/success
+   [4] cargo tree record (§10.2) completed/success
+   [5] cargo audit (RustSec, policy .cargo/audit.toml) completed/success
+   [6] cargo deny (licenses/bans/sources, policy deny.toml) completed/success
+   [7] secrets scan (gitleaks, full history) completed/success
+   [14] Post Run actions/checkout@v4 completed/success
+   [15] Complete job completed/success
+annot supply-chain: warning .github:2 Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+annot supply-chain: 1 entry
+job test id=145971311871 completed/success started=2026-12-06T05:43:49Z completed=2026-12-06T05:48:11Z
+   [1] Set up job completed/success
+   [2] Run actions/checkout@v4 completed/success
+   [3] Run dtolnay/rust-toolchain@stable completed/success
+   [4] Run Swatinem/rust-cache@v2 completed/success
+   [5] system packages (pkg-config build deps + headless harness) completed/success
+   [6] Run cargo fmt --all --check completed/success
+   [7] Run cargo clippy --workspace --all-targets --locked -- -D warnings completed/success
+   [8] Run cargo test --workspace --locked completed/success
+   [9] headless harness groups (T6.3, 11 groups via scripts/ci-harness.sh) completed/success
+   [17] Post Run Swatinem/rust-cache@v2 completed/success
+   [18] Post Run actions/checkout@v4 completed/success
+   [19] Complete job completed/success
+annot test: warning .github:2 Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+annot test: 1 entry

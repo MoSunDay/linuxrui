@@ -1,0 +1,31 @@
+# pixel diffs (ImageMagick difference, threshold 5%) — 2026-12-06T06:42:22Z
+# A: sway + m0-shell (grim PNG 1920x1080)
+a1-idle.png vs a2-two-windows-tiled.png: differing px=1991515 bbox=x0..1919,y14..1079
+a2-two-windows-tiled.png vs a3-focus-left.png: differing px=60656 bbox=x0..1919,y14..1079
+a2-two-windows-tiled.png vs a4-workspace-2.png: differing px=35312 bbox=x0..1919,y14..1079
+a1-idle.png vs a5-floating.png: differing px=371658 bbox=x442..1859,y14..812
+a1-idle.png vs a6-fullscreen.png: differing px=2001417 bbox=x0..1919,y2..1079
+a4-workspace-2.png vs a7-scratchpad-show.png: differing px=1744121 bbox=x0..1919,y14..1079
+a1-idle.png vs a8-settings.png: differing px=202463 bbox=x442..1859,y14..770
+a1-idle.png vs a9-launcher.png: differing px=189839 bbox=x442..1859,y14..495
+a1-idle.png vs a10-notification.png: differing px=38724 bbox=x442..1919,y14..147
+# B: XFCE 4.18 on Xvfb (xwd -> PNG 1920x1080)
+b1-idle.png vs b4-notification.png: differing px=17174 bbox=x1627..1903,y43..104
+b1-idle.png vs b5-one-terminal.png: differing px=432945 bbox=x0..1586,y0..543
+b7-tile-right-attempt.png: no difference
+b6-two-terminals.png vs b8-two-terminals-placed.png: differing px=1211685 bbox=x0..1919,y1..1079
+b8-two-terminals-placed.png vs b9-maximized.png: differing px=78744 bbox=x0..1919,y6..1079
+b8-two-terminals-placed.png vs b10-fullscreen.png: differing px=152989 bbox=x0..1919,y0..1079
+b8-two-terminals-placed.png vs b11-shaded.png: differing px=971652 bbox=x0..1869,y14..1079
+b8-two-terminals-placed.png vs b12-minimized.png: differing px=1003597 bbox=x0..1869,y1..1079
+b1-idle.png vs b13-workspace-2.png: differing px=1031708 bbox=x0..1869,y0..1079
+b8-two-terminals-placed.png vs b14-show-desktop.png: differing px=2026641 bbox=x0..1919,y1..1079
+b8-two-terminals-placed.png vs b15-alt-tab-cycle.png: differing px=1955461 bbox=x0..1919,y0..1079
+b1-idle.png vs b16-after-close.png: differing px=1031712 bbox=x0..1869,y0..1079
+
+# accent ink (#36689E) pixel counts, A shots (strip = 1920x3 = 5760 px; chip underline 2 rows)
+a1-idle 5760 | a2-two-windows-tiled 5884 | a3-focus-left 5884 | a4-workspace-2 5884 | a5-floating 5884 | a6-fullscreen 0 (panel hidden) | a7-scratchpad-show 5884 | a8-settings 6130 | a9-launcher 27840 | a10-notification 6688
+# panel-region refinements (crop args to diffbox.py)
+a1-idle vs a10-notification, panel strip y0..42: bbox=x442..565,y14..27 (notification indicator chip, 456 px) ; popup region: bbox=x1560..1919,y14..147 (popup 360x106@(1560,42) + clock digits)
+a1-idle vs a2-two-windows-tiled, panel strip: bbox=x442..1859,y14..37 (tasklist chips + clock)
+a2-two-terminals vs a3-focus-left, x0..1800 strip: bbox=x434..573,y14..37 -> active-chip underline moved from x512..573 to x434..495 (62 px wide, 2 rows)

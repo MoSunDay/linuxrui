@@ -1,0 +1,82 @@
+/configver=2
+/panels=Value is an array with 2 items:
+
+1
+2
+/panels/dark-mode=true
+/panels/panel-1/icon-size=16
+/panels/panel-1/length=100
+/panels/panel-1/plugin-ids=Value is an array with 12 items:
+
+1
+2
+3
+4
+5
+6
+8
+10
+11
+12
+13
+14
+/panels/panel-1/position=p=6;x=0;y=0
+/panels/panel-1/position-locked=true
+/panels/panel-1/size=26
+/panels/panel-2/autohide-behavior=1
+/panels/panel-2/length=1
+/panels/panel-2/plugin-ids=Value is an array with 8 items:
+
+15
+16
+17
+18
+19
+20
+21
+22
+/panels/panel-2/position=p=10;x=0;y=0
+/panels/panel-2/position-locked=true
+/panels/panel-2/size=48
+/plugins/plugin-1=applicationsmenu
+/plugins/plugin-10=notification-plugin
+/plugins/plugin-11=separator
+/plugins/plugin-11/style=0
+/plugins/plugin-12=clock
+/plugins/plugin-13=separator
+/plugins/plugin-13/style=0
+/plugins/plugin-14=actions
+/plugins/plugin-15=showdesktop
+/plugins/plugin-16=separator
+/plugins/plugin-17=launcher
+/plugins/plugin-17/items=Value is an array with 1 items:
+
+17965372301.desktop
+/plugins/plugin-18=launcher
+/plugins/plugin-18/items=Value is an array with 1 items:
+
+17965372302.desktop
+/plugins/plugin-19=launcher
+/plugins/plugin-19/items=Value is an array with 1 items:
+
+17965372303.desktop
+/plugins/plugin-2=tasklist
+/plugins/plugin-2/grouping=1
+/plugins/plugin-20=launcher
+/plugins/plugin-20/items=Value is an array with 1 items:
+
+17965372304.desktop
+/plugins/plugin-21=separator
+/plugins/plugin-22=directorymenu
+/plugins/plugin-22/base-directory=/home/m4
+/plugins/plugin-3=separator
+/plugins/plugin-3/expand=true
+/plugins/plugin-3/style=0
+/plugins/plugin-4=pager
+/plugins/plugin-5=separator
+/plugins/plugin-5/style=0
+/plugins/plugin-6=systray
+/plugins/plugin-6/square-icons=true
+/plugins/plugin-8=pulseaudio
+/plugins/plugin-8/enable-keyboard-shortcuts=true
+/plugins/plugin-8/show-notifications=true

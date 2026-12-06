@@ -1,0 +1,253 @@
+{
+ "label": "B",
+ "units": [
+  "xfvfb",
+  "xfce-sess"
+ ],
+ "elapsed_s": 60.02,
+ "clk_tck": 100,
+ "procs": 26,
+ "threads": 87,
+ "pss_kb": 331168,
+ "rss_kb": 734808,
+ "cpu_pct": 0.217,
+ "ctxt_per_s": 11.45,
+ "exited_during": [],
+ "started_during": [],
+ "rows": [
+  {
+   "pid": 21017,
+   "comm": "Xvfb",
+   "threads": 1,
+   "pss_kb": 92048,
+   "rss_kb": 126584,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.2
+  },
+  {
+   "pid": 21070,
+   "comm": "xfwm4",
+   "threads": 12,
+   "pss_kb": 47274,
+   "rss_kb": 102924,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.1
+  },
+  {
+   "pid": 21106,
+   "comm": "xfdesktop",
+   "threads": 3,
+   "pss_kb": 41077,
+   "rss_kb": 68664,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.02
+  },
+  {
+   "pid": 21028,
+   "comm": "xfce4-session",
+   "threads": 3,
+   "pss_kb": 36342,
+   "rss_kb": 82968,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 21097,
+   "comm": "xfce4-panel",
+   "threads": 3,
+   "pss_kb": 16362,
+   "rss_kb": 43912,
+   "cpu_pct": 0.017,
+   "ctxt_per_s": 0.13
+  },
+  {
+   "pid": 21157,
+   "comm": "panel-10-notifi",
+   "threads": 3,
+   "pss_kb": 11017,
+   "rss_kb": 37692,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 21119,
+   "comm": "tumblerd",
+   "threads": 11,
+   "pss_kb": 9937,
+   "rss_kb": 19728,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 21155,
+   "comm": "panel-8-pulseau",
+   "threads": 3,
+   "pss_kb": 9423,
+   "rss_kb": 30964,
+   "cpu_pct": 0.167,
+   "ctxt_per_s": 10.0
+  },
+  {
+   "pid": 21185,
+   "comm": "panel-14-action",
+   "threads": 3,
+   "pss_kb": 9340,
+   "rss_kb": 28516,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 21101,
+   "comm": "Thunar",
+   "threads": 3,
+   "pss_kb": 8905,
+   "rss_kb": 25180,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 21094,
+   "comm": "xfsettingsd",
+   "threads": 3,
+   "pss_kb": 7435,
+   "rss_kb": 25148,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 21143,
+   "comm": "gvfs-udisks2-vo",
+   "threads": 4,
+   "pss_kb": 7381,
+   "rss_kb": 16832,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 21150,
+   "comm": "panel-6-systray",
+   "threads": 3,
+   "pss_kb": 6815,
+   "rss_kb": 23916,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 21040,
+   "comm": "at-spi-bus-laun",
+   "threads": 4,
+   "pss_kb": 5370,
+   "rss_kb": 12336,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 21113,
+   "comm": "xiccd",
+   "threads": 3,
+   "pss_kb": 4087,
+   "rss_kb": 10864,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 21175,
+   "comm": "gvfsd-trash",
+   "threads": 3,
+   "pss_kb": 3965,
+   "rss_kb": 10552,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 21121,
+   "comm": "xfce4-notifyd",
+   "threads": 3,
+   "pss_kb": 3513,
+   "rss_kb": 18644,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 21054,
+   "comm": "at-spi2-registr",
+   "threads": 3,
+   "pss_kb": 3377,
+   "rss_kb": 10256,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 21074,
+   "comm": "gvfsd",
+   "threads": 3,
+   "pss_kb": 1587,
+   "rss_kb": 7568,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 21049,
+   "comm": "xfconfd",
+   "threads": 3,
+   "pss_kb": 1178,
+   "rss_kb": 6248,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 21061,
+   "comm": "ssh-agent",
+   "threads": 1,
+   "pss_kb": 1109,
+   "rss_kb": 1976,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 21027,
+   "comm": "dbus-daemon",
+   "threads": 1,
+   "pss_kb": 901,
+   "rss_kb": 4564,
+   "cpu_pct": 0.033,
+   "ctxt_per_s": 1.0
+  },
+  {
+   "pid": 21181,
+   "comm": "gvfsd-metadata",
+   "threads": 3,
+   "pss_kb": 890,
+   "rss_kb": 6216,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 21152,
+   "comm": "dconf-service",
+   "threads": 3,
+   "pss_kb": 817,
+   "rss_kb": 5696,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 21045,
+   "comm": "dbus-daemon",
+   "threads": 1,
+   "pss_kb": 701,
+   "rss_kb": 4364,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 21023,
+   "comm": "dbus-run-sessio",
+   "threads": 1,
+   "pss_kb": 317,
+   "rss_kb": 2496,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  }
+ ]
+}

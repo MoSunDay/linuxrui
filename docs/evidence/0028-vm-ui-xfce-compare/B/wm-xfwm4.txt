@@ -1,0 +1,4 @@
+Name: Xfwm4
+Class: xfwm4
+PID: 14481
+Window manager's "showing the desktop" mode: OFF

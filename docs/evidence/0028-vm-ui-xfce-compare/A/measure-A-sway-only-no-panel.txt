@@ -1,0 +1,5 @@
+label=A-sway-only-no-panel units=m0-shell elapsed=30.0s clk_tck=100
+comm                pid  threads   PSS_kB   RSS_kB  CPU%1core   ctxt/s
+sway              20535        1    21626    26548      0.467    62.00
+TOTAL procs=1 threads=1 PSS_kB=21626 RSS_kB=26548 CPU%1core=0.467 ctxt/s=62.00
+exited_during=[] started_during=[]

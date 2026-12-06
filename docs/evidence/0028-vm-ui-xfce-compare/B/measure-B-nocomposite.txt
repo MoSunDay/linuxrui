@@ -1,0 +1,29 @@
+label=B-nocomposite units=xfvfb,xfce-sess elapsed=60.02s clk_tck=100
+comm                pid  threads   PSS_kB   RSS_kB  CPU%1core   ctxt/s
+Xvfb              21017        1    76067   118628      0.000     0.13
+xfwm4             21070       12    56349   111936      0.017     0.03
+xfdesktop         21106        3    49238    84928      0.000     0.02
+xfce4-session     21028        3    36408    82980      0.000     0.00
+xfce4-panel       21097        3    18431    46004      0.000     0.13
+panel-10-notifi   21157        3    13108    39796      0.000     0.00
+panel-8-pulseau   21155        3    12143    33060      0.183     9.95
+panel-14-action   21185        3     9370    28580      0.000     0.00
+Thunar            21101        3     8939    25244      0.000     0.00
+panel-6-systray   21150        3     8871    26004      0.000     0.00
+xfsettingsd       21094        3     7480    25212      0.000     0.00
+gvfs-udisks2-vo   21143        4     7411    16832      0.000     0.00
+xiccd             21113        3     6144    12888      0.000     0.00
+xfce4-notifyd     21121        3     5573    20736      0.000     0.00
+at-spi-bus-laun   21040        4     5384    12336      0.000     0.00
+gvfsd-trash       21175        3     3975    10552      0.000     0.00
+at-spi2-registr   21054        3     3389    10256      0.000     0.00
+gvfsd             21074        3     1596     7568      0.000     0.00
+xfconfd           21049        3     1185     6248      0.000     0.00
+ssh-agent         21061        1     1109     1976      0.000     0.00
+dbus-daemon       21027        1      923     4580      0.033     1.00
+gvfsd-metadata    21181        3      901     6216      0.000     0.00
+dconf-service     21152        3      824     5696      0.000     0.00
+dbus-daemon       21045        1      707     4364      0.000     0.00
+dbus-run-sessio   21023        1      320     2496      0.000     0.00
+TOTAL procs=25 threads=76 PSS_kB=335845 RSS_kB=745116 CPU%1core=0.233 ctxt/s=11.26
+exited_during=[] started_during=[]

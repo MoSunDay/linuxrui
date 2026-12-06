@@ -1,0 +1,86 @@
+{
+ "label": "B-sysdaemons",
+ "units": [
+  "avahi-daemon",
+  "colord",
+  "polkit",
+  "rtkit-daemon",
+  "udisks2",
+  "upower"
+ ],
+ "elapsed_s": 20.0,
+ "clk_tck": 100,
+ "procs": 7,
+ "threads": 19,
+ "pss_kb": 23602,
+ "rss_kb": 53420,
+ "cpu_pct": 0.0,
+ "ctxt_per_s": 0.0,
+ "exited_during": [],
+ "started_during": [],
+ "rows": [
+  {
+   "pid": 8413,
+   "comm": "udisksd",
+   "threads": 5,
+   "pss_kb": 8922,
+   "rss_kb": 15716,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 14546,
+   "comm": "colord",
+   "threads": 3,
+   "pss_kb": 6776,
+   "rss_kb": 12460,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 8419,
+   "comm": "polkitd",
+   "threads": 3,
+   "pss_kb": 4213,
+   "rss_kb": 10020,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 14499,
+   "comm": "upowerd",
+   "threads": 3,
+   "pss_kb": 1916,
+   "rss_kb": 6592,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 8342,
+   "comm": "avahi-daemon",
+   "threads": 1,
+   "pss_kb": 802,
+   "rss_kb": 3752,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 14165,
+   "comm": "rtkit-daemon",
+   "threads": 3,
+   "pss_kb": 609,
+   "rss_kb": 3424,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  },
+  {
+   "pid": 8343,
+   "comm": "avahi-daemon",
+   "threads": 1,
+   "pss_kb": 364,
+   "rss_kb": 1456,
+   "cpu_pct": 0.0,
+   "ctxt_per_s": 0.0
+  }
+ ]
+}

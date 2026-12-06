@@ -1,0 +1,17 @@
+# sudo journalctl -u xfce-sess -u xfvfb (startup + non-dbus lines; dbus activation chatter dropped)
+2026-12-06T06:07:00+0000 systemd[1]: Started xfvfb.service - /usr/bin/Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp -ac -noreset.
+2026-12-06T06:07:07+0000 systemd[1]: Started xfce-sess.service - /usr/bin/bash /tmp/m0sess/sess-xfce.sh.
+2026-12-06T06:07:07+0000 bash[14438]: /usr/bin/startxfce4: X server already running on display :99
+2026-12-06T06:07:08+0000 bash[14466]: SpiRegistry daemon is running with well-known name - org.a11y.atspi.Registry
+2026-12-06T06:07:08+0000 bash[14470]: /usr/bin/iceauth:  creating new authority file /tmp/m0sess/xdg-b/ICEauthority
+2026-12-06T06:07:08+0000 bash[14478]: gpg-agent: a gpg-agent is already running - not starting a new one
+2026-12-06T06:07:09+0000 xfwm4[14481]: Another compositing manager is running on screen 0
+2026-12-06T06:07:10+0000 bash[14524]: Connection failure: Connection refused
+2026-12-06T06:07:10+0000 bash[14524]: pa_context_connect() failed: Connection refused
+2026-12-06T06:07:10+0000 light-locker[14525]: session_id is not set, is /proc mounted with hidepid>0?
+2026-12-06T06:07:10+0000 polkit-gnome-au[14521]: Unable to determine the session we are in: No session for pid 14521
+2026-12-06T06:07:10+0000 xiccd[14523]: EDID is empty
+2026-12-06T06:07:10+0000 xfce4-panel[14504]: Plugin "(null)-7" was not found and has been removed from the configuration
+2026-12-06T06:07:10+0000 xfce4-panel[14504]: Plugin "power-manager-plugin-9" was not found and has been removed from the configuration
+2026-12-06T06:07:10+0000 xiccd[14523]: failed to create colord device: failed to obtain org.freedesktop.color-manager.create-device auth
+2026-12-06T06:14:12+0000 xfwm4[14481]: Unsupported GL renderer (llvmpipe (LLVM 15.0.6, 256 bits)).
