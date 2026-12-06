@@ -2,8 +2,8 @@
 
 日期：2026-12-06（宿主 CST；GitHub API 时间戳为 UTC）· 对象 = `221a47d`（T7.4，
 含 `cbd92a0` 弹层销毁顺序修复）与收口提交 `9211c90`（= tag `v1.3.0-m4`）。本目录
-四节：（一）`ci/` 远端 Actions 原始数据与摘要；（二）`build/` 候选二进制重建；（三）
-`packaging/` 打包、静态校验与 deb12 VM 安装验收；（四）发布裁决与 tag。判读文档：
+四个编号节：（一）`ci/` 远端 Actions 原始数据与摘要；（二）`build/` 候选二进制重建；
+（三）`packaging/` 打包、静态校验与 deb12 VM 安装验收；（四）发布裁决与 tag。判读文档：
 远端 run #9 见 `docs/verification/2026-12-05-ci-first-run-fix.md` §10；候选包重建与
 验收见 `docs/verification/2026-12-06-v1.3.0-m4-candidate-rebuild.md`；发布说明见
 `docs/release-notes/v1.3.0-m4-draft.md`。
@@ -34,9 +34,13 @@ warning），见（四）与 `ci/run-12-summary.txt`。
   `annot-test-145923011820.json`、`annot-supply-chain-145923011628.json`、
   `annot-no-x11-client-145923011451.json`：run #12（id 47599121412，`9211c90` =
   tag `v1.3.0-m4` 所指提交）同口径原始数据与摘要。
+- `run-13.json`、`jobs-13.json`、`run-13-summary.txt` 与注解
+  `annot-test-145965939242.json`、`annot-supply-chain-145965939163.json`、
+  `annot-no-x11-client-145965938967.json`：run #13（id 47612762548，`92818bd` =
+  发布后文档修订提交）同口径原始数据与摘要。
 - 取回方式：python3 `urllib`（与 0026 `actions-run8-jobs.txt` 同口径）；run #9 文件于
-  2026-12-06 00:07Z 前后取回，run #12 文件于同日 05:10Z 前后补取；日志端点未认证
-  返回 403，未取。
+  2026-12-06 00:07Z 前后取回，run #12 / #13 文件于同日 05:10Z / 05:43Z 前后补取；
+  日志端点未认证返回 403，未取。
 
 ## （二）build/——候选二进制自 `221a47d` 重建（2026-12-06 00:03–00:11Z）
 
@@ -101,7 +105,11 @@ run #12（id 47599121412，push，`9211c90` = tag 所指提交）**success**，
 warning（`ci/run-12-summary.txt`）。tag 于 run #12 绿后推送，
 `git ls-remote origin refs/tags/v1.3.0-m4` →
 `9211c9023590a6f935009bc33bcce2f395b4beb2`（02:42:36Z 核对，05:09Z 复核不变）。
-run #12 的原始数据无法在 `9211c90` 自身内留档，于后续文档提交补入本目录。
+run #12 的原始数据无法在 `9211c90` 自身内留档，于后续文档提交 `92818bd` 补入本目录。
+
+run #13（id 47612762548，push，`92818bd` = 发布后文档修订提交，tag 不动）**success**，
+2026-12-06T05:22:29Z → 05:27:24Z（4 min 55 s）：三 job 全部 success、步骤全绿，注解
+每 job 仅 1 条同类 warning（`ci/run-13-summary.txt`，随再次文档提交补入）。
 
 ## sha256.txt
 

@@ -1,0 +1,337 @@
+{
+ "jobs": [
+  {
+   "check_run_url": "https://api.github.com/repos/MoSunDay/linuxrui/check-runs/145965938967",
+   "completed_at": "2026-12-06T05:25:41Z",
+   "conclusion": "success",
+   "created_at": "2026-12-06T05:22:30Z",
+   "head_branch": "main",
+   "head_sha": "92818bdefa40ea6c4709be23100ec41fc0d3a951",
+   "html_url": "https://github.com/MoSunDay/linuxrui/actions/runs/47612762548/job/145965938967",
+   "id": 145965938967,
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "name": "no-x11-client",
+   "node_id": "CR_kwDOVu0snM8AAAAh_D95Fw",
+   "run_attempt": 1,
+   "run_id": 47612762548,
+   "run_url": "https://api.github.com/repos/MoSunDay/linuxrui/actions/runs/47612762548",
+   "runner_group_id": 0,
+   "runner_group_name": "GitHub Actions",
+   "runner_id": 1000006081,
+   "runner_name": "GitHub Actions 1000006081",
+   "started_at": "2026-12-06T05:22:33Z",
+   "status": "completed",
+   "steps": [
+    {
+     "completed_at": "2026-12-06T05:22:36Z",
+     "conclusion": "success",
+     "name": "Set up job",
+     "number": 1,
+     "started_at": "2026-12-06T05:22:34Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:22:40Z",
+     "conclusion": "success",
+     "name": "Run actions/checkout@v4",
+     "number": 2,
+     "started_at": "2026-12-06T05:22:36Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:22:49Z",
+     "conclusion": "success",
+     "name": "Run dtolnay/rust-toolchain@stable",
+     "number": 3,
+     "started_at": "2026-12-06T05:22:40Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:23:01Z",
+     "conclusion": "success",
+     "name": "Run Swatinem/rust-cache@v2",
+     "number": 4,
+     "started_at": "2026-12-06T05:22:49Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:23:30Z",
+     "conclusion": "success",
+     "name": "system packages (pkg-config build deps)",
+     "number": 5,
+     "started_at": "2026-12-06T05:23:01Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:25:37Z",
+     "conclusion": "success",
+     "name": "Run cargo build --workspace --release --locked --bins",
+     "number": 6,
+     "started_at": "2026-12-06T05:23:30Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:25:37Z",
+     "conclusion": "success",
+     "name": "ldd every release binary",
+     "number": 7,
+     "started_at": "2026-12-06T05:25:37Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:25:37Z",
+     "conclusion": "success",
+     "name": "Post Run Swatinem/rust-cache@v2",
+     "number": 13,
+     "started_at": "2026-12-06T05:25:37Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:25:37Z",
+     "conclusion": "success",
+     "name": "Post Run actions/checkout@v4",
+     "number": 14,
+     "started_at": "2026-12-06T05:25:37Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:25:37Z",
+     "conclusion": "success",
+     "name": "Complete job",
+     "number": 15,
+     "started_at": "2026-12-06T05:25:37Z",
+     "status": "completed"
+    }
+   ],
+   "url": "https://api.github.com/repos/MoSunDay/linuxrui/actions/jobs/145965938967",
+   "workflow_name": "ci"
+  },
+  {
+   "check_run_url": "https://api.github.com/repos/MoSunDay/linuxrui/check-runs/145965939163",
+   "completed_at": "2026-12-06T05:26:47Z",
+   "conclusion": "success",
+   "created_at": "2026-12-06T05:22:30Z",
+   "head_branch": "main",
+   "head_sha": "92818bdefa40ea6c4709be23100ec41fc0d3a951",
+   "html_url": "https://github.com/MoSunDay/linuxrui/actions/runs/47612762548/job/145965939163",
+   "id": 145965939163,
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "name": "supply-chain",
+   "node_id": "CR_kwDOVu0snM8AAAAh_D952w",
+   "run_attempt": 1,
+   "run_id": 47612762548,
+   "run_url": "https://api.github.com/repos/MoSunDay/linuxrui/actions/runs/47612762548",
+   "runner_group_id": 0,
+   "runner_group_name": "GitHub Actions",
+   "runner_id": 1000006082,
+   "runner_name": "GitHub Actions 1000006082",
+   "started_at": "2026-12-06T05:22:32Z",
+   "status": "completed",
+   "steps": [
+    {
+     "completed_at": "2026-12-06T05:22:34Z",
+     "conclusion": "success",
+     "name": "Set up job",
+     "number": 1,
+     "started_at": "2026-12-06T05:22:33Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:22:35Z",
+     "conclusion": "success",
+     "name": "Run actions/checkout@v4",
+     "number": 2,
+     "started_at": "2026-12-06T05:22:34Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:22:42Z",
+     "conclusion": "success",
+     "name": "Run dtolnay/rust-toolchain@stable",
+     "number": 3,
+     "started_at": "2026-12-06T05:22:35Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:22:45Z",
+     "conclusion": "success",
+     "name": "cargo tree record (\u00a710.2)",
+     "number": 4,
+     "started_at": "2026-12-06T05:22:42Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:25:08Z",
+     "conclusion": "success",
+     "name": "cargo audit (RustSec, policy .cargo/audit.toml)",
+     "number": 5,
+     "started_at": "2026-12-06T05:22:45Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:26:45Z",
+     "conclusion": "success",
+     "name": "cargo deny (licenses/bans/sources, policy deny.toml)",
+     "number": 6,
+     "started_at": "2026-12-06T05:25:08Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:26:46Z",
+     "conclusion": "success",
+     "name": "secrets scan (gitleaks, full history)",
+     "number": 7,
+     "started_at": "2026-12-06T05:26:45Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:26:46Z",
+     "conclusion": "success",
+     "name": "Post Run actions/checkout@v4",
+     "number": 14,
+     "started_at": "2026-12-06T05:26:46Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:26:46Z",
+     "conclusion": "success",
+     "name": "Complete job",
+     "number": 15,
+     "started_at": "2026-12-06T05:26:46Z",
+     "status": "completed"
+    }
+   ],
+   "url": "https://api.github.com/repos/MoSunDay/linuxrui/actions/jobs/145965939163",
+   "workflow_name": "ci"
+  },
+  {
+   "check_run_url": "https://api.github.com/repos/MoSunDay/linuxrui/check-runs/145965939242",
+   "completed_at": "2026-12-06T05:27:23Z",
+   "conclusion": "success",
+   "created_at": "2026-12-06T05:22:30Z",
+   "head_branch": "main",
+   "head_sha": "92818bdefa40ea6c4709be23100ec41fc0d3a951",
+   "html_url": "https://github.com/MoSunDay/linuxrui/actions/runs/47612762548/job/145965939242",
+   "id": 145965939242,
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "name": "test",
+   "node_id": "CR_kwDOVu0snM8AAAAh_D96Kg",
+   "run_attempt": 1,
+   "run_id": 47612762548,
+   "run_url": "https://api.github.com/repos/MoSunDay/linuxrui/actions/runs/47612762548",
+   "runner_group_id": 0,
+   "runner_group_name": "GitHub Actions",
+   "runner_id": 1000006083,
+   "runner_name": "GitHub Actions 1000006083",
+   "started_at": "2026-12-06T05:22:33Z",
+   "status": "completed",
+   "steps": [
+    {
+     "completed_at": "2026-12-06T05:22:36Z",
+     "conclusion": "success",
+     "name": "Set up job",
+     "number": 1,
+     "started_at": "2026-12-06T05:22:34Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:22:40Z",
+     "conclusion": "success",
+     "name": "Run actions/checkout@v4",
+     "number": 2,
+     "started_at": "2026-12-06T05:22:36Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:22:49Z",
+     "conclusion": "success",
+     "name": "Run dtolnay/rust-toolchain@stable",
+     "number": 3,
+     "started_at": "2026-12-06T05:22:40Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:23:15Z",
+     "conclusion": "success",
+     "name": "Run Swatinem/rust-cache@v2",
+     "number": 4,
+     "started_at": "2026-12-06T05:22:49Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:23:56Z",
+     "conclusion": "success",
+     "name": "system packages (pkg-config build deps + headless harness)",
+     "number": 5,
+     "started_at": "2026-12-06T05:23:15Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:23:56Z",
+     "conclusion": "success",
+     "name": "Run cargo fmt --all --check",
+     "number": 6,
+     "started_at": "2026-12-06T05:23:56Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:24:00Z",
+     "conclusion": "success",
+     "name": "Run cargo clippy --workspace --all-targets --locked -- -D warnings",
+     "number": 7,
+     "started_at": "2026-12-06T05:23:56Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:24:09Z",
+     "conclusion": "success",
+     "name": "Run cargo test --workspace --locked",
+     "number": 8,
+     "started_at": "2026-12-06T05:24:00Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:27:20Z",
+     "conclusion": "success",
+     "name": "headless harness groups (T6.3, 11 groups via scripts/ci-harness.sh)",
+     "number": 9,
+     "started_at": "2026-12-06T05:24:09Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:27:20Z",
+     "conclusion": "success",
+     "name": "Post Run Swatinem/rust-cache@v2",
+     "number": 17,
+     "started_at": "2026-12-06T05:27:20Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:27:20Z",
+     "conclusion": "success",
+     "name": "Post Run actions/checkout@v4",
+     "number": 18,
+     "started_at": "2026-12-06T05:27:20Z",
+     "status": "completed"
+    },
+    {
+     "completed_at": "2026-12-06T05:27:20Z",
+     "conclusion": "success",
+     "name": "Complete job",
+     "number": 19,
+     "started_at": "2026-12-06T05:27:20Z",
+     "status": "completed"
+    }
+   ],
+   "url": "https://api.github.com/repos/MoSunDay/linuxrui/actions/jobs/145965939242",
+   "workflow_name": "ci"
+  }
+ ],
+ "total_count": 3
+}

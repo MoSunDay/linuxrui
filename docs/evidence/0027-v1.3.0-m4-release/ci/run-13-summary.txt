@@ -1,0 +1,41 @@
+run #13 id=47612762548 completed/success sha=92818bd attempt=1 event=push created=2026-12-06T05:22:29Z started=2026-12-06T05:22:29Z updated=2026-12-06T05:27:24Z
+job no-x11-client id=145965938967 completed/success started=2026-12-06T05:22:33Z completed=2026-12-06T05:25:41Z
+   [1] Set up job completed/success
+   [2] Run actions/checkout@v4 completed/success
+   [3] Run dtolnay/rust-toolchain@stable completed/success
+   [4] Run Swatinem/rust-cache@v2 completed/success
+   [5] system packages (pkg-config build deps) completed/success
+   [6] Run cargo build --workspace --release --locked --bins completed/success
+   [7] ldd every release binary completed/success
+   [13] Post Run Swatinem/rust-cache@v2 completed/success
+   [14] Post Run actions/checkout@v4 completed/success
+   [15] Complete job completed/success
+job supply-chain id=145965939163 completed/success started=2026-12-06T05:22:32Z completed=2026-12-06T05:26:47Z
+   [1] Set up job completed/success
+   [2] Run actions/checkout@v4 completed/success
+   [3] Run dtolnay/rust-toolchain@stable completed/success
+   [4] cargo tree record (§10.2) completed/success
+   [5] cargo audit (RustSec, policy .cargo/audit.toml) completed/success
+   [6] cargo deny (licenses/bans/sources, policy deny.toml) completed/success
+   [7] secrets scan (gitleaks, full history) completed/success
+   [14] Post Run actions/checkout@v4 completed/success
+   [15] Complete job completed/success
+job test id=145965939242 completed/success started=2026-12-06T05:22:33Z completed=2026-12-06T05:27:23Z
+   [1] Set up job completed/success
+   [2] Run actions/checkout@v4 completed/success
+   [3] Run dtolnay/rust-toolchain@stable completed/success
+   [4] Run Swatinem/rust-cache@v2 completed/success
+   [5] system packages (pkg-config build deps + headless harness) completed/success
+   [6] Run cargo fmt --all --check completed/success
+   [7] Run cargo clippy --workspace --all-targets --locked -- -D warnings completed/success
+   [8] Run cargo test --workspace --locked completed/success
+   [9] headless harness groups (T6.3, 11 groups via scripts/ci-harness.sh) completed/success
+   [17] Post Run Swatinem/rust-cache@v2 completed/success
+   [18] Post Run actions/checkout@v4 completed/success
+   [19] Complete job completed/success
+annot test: warning .github:2 Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4.
+annot test: 1 entry
+annot supply-chain: warning .github:2 Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4.
+annot supply-chain: 1 entry
+annot no-x11-client: warning .github:2 Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4.
+annot no-x11-client: 1 entry
