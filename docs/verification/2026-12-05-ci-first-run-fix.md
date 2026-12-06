@@ -239,6 +239,9 @@ build 0 / ldd 门禁 PASS（`cleanroom/summary-r.txt`、`R*`、`harness-r5/`，`
 计划 §10.2 第 9 项（统一 headless wrapper + 精确 VM 跑 CI）：CI 定义的构建期与
 harness 调用缺陷已修并在 ubuntu-24.04 净室等价复跑全绿，远端复跑 run #9 亦全绿
 （§10）；人工 gate 未完成——仍不勾选。
+  → 2026-12-06 人工 gate 由发布者豁免发布，tag 后同日 G1–G6 由发布者真机执行并签字
+  （`docs/verification/real-session-gate.md` §5/§6，声明式、无留档；本 CI 文档不是其证据来源）；
+  第 9 项仍因 Fedora 套件顺延不勾选。
 
 ## 10. 远端复跑 run #9（2026-12-06，GitHub REST API，未认证）
 

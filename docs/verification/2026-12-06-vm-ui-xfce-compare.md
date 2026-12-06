@@ -83,7 +83,8 @@ headless 后端而非面板；(c) XFCE 数字是下界（Xvfb 无 GPU / EDID，p
 ## 4. 边界与不能外推的结论
 
 - 一次性 VM（4 vCPU / 8 GiB，Xvfb / sway headless），无真实输入设备、无 GPU、无声音；不替代
-  `docs/verification/real-session-gate.md` 的人工 gate（#3 仍为发布者豁免的已知限制）。
+  `docs/verification/real-session-gate.md` 的人工 gate（#3 打 tag 时为发布者豁免的已知限制；
+  tag 后 2026-12-06 已由发布者真机执行并签字，见该单 §6——本次 VM 走查**不是**其证据）。
 - 空闲 CPU 的两侧「显示后端」不同（Wayland 合成器直出 vs Xvfb 帧缓冲），**不能据此判断真实
   硬件上的 idle CPU**；项目自身的 idle 预算以 §9.1 的唤醒率为准（PASS）。
 - 仅 sway 1.7 / wlroots 0.15.1；wlroots 0.16 / 0.17 上的运行时表现沿用 release notes 的结论
@@ -96,4 +97,5 @@ headless 后端而非面板；(c) XFCE 数字是下界（Xvfb 无 GPU / EDID，p
 - 文档：在用户文档中写明「窗口管理 = sway」的最小操作集（焦点 / 工作区 / 浮动 / 全屏 /
   scratchpad），并说明最小化 / Alt-Tab / 显示桌面 / 卷起不在 m0-shell 范围。
 - 资源：对外只引用内存 / 进程数对比，并注明测量环境；空闲 CPU 不作为卖点。
-- 真机 human gate（IME / Orca / 多屏 / 真实登录）仍是唯一未关闭项，建议作为下一里程碑首个动作。
+- 真机 human gate（IME / Orca / 多屏 / 真实登录）已于 2026-12-06 tag 后由发布者真机执行并签字
+  （`docs/verification/real-session-gate.md` §6，声明式、无留档）；后续版本建议在真机按 §3 留档复跑一次。
