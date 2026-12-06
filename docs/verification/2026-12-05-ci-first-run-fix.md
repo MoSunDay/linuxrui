@@ -1,13 +1,14 @@
 # 远端 CI 首跑（run #8）失败：根因、修复与 ubuntu-24.04 净室复跑（含 sway 1.9 暴露的 panel 弹层销毁顺序缺陷）
 
-日期：2026-12-05 · 代码 `71117ed`（origin/main）+ 本批工作树（**未提交、未 push**）
+日期：2026-12-05（远端复跑更新 2026-12-06）· 代码 `71117ed`（origin/main）+ 本批工作树（运行时未提交；已提交 `cbd92a0`+`221a47d`）
 · 计划 §10.2「锁版 CI 与人工 gate」· 证据 `docs/evidence/0026-ci-first-run-fix/`
 
 ## 结论
 
 **远端 run #8 失败根因两条，均已修复并在净室等价复跑全绿；修复后的 harness 在
 ubuntu-24.04（sway 1.9）上首次真正跑通时又暴露 1 个产品缺陷 + 4 个 harness 可移植性
-缺陷，也一并修复。远端复跑需要 commit + push（人工批准），本批不含。**
+缺陷，也一并修复。远端复跑 run #9 已于
+  2026-12-06 推送后**全绿**（§10）。**
 
 - **根因 1（构建期）**：`ci.yml` 把 `libxkbcommon-dev libfontconfig1-dev` 装在
   clippy/test **之后**（`no-x11-client` job 根本不装）；`smithay-client-toolkit`
@@ -38,8 +39,8 @@ ubuntu-24.04（sway 1.9）上首次真正跑通时又暴露 1 个产品缺陷 + 
 - **宿主（sway 1.7 / wlroots 0.15.1）回归**：同工作树 fmt 0 / clippy 0 / test 378/0 /
   build 0，harness 以非根 `m0run` 运行：受影响三组 **3/3 EXIT=0**，随后全量
   **11/11 EXIT=0**（§6）。
-- **未完成**：远端 Actions 复跑（需 commit + push）；人工 gate（IME/Orca/多屏、真实
-  全新登录/注销再登录）、rpm 原生 vs deb-only、默认时钟 a/b/c 仍待人工。
+- **未完成**：人工 gate（IME/Orca/多屏、真实全新登录/注销再登录）、rpm 原生 vs
+  deb-only、默认时钟 a/b/c 仍待人工；候选包重建见 §8 第 3 条。
 
 ## 1. 远端 run #8 的事实（GitHub REST API，未认证，2026-12-05T15:11Z 取回）
 
@@ -218,7 +219,8 @@ build 0 / ldd 门禁 PASS（`cleanroom/summary-r.txt`、`R*`、`harness-r5/`，`
 
 ## 8. 未完成 / 待人工
 
-1. commit 本批 + push → 远端 Actions run #9 复跑（不可逆操作，需人工批准）。
+1. ~~commit 本批 + push → 远端 Actions run #9 复跑~~ **已完成**：`cbd92a0`+`221a47d` 于
+   2026-12-06 推送，run #9 全绿（§10）。
 2. 人工 gate（IME/Orca/多屏、真实全新登录/注销再登录）签署、rpm 原生 vs deb-only、
    默认时钟 a/b/c——与 CI 无关，状态不变。
 3. 候选 deb/rpm 构建自 `71117ed`，不含弹层销毁顺序修复：发布前须从含修复的
@@ -232,5 +234,18 @@ build 0 / ldd 门禁 PASS（`cleanroom/summary-r.txt`、`R*`、`harness-r5/`，`
 ## 9. 勾稽
 
 计划 §10.2 第 9 项（统一 headless wrapper + 精确 VM 跑 CI）：CI 定义的构建期与
-harness 调用缺陷已修并在 ubuntu-24.04 净室等价复跑全绿，但远端复跑与人工 gate
-未完成——仍不勾选。
+harness 调用缺陷已修并在 ubuntu-24.04 净室等价复跑全绿，远端复跑 run #9 亦全绿
+（§10）；人工 gate 未完成——仍不勾选。
+
+## 10. 远端复跑 run #9（2026-12-06，GitHub REST API，未认证）
+
+提交 `cbd92a0`（fix(m0-panel)：弹层销毁顺序）+ `221a47d`（本批）以一次 push 送出
+（宿主 2026-12-06 07:58 CST = 2026-12-05T23:58Z），Actions 自动触发 run #9
+（id 47585252159，push，`221a47d`）：**conclusion=success**，`test` / `supply-chain` /
+`no-x11-client` 三 job 全部 success；2026-12-05T23:58:44Z 起、00:05:45Z 完成
+（7 min 01 s），步骤级 fmt / clippy / test / harness 11 组 / release build / ldd 门禁 /
+tree / audit / deny / gitleaks 全部 success。注解每 job 仅 1 条
+warning（actions/checkout@v4 的 Node.js 20 弃用提示，非阻塞，同 §1），无 error 级条目。取回的 run / jobs JSON 与注解见 `docs/evidence/0027-v1.3.0-m4-release/ci/`
+（同 §1 口径；日志端点未认证 403，未取）。与 §6 净室 Phase R 的对应：同一 ci.yml、
+同一 harness 驱动、同为 sway 1.9 / wlroots 0.17.1 的 ubuntu-24.04 runner；宿主
+sway 1.7 与净室两份全绿之外，远端现已闭环。

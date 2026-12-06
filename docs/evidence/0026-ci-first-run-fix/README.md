@@ -1,7 +1,8 @@
 # 远端 CI 首跑（Actions run #8）修复留档：根因复现 + ubuntu-24.04 净室等价复跑（sway 1.9）+ 宿主 sway 1.7 回归
 
 日期：2026-12-05（宿主 CST；净室容器与 `cleanroom/` 的时间戳为 **UTC**，比宿主早
-8 h）· 代码 `71117ed`（origin/main）+ 本批工作树（**未提交、未 push**；宿主前两次运行
+8 h）· 代码 `71117ed`（origin/main）+ 本批工作树（运行时**未提交、未 push**，后提交为
+`cbd92a0`+`221a47d`，远端复跑 run #9 的证据在 0027；宿主前两次运行
 时 `git status --porcelain` 12/14 行，评审后第三次宿主运行与净室 Phase R 时 15 行，
 均为本批改动；popup.rs 最终形态 sha256 `a1d7f526…` 两边一致）· 判读与根因分析见
 `docs/verification/2026-12-05-ci-first-run-fix.md`，变更记录见

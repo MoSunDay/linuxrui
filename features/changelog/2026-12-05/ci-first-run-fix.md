@@ -1,6 +1,6 @@
 # 2026-12-05 远端 CI 首跑修复：系统包前移 + ci-harness.sh + panel 弹层销毁顺序（sway 1.9 致命）+ harness 非根可移植性
 
-- Commit: 本文件所在的 CI 首跑修复批（**未提交、未 push**）；基线 `71117ed`
+- Commit: `221a47d`（本批；弹层销毁顺序修复单独提交 `cbd92a0`）；基线 `71117ed`
   （origin/main，即远端 run #8 的 head）。判读
   `docs/verification/2026-12-05-ci-first-run-fix.md`，evidence
   `docs/evidence/0026-ci-first-run-fix/`
@@ -64,11 +64,13 @@
   日志、`harness-b5-first/`、`harness-c5/`、`image-packages.txt`、
   `wlroots-strings.txt`、`dbusleak.txt`、`ldd-gate-testx.txt`、Phase R 的
   `summary-r.txt`/`R*`/`harness-r5/`）、`host-sway17/`（含 `full/`、评审后复跑
-  `review/`）、`scripts/`。
+  `host-sway17/`（含 `full/`、评审后复跑 `review/`）、`scripts/`。
+- 远端复跑 run #9（`221a47d`，2026-12-05T23:58Z push 触发）：三 job 全绿；REST 取回的
+  run / jobs JSON 与注解在 `docs/evidence/0027-v1.3.0-m4-release/ci/`。
 
 ## Notes
 
-- **待人工（不可逆）**：commit 本批 + push → 远端 Actions run #9 复跑。
+- commit + push 已于 2026-12-06 完成（`cbd92a0`+`221a47d`），远端 Actions run #9 全绿。
 - **发布影响**：候选 deb/rpm 构建自 `71117ed`，不含弹层销毁顺序修复；release
   notes「发布前必须完成」新增 #6（从含修复的提交重建候选包并重跑 `pkg-verify`
   与 deb12 VM 装卸验收）。sway 1.9 / wlroots 0.17.x 必现；其它基于 wlroots 0.17

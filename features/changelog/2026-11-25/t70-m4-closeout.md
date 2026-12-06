@@ -96,6 +96,6 @@
   harness 无参调用）；修复批 = ci.yml + `scripts/ci-harness.sh` + harness 可移植性
   修正 + 其在净室 sway 1.9 上暴露的 panel 弹层销毁顺序缺陷修复（evidence 0025
   `host-harness/` 11 组全绿所在的 sway 1.7 环境查不出；候选包不含该修复，发布
-  前须重建），整批待提交推送复跑，见
+  前须重建），已提交 `cbd92a0`+`221a47d` 并于 2026-12-06 推送，远端 run #9 全绿，见
   `features/changelog/2026-12-05/ci-first-run-fix.md`；人工 gate、rpm 原生 vs
   deb-only、默认时钟 a/b/c 仍待决。
