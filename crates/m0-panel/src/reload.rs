@@ -18,11 +18,19 @@ use smithay_client_toolkit::shell::wlr_layer::Anchor;
 
 use crate::state::PanelState;
 use crate::theme::{self, Palette};
+use glass_ui::fonts::FontScale;
+use glass_ui::palette::GlassPalette;
 
 /// Everything the render/geometry paths derive from the config. Owned by
 /// the main loop; [`apply_reload`] mutates it in place.
 pub struct PanelRuntime {
     pub palette: Palette,
+    pub glass: GlassPalette,
+    pub corner_radius: u32,
+    pub font_family: String,
+    pub font_scale: FontScale,
+    pub timezone: String,
+    pub icon_theme: String,
     pub hour12: bool,
     pub bar_height: u32,
     pub anchor: Anchor,
@@ -108,6 +116,12 @@ impl PanelRuntime {
         (
             Self {
                 palette: theme::from_preference(cfg.appearance.theme),
+                glass: theme::glass_from_config(&cfg.appearance),
+                corner_radius: cfg.appearance.corner_radius_px,
+                font_family: cfg.appearance.font_family.clone(),
+                font_scale: FontScale::from_pt(cfg.appearance.font_size_pt),
+                timezone: cfg.clock.timezone.clone(),
+                icon_theme: cfg.appearance.icon_theme.clone(),
                 hour12: cfg.clock.hour12,
                 bar_height: if from_file {
                     cfg.panel.height_px
@@ -150,6 +164,12 @@ pub fn apply_reload(current: &mut PanelRuntime, new: Config) -> Vec<String> {
         if new.clock.hour12 { 1 } else { 0 }
     ));
     current.palette = theme::from_preference(new.appearance.theme);
+    current.glass = theme::glass_from_config(&new.appearance);
+    current.corner_radius = new.appearance.corner_radius_px;
+    current.font_family = new.appearance.font_family;
+    current.font_scale = FontScale::from_pt(new.appearance.font_size_pt);
+    current.timezone = new.clock.timezone;
+    current.icon_theme = new.appearance.icon_theme;
     current.hour12 = new.clock.hour12;
     // A reload always comes from a real, validated file.
     current.bar_height = new.panel.height_px;

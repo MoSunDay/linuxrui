@@ -47,6 +47,15 @@ pub struct FontStack {
     faces: Vec<LoadedFace>,
 }
 
+/// Convert CSS/Pango/FreeType EM pixel size (`pt * 96 / 72`) into `ab_glyph`'s
+/// `PxScale` (which scales `height_unscaled = ascent - descent` rather than `units_per_em`).
+fn em_to_ab_scale(font: &FontRef<'static>, em_px: f32) -> f32 {
+    match font.units_per_em() {
+        Some(upm) if upm > 0.0 => em_px * (font.height_unscaled() / upm),
+        _ => em_px,
+    }
+}
+
 impl FontStack {
     /// Build a stack from explicit font file paths, in fallback order.
     ///
@@ -101,7 +110,7 @@ impl FontStack {
         // tofu-only shaping still works without any font.
         let (ascent_px, descent_px) = match self.faces.first() {
             Some(face) => {
-                let scaled = face.font.as_scaled(px_f);
+                let scaled = face.font.as_scaled(em_to_ab_scale(&face.font, px_f));
                 (
                     scaled.ascent().round() as i32,
                     (-scaled.descent()).round() as i32,
@@ -121,10 +130,11 @@ impl FontStack {
             });
             match hit {
                 Some((font, id)) => {
-                    if let Some(glyph) = rasterize(font, id, px_f, pen_x, baseline) {
+                    let ab_px = em_to_ab_scale(font, px_f);
+                    if let Some(glyph) = rasterize(font, id, ab_px, pen_x, baseline) {
                         glyphs.push(glyph);
                     }
-                    pen_x += font.as_scaled(px_f).h_advance(id);
+                    pen_x += font.as_scaled(ab_px).h_advance(id);
                 }
                 None => {
                     let (glyph, advance) = tofu_glyph(px.max(1), pen_x, baseline);

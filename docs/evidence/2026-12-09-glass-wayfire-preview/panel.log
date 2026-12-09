@@ -1,0 +1,11 @@
+m0-panel: CONFIG_LOADED path=/tmp/m0-wf-verify.3qN8Cz/cfg/m0/config.toml theme=dark
+m0-panel: REDUCED_MOTION=off
+m0-panel: TASKLIST_OK n=0
+m0-panel: SNI_WATCHER_OK name=org.kde.StatusNotifierWatcher host=self
+m0-panel: NOTIFYD_OK name=org.freedesktop.Notifications
+m0-panel: TASKLIST_CHANGED n=1
+m0-panel: NOTIFY_ADDED id=1
+m0-panel: TASKLIST_CHANGED n=2
+m0-panel: TASKLIST_CHANGED n=1
+m0-panel: CONFIG_RELOADED theme=light hour12=0
+m0-panel: TASKLIST_CHANGED n=2

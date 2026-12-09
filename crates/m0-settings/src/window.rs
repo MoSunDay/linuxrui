@@ -1,14 +1,12 @@
-//! Wayland protocol state for the settings window (T5.4): an xdg-shell
-//! toplevel (no decorations, ADR 0005 style), two alternating wl_shm
-//! slots, and the wl_keyboard feeding the pure reducer. Structure
-//! follows m0-launcher's `wayland.rs` and m0-panel's draw path; all
-//! decisions live in `model.rs`/`view.rs`, this file is glue only.
-//! Seat/keyboard event impls live in `seat.rs` (400-line cap).
+//! Wayland protocol state for the frosted-glass `m0-settings` window:
+//! xdg-shell toplevel (CSD rounded glass), `Argb8888` double-buffered wl_shm,
+//! optional Wayland backdrop blur, `wl_keyboard` + `wl_pointer` input.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
 
+use glass_ui::blur::{BlurManager, SurfaceBlur};
 use smithay_client_toolkit::compositor::{CompositorHandler, CompositorState};
 use smithay_client_toolkit::output::{OutputHandler, OutputState};
 use smithay_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
@@ -21,26 +19,46 @@ use smithay_client_toolkit::shell::WaylandSurface;
 use smithay_client_toolkit::shm::raw::RawPool;
 use smithay_client_toolkit::shm::{Shm, ShmHandler};
 use smithay_client_toolkit::{
-    delegate_compositor, delegate_keyboard, delegate_output, delegate_registry, delegate_seat,
-    delegate_shm, delegate_xdg_shell, delegate_xdg_window, registry_handlers,
+    delegate_compositor, delegate_keyboard, delegate_output, delegate_pointer, delegate_registry,
+    delegate_seat, delegate_shm, delegate_xdg_shell, delegate_xdg_window, registry_handlers,
 };
 use text_core::FontStack;
 use wayland_client::globals::GlobalList;
-use wayland_client::protocol::{wl_buffer, wl_keyboard, wl_output, wl_surface};
+use wayland_client::protocol::{
+    wl_buffer, wl_keyboard, wl_output, wl_pointer, wl_seat, wl_surface,
+};
 use wayland_client::{Connection, QueueHandle};
 
 use crate::messages::Lang;
 use crate::model::SettingsModel;
-use crate::view;
+use crate::view::{self, HoverState};
 
-/// One double-buffering slot: a wl_buffer plus its release flag (wlr
-/// releases a wl_shm buffer only when the next commit replaces it).
+/// Pointer sample queued from `wl_pointer` for the main event loop.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PointerInput {
+    Move {
+        x: f64,
+        y: f64,
+    },
+    Leave,
+    Press {
+        x: f64,
+        y: f64,
+        button: u32,
+        serial: u32,
+    },
+    Scroll {
+        x: f64,
+        y: f64,
+        dy: f64,
+    },
+}
+
 pub struct BufferSlot {
     pub buffer: wl_buffer::WlBuffer,
     pub free: Arc<AtomicBool>,
 }
 
-/// The sctk state type; thin protocol object, no business logic.
 #[allow(
     dead_code,
     reason = "protocol objects are kept alive for their lifetime"
@@ -49,6 +67,7 @@ pub struct App {
     pub conn: Connection,
     pub registry: RegistryState,
     pub seat_state: SeatState,
+    pub seat: Option<wl_seat::WlSeat>,
     pub output_state: OutputState,
     pub shm: Shm,
     pub compositor: CompositorState,
@@ -58,23 +77,24 @@ pub struct App {
     pub slots: Vec<BufferSlot>,
     pub attached: usize,
     pub size: (u32, u32),
+    pub scale: u32,
     pub pending_size: Option<(u32, u32)>,
-    /// First xdg configure arrived; buffers may attach from now on.
     pub configured: bool,
     pub closed: bool,
     pub quit: Option<i32>,
     pub keyboard: Option<wl_keyboard::WlKeyboard>,
+    pub pointer: Option<wl_pointer::WlPointer>,
     pub keyboard_focus: bool,
-    /// Keys (from wl_keyboard or the injector) waiting for the next tick.
     pub key_queue: Vec<crate::model::Key>,
-    /// Repaint needed (focus move, edit, flash).
+    pub pointer_queue: Vec<PointerInput>,
+    pub hover: HoverState,
+    pub blur: BlurManager,
+    pub surface_blur: Option<SurfaceBlur>,
     pub dirty: bool,
-    /// First committed frame timestamp (inject timer origin, READY token).
     pub first_frame: Option<Instant>,
 }
 
 impl App {
-    /// Bind globals and create the toplevel (before the dispatch loop).
     pub fn new(
         conn: Connection,
         globals: &GlobalList,
@@ -84,10 +104,12 @@ impl App {
     ) -> Result<Self, String> {
         let registry = RegistryState::new(globals);
         let seat_state = SeatState::new(globals, qh);
+        let initial_seat = seat_state.seats().next();
         let output_state = OutputState::new(globals, qh);
         let compositor =
             CompositorState::bind(globals, qh).map_err(|e| format!("no wl_compositor: {e}"))?;
         let shm_state = Shm::bind(globals, qh).map_err(|e| format!("no wl_shm: {e}"))?;
+        let blur = BlurManager::bind(globals, qh);
         let surface = compositor.create_surface(qh);
         let xdg_shell = XdgShell::bind(globals, qh).map_err(|e| format!("no xdg_wm_base: {e}"))?;
         let window = xdg_shell.create_window(surface.clone(), WindowDecorations::ClientOnly, qh);
@@ -100,6 +122,7 @@ impl App {
             conn,
             registry,
             seat_state,
+            seat: initial_seat,
             output_state,
             shm: shm_state,
             compositor,
@@ -109,19 +132,24 @@ impl App {
             slots: Vec::new(),
             attached: usize::MAX,
             size: (width, height),
+            scale: 1,
             pending_size: None,
             configured: false,
             closed: false,
             quit: None,
             keyboard: None,
+            pointer: None,
             keyboard_focus: false,
             key_queue: Vec::new(),
+            pointer_queue: Vec::new(),
+            hover: HoverState::default(),
+            blur,
+            surface_blur: None,
             dirty: true,
             first_frame: None,
         })
     }
 
-    /// Apply a pending configure; rebuild slots when the size changed.
     pub fn apply_pending(&mut self) {
         if let Some(size) = self.pending_size.take() {
             if size != self.size {
@@ -139,22 +167,28 @@ impl App {
         std::mem::take(&mut self.key_queue)
     }
 
+    pub fn take_pointer(&mut self) -> Vec<PointerInput> {
+        std::mem::take(&mut self.pointer_queue)
+    }
+
+    pub fn start_interactive_move(&self, serial: u32) {
+        if let Some(seat) = self.seat.as_ref() {
+            self.window.move_(seat, serial);
+        }
+    }
+
     pub fn request_quit(&mut self, code: i32) {
         if self.quit.is_none() {
             self.quit = Some(code);
         }
     }
 
-    /// True when a commit is possible (a free slot other than the
-    /// attached one, or nothing committed yet).
     pub fn buffer_free(&self) -> bool {
         self.slots.is_empty()
             || (0..self.slots.len())
                 .any(|i| i != self.attached && self.slots[i].free.load(Ordering::SeqCst))
     }
 
-    /// Render one frame through the pure view layer and commit it.
-    /// Returns `true` when this was the first committed frame.
     pub fn draw(
         &mut self,
         model: &SettingsModel,
@@ -166,8 +200,11 @@ impl App {
         if w == 0 || h == 0 {
             return Ok(false);
         }
-        let stride = w as i32 * 4;
-        let frame_bytes = (w * h * 4) as usize;
+        let s = self.scale.clamp(1, 4);
+        let bw = w * s;
+        let bh = h * s;
+        let stride = bw as i32 * 4;
+        let frame_bytes = (bw * bh * 4) as usize;
         self.pool
             .resize(frame_bytes * 2)
             .map_err(|e| format!("pool resize failed ({e})"))?;
@@ -176,10 +213,10 @@ impl App {
                 let free = Arc::new(AtomicBool::new(true));
                 let buffer = self.pool.create_buffer(
                     (slot * frame_bytes) as i32,
-                    w as i32,
-                    h as i32,
+                    bw as i32,
+                    bh as i32,
                     stride,
-                    wayland_client::protocol::wl_shm::Format::Xrgb8888,
+                    wayland_client::protocol::wl_shm::Format::Argb8888,
                     free.clone(),
                     qh,
                 );
@@ -191,15 +228,29 @@ impl App {
             .ok_or("no free shm slot (all buffers busy at compositor)")?;
         self.slots[slot].free.store(false, Ordering::SeqCst);
 
-        let frame = view::layout_rows(model, lang, fonts, w, h);
+        if model.edits.blur {
+            self.blur.apply(
+                self.compositor.wl_compositor(),
+                &self.surface,
+                w as i32,
+                h as i32,
+                &mut self.surface_blur,
+                qh,
+            );
+        } else {
+            BlurManager::clear(&mut self.surface_blur);
+        }
+
+        let frame = view::layout_rows_scaled(model, lang, fonts, w, h, s);
         let mut pixels = vec![0u8; frame_bytes];
-        view::paint(&frame, &view::DARK, &mut pixels);
+        view::paint(&frame, self.hover, &mut pixels);
         self.pool.mmap()[slot * frame_bytes..(slot + 1) * frame_bytes].copy_from_slice(&pixels);
 
         let buffer = self.slots[slot].buffer.clone();
         self.attached = slot;
+        self.surface.set_buffer_scale(s as i32);
         self.surface.attach(Some(&buffer), 0, 0);
-        self.surface.damage_buffer(0, 0, w as i32, h as i32);
+        self.surface.damage_buffer(0, 0, bw as i32, bh as i32);
         self.surface.commit();
         self.conn
             .flush()
@@ -219,7 +270,6 @@ impl CompositorHandler for App {
         _output: &wl_output::WlOutput,
     ) {
     }
-
     fn surface_leave(
         &mut self,
         _conn: &Connection,
@@ -228,16 +278,23 @@ impl CompositorHandler for App {
         _output: &wl_output::WlOutput,
     ) {
     }
-
     fn scale_factor_changed(
         &mut self,
         _conn: &Connection,
         _qh: &QueueHandle<Self>,
         _surface: &wl_surface::WlSurface,
-        _new_factor: i32,
+        new_factor: i32,
     ) {
+        let factor = (new_factor.max(1) as u32).min(4);
+        if factor != self.scale {
+            for slot in self.slots.drain(..) {
+                slot.buffer.destroy();
+            }
+            self.attached = usize::MAX;
+            self.scale = factor;
+            self.dirty = true;
+        }
     }
-
     fn transform_changed(
         &mut self,
         _conn: &Connection,
@@ -246,7 +303,6 @@ impl CompositorHandler for App {
         _new_transform: wl_output::Transform,
     ) {
     }
-
     fn frame(
         &mut self,
         _conn: &Connection,
@@ -254,8 +310,33 @@ impl CompositorHandler for App {
         _surface: &wl_surface::WlSurface,
         _time: u32,
     ) {
-        // Redraws are dirty-driven from the tick loop, not frame-callback
-        // driven (same policy as m0-launcher/m0-panel).
+    }
+}
+
+impl OutputHandler for App {
+    fn output_state(&mut self) -> &mut OutputState {
+        &mut self.output_state
+    }
+    fn new_output(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _output: wl_output::WlOutput,
+    ) {
+    }
+    fn update_output(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _output: wl_output::WlOutput,
+    ) {
+    }
+    fn output_destroyed(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _output: wl_output::WlOutput,
+    ) {
     }
 }
 
@@ -284,38 +365,7 @@ impl ProvidesRegistryState for App {
     fn registry(&mut self) -> &mut RegistryState {
         &mut self.registry
     }
-
     registry_handlers![OutputState, SeatState];
-}
-
-impl OutputHandler for App {
-    fn output_state(&mut self) -> &mut OutputState {
-        &mut self.output_state
-    }
-
-    fn new_output(
-        &mut self,
-        _conn: &Connection,
-        _qh: &QueueHandle<Self>,
-        _output: wl_output::WlOutput,
-    ) {
-    }
-
-    fn update_output(
-        &mut self,
-        _conn: &Connection,
-        _qh: &QueueHandle<Self>,
-        _output: wl_output::WlOutput,
-    ) {
-    }
-
-    fn output_destroyed(
-        &mut self,
-        _conn: &Connection,
-        _qh: &QueueHandle<Self>,
-        _output: wl_output::WlOutput,
-    ) {
-    }
 }
 
 impl WindowHandler for App {
@@ -332,12 +382,11 @@ impl WindowHandler for App {
         configure: WindowConfigure,
         _serial: u32,
     ) {
-        // Floating toplevels are told to pick their own size (a None
-        // axis); keep the design size in that case.
         let width = configure.new_size.0.map(|w| w.get()).unwrap_or(self.size.0);
         let height = configure.new_size.1.map(|h| h.get()).unwrap_or(self.size.1);
-        self.pending_size = Some((width.max(1), height.max(1)));
         self.configured = true;
+        self.pending_size = Some((width, height));
+        self.dirty = true;
     }
 }
 
@@ -347,5 +396,7 @@ delegate_output!(App);
 delegate_shm!(App);
 delegate_seat!(App);
 delegate_keyboard!(App);
+delegate_pointer!(App);
 delegate_xdg_shell!(App);
 delegate_xdg_window!(App);
+glass_ui::delegate_blur!(App);

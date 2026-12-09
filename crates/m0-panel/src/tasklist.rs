@@ -58,8 +58,32 @@ pub fn chip_text(app_id: &str, title: &str) -> String {
     out
 }
 
+/// Rich tasklist item for the frosted-glass CJK bar.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TaskItem {
+    pub id: u64,
+    pub title: String,
+    pub app_id: String,
+    pub activated: bool,
+    pub minimized: bool,
+}
+
+impl TaskItem {
+    /// Human-readable display label (title preferred when non-empty, else app_id).
+    pub fn display_label(&self) -> &str {
+        if !self.title.trim().is_empty() {
+            self.title.trim()
+        } else if !self.app_id.trim().is_empty() {
+            self.app_id.trim()
+        } else {
+            "Window"
+        }
+    }
+}
+
 impl Toplevel {
     /// Chip label: app_id wins, title falls back, '?' when both are empty.
+    #[allow(dead_code, reason = "legacy ASCII chip kept for unit tests")]
     pub fn chip(&self) -> String {
         chip_text(&self.app_id, &self.title)
     }
@@ -122,8 +146,10 @@ impl ToplevelModel {
     /// returns the parsed values (adapter logs, tests assert).
     pub fn set_states_packed(&mut self, id: u64, packed: &[u8]) -> Vec<u32> {
         let states: Vec<u32> = packed
-            .chunks_exact(4)
-            .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|c| u32::from_le_bytes(*c))
             .collect();
         self.set_states(id, &states);
         states
@@ -160,11 +186,27 @@ impl ToplevelModel {
     }
 
     /// (chip, activated) pairs for every *visible* toplevel, in order.
+    #[allow(dead_code, reason = "legacy ASCII chip list kept for unit tests")]
     pub fn chips(&self) -> Vec<(String, bool)> {
         self.entries
             .iter()
             .filter(|(_, t)| t.visible())
             .map(|(_, t)| (t.chip(), t.activated))
+            .collect()
+    }
+
+    /// Rich items for every visible (or minimized) toplevel, in order.
+    pub fn items(&self) -> Vec<TaskItem> {
+        self.entries
+            .iter()
+            .filter(|(_, t)| t.visible() || t.minimized)
+            .map(|(id, t)| TaskItem {
+                id: *id,
+                title: t.title.clone(),
+                app_id: t.app_id.clone(),
+                activated: t.activated,
+                minimized: t.minimized,
+            })
             .collect()
     }
 }
@@ -235,12 +277,41 @@ impl TasklistState {
         me
     }
 
+    #[allow(dead_code, reason = "legacy ASCII chip list kept for unit tests")]
     pub fn chips(&self) -> Vec<(String, bool)> {
         if self.disabled.is_some() {
             Vec::new()
         } else {
             self.model.chips()
         }
+    }
+
+    /// Rich task items (full Unicode/CJK titles + app_id + minimized state).
+    pub fn items(&self) -> Vec<TaskItem> {
+        if self.disabled.is_some() {
+            Vec::new()
+        } else {
+            self.model.items()
+        }
+    }
+
+    /// Activate (focus/unminimize) or minimize the clicked tasklist window.
+    pub fn click_window(&self, id: u64, seat: &wayland_client::protocol::wl_seat::WlSeat) -> bool {
+        let Some((_, handle)) = self.handles.values().find(|(entry_id, _)| *entry_id == id) else {
+            return false;
+        };
+        let Some(entry) = self.model.get(id) else {
+            return false;
+        };
+        if entry.minimized {
+            handle.unset_minimized();
+            handle.activate(seat);
+        } else if entry.activated {
+            handle.set_minimized();
+        } else {
+            handle.activate(seat);
+        }
+        true
     }
 
     /// Drain queued diagnostics; count changes collapse into one line.

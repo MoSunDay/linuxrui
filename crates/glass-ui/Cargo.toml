@@ -1,0 +1,24 @@
+[package]
+name = "glass-ui"
+description = "Shared frosted-glass rendering, premultiplied ARGB8888 canvas, font/icon loading, local clock, and Wayland blur protocol helpers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+config-core = { path = "../config-core" }
+text-core = { path = "../text-core" }
+libc = { workspace = true }
+png = { workspace = true }
+resvg = { workspace = true }
+usvg = { workspace = true }
+tiny-skia = { workspace = true }
+wayland-client = { workspace = true, default-features = false }
+wayland-protocols = { workspace = true, default-features = false, features = [
+    "client",
+    "staging",
+] }
+wayland-protocols-plasma = { workspace = true, default-features = false, features = [
+    "client",
+] }

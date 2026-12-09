@@ -1,0 +1,236 @@
+II 09-12-26 22:04:34.097 - [src/main.cpp:337] Starting wayfire version 0.9.0
+II 09-12-26 22:04:34.097 - [backend/backend.c:309] Loading user-specified backends due to WLR_BACKENDS: headless
+II 09-12-26 22:04:34.097 - [backend/headless/backend.c:67] Creating headless backend
+II 09-12-26 22:04:34.140 - [render/egl.c:206] Supported EGL client extensions: EGL_EXT_device_base EGL_EXT_device_enumeration EGL_EXT_device_query EGL_EXT_platform_base EGL_KHR_client_get_all_proc_addresses EGL_EXT_client_extensions EGL_KHR_debug EGL_EXT_platform_device EGL_EXT_explicit_device EGL_EXT_platform_wayland EGL_KHR_platform_wayland EGL_EXT_platform_x11 EGL_KHR_platform_x11 EGL_EXT_platform_xcb EGL_MESA_platform_gbm EGL_KHR_platform_gbm EGL_MESA_platform_surfaceless
+II 09-12-26 22:04:34.163 - [render/egl.c:355] Using EGL 1.5
+II 09-12-26 22:04:34.164 - [render/egl.c:356] Supported EGL display extensions: EGL_ANDROID_blob_cache EGL_ANDROID_native_fence_sync EGL_EXT_config_select_group EGL_EXT_create_context_robustness EGL_EXT_image_dma_buf_import EGL_EXT_image_dma_buf_import_modifiers EGL_EXT_protected_content EGL_EXT_query_reset_notification_strategy EGL_EXT_surface_compression EGL_IMG_context_priority EGL_KHR_cl_event2 EGL_KHR_config_attribs EGL_KHR_context_flush_control EGL_KHR_create_context EGL_KHR_create_context_no_error EGL_KHR_fence_sync EGL_KHR_get_all_proc_addresses EGL_KHR_gl_colorspace EGL_KHR_gl_renderbuffer_image EGL_KHR_gl_texture_2D_image EGL_KHR_gl_texture_3D_image EGL_KHR_gl_texture_cubemap_image EGL_KHR_image_base EGL_KHR_no_config_context EGL_KHR_partial_update EGL_KHR_reusable_sync EGL_KHR_surfaceless_context EGL_EXT_pixel_format_float EGL_KHR_wait_sync EGL_MESA_configless_context EGL_MESA_gl_interop EGL_MESA_image_dma_buf_export EGL_MESA_query_driver EGL_MESA_x11_native_visual_id 
+II 09-12-26 22:04:34.164 - [render/egl.c:358] Supported EGL device extensions: EGL_EXT_device_drm EGL_EXT_device_drm_render_node EGL_EXT_device_query_name EGL_EXT_device_persistent_id
+II 09-12-26 22:04:34.164 - [render/egl.c:360] EGL vendor: Mesa Project
+II 09-12-26 22:04:34.164 - [render/egl.c:362] EGL driver name: iris
+II 09-12-26 22:04:34.170 - [render/gles2/renderer.c:842] Creating GLES2 renderer
+II 09-12-26 22:04:34.170 - [render/gles2/renderer.c:843] Using OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5
+II 09-12-26 22:04:34.170 - [render/gles2/renderer.c:844] GL vendor: Intel
+II 09-12-26 22:04:34.170 - [render/gles2/renderer.c:845] GL renderer: Mesa Intel(R) Graphics (LNL)
+II 09-12-26 22:04:34.170 - [render/gles2/renderer.c:846] Supported GLES2 extensions: GL_EXT_blend_minmax GL_EXT_multi_draw_arrays GL_EXT_texture_filter_anisotropic GL_EXT_texture_compression_s3tc GL_EXT_texture_compression_dxt1 GL_EXT_texture_compression_rgtc GL_EXT_texture_format_BGRA8888 GL_OES_compressed_ETC1_RGB8_texture GL_OES_depth24 GL_OES_element_index_uint GL_OES_fbo_render_mipmap GL_OES_mapbuffer GL_OES_rgb8_rgba8 GL_OES_standard_derivatives GL_OES_stencil8 GL_OES_texture_3D GL_OES_texture_float GL_OES_texture_float_linear GL_OES_texture_half_float GL_OES_texture_half_float_linear GL_OES_texture_npot GL_OES_vertex_half_float GL_EXT_draw_instanced GL_EXT_texture_sRGB_decode GL_OES_EGL_image GL_OES_depth_texture GL_AMD_performance_monitor GL_OES_packed_depth_stencil GL_EXT_texture_type_2_10_10_10_REV GL_NV_conditional_render GL_OES_get_program_binary GL_APPLE_texture_max_level GL_EXT_discard_framebuffer GL_EXT_read_format_bgra GL_EXT_texture_storage GL_NV_pack_subimage GL_NV_texture_barrier GL_EXT_frag_depth GL_NV_fbo_color_attachments GL_OES_EGL_image_external GL_OES_EGL_sync GL_OES_vertex_array_object GL_OES_viewport_array GL_ANGLE_pack_reverse_row_order GL_ANGLE_texture_compression_dxt3 GL_ANGLE_texture_compression_dxt5 GL_EXT_occlusion_query_boolean GL_EXT_robustness GL_EXT_texture_rg GL_EXT_unpack_subimage GL_NV_draw_buffers GL_NV_read_buffer GL_NV_read_depth GL_NV_read_depth_stencil GL_NV_read_stencil GL_APPLE_sync GL_EXT_draw_buffers GL_EXT_instanced_arrays GL_EXT_map_buffer_range GL_EXT_shadow_samplers GL_KHR_debug GL_KHR_robustness GL_KHR_texture_compression_astc_ldr GL_NV_generate_mipmap_sRGB GL_NV_pixel_buffer_object GL_OES_depth_texture_cube_map GL_OES_required_internalformat GL_OES_surfaceless_context GL_EXT_color_buffer_float GL_EXT_debug_label GL_EXT_sRGB_write_control GL_EXT_separate_shader_objects GL_EXT_shader_group_vote GL_EXT_shader_implicit_conversions GL_EXT_shader_integer_mix GL_EXT_tessellation_point_size GL_EXT_tessellation_shader GL_INTEL_conservative_rasterization GL_INTEL_performance_query GL_ANDROID_extension_pack_es31a GL_EXT_base_instance GL_EXT_compressed_ETC1_RGB8_sub_texture GL_EXT_copy_image GL_EXT_draw_buffers_indexed GL_EXT_draw_elements_base_vertex GL_EXT_gpu_shader5 GL_EXT_multi_draw_indirect GL_EXT_polygon_offset_clamp GL_EXT_primitive_bounding_box GL_EXT_render_snorm GL_EXT_shader_io_blocks GL_EXT_texture_border_clamp GL_EXT_texture_buffer GL_EXT_texture_cube_map_array GL_EXT_texture_norm16 GL_EXT_texture_view GL_KHR_blend_equation_advanced GL_KHR_context_flush_control GL_KHR_robust_buffer_access_behavior GL_NV_image_formats GL_NV_shader_noperspective_interpolation GL_OES_copy_image GL_OES_draw_buffers_indexed GL_OES_draw_elements_base_vertex GL_OES_gpu_shader5 GL_OES_primitive_bounding_box GL_OES_sample_shading GL_OES_sample_variables GL_OES_shader_io_blocks GL_OES_shader_multisample_interpolation GL_OES_tessellation_point_size GL_OES_tessellation_shader GL_OES_texture_border_clamp GL_OES_texture_buffer GL_OES_texture_cube_map_array GL_OES_texture_stencil8 GL_OES_texture_storage_multisample_2d_array GL_OES_texture_view GL_EXT_blend_func_extended GL_EXT_buffer_storage GL_EXT_float_blend GL_EXT_geometry_point_size GL_EXT_geometry_shader GL_EXT_shader_samples_identical GL_EXT_texture_sRGB_R8 GL_KHR_no_error GL_KHR_texture_compression_astc_sliced_3d GL_NV_fragment_shader_interlock GL_OES_EGL_image_external_essl3 GL_OES_geometry_point_size GL_OES_geometry_shader GL_OES_shader_image_atomic GL_EXT_clear_texture GL_EXT_clip_cull_distance GL_EXT_conservative_depth GL_EXT_disjoint_timer_query GL_EXT_texture_compression_s3tc_srgb GL_MESA_shader_integer_functions GL_EXT_clip_control GL_EXT_color_buffer_half_float GL_EXT_memory_object GL_EXT_memory_object_fd GL_EXT_protected_textures GL_EXT_semaphore GL_EXT_semaphore_fd GL_EXT_texture_compression_bptc GL_EXT_texture_mirror_clamp_to_edge GL_KHR_parallel_shader_compile GL_NV_alpha_to_coverage_dither_control GL_EXT_EGL_image_storage GL_EXT_shader_framebuffer_fetch_non_coherent GL_EXT_texture_shadow_lod GL_INTEL_blackhole_render GL_MESA_framebuffer_flip_y GL_NV_co
+II 09-12-26 22:04:34.190 - [src/default-config-backend.cpp:103] Using config file: /tmp/m0-wf-verify.3qN8Cz/cfg/wayfire.ini
+WW 09-12-26 22:04:34.190 - [src/file.cpp:575] Failed to open XML directory /home/m/.local/share//wayfire/metadata
+II 09-12-26 22:04:34.190 - [src/file.cpp:579] Reading XML configuration options from directory /usr/share/wayfire/metadata
+II 09-12-26 22:04:34.190 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/scale-title-filter.xml
+II 09-12-26 22:04:34.191 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/resize.xml
+II 09-12-26 22:04:34.191 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/command.xml
+II 09-12-26 22:04:34.191 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/ipc-rules.xml
+II 09-12-26 22:04:34.191 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/fast-switcher.xml
+II 09-12-26 22:04:34.191 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/wobbly.xml
+II 09-12-26 22:04:34.191 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/invert.xml
+II 09-12-26 22:04:34.191 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/fisheye.xml
+II 09-12-26 22:04:34.192 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/expo.xml
+II 09-12-26 22:04:34.192 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/animate.xml
+II 09-12-26 22:04:34.192 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/zoom.xml
+II 09-12-26 22:04:34.192 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/wayfire-shell.xml
+II 09-12-26 22:04:34.192 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/wrot.xml
+II 09-12-26 22:04:34.192 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/xdg-activation.xml
+II 09-12-26 22:04:34.192 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/simple-tile.xml
+II 09-12-26 22:04:34.192 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/place.xml
+II 09-12-26 22:04:34.192 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/scale.xml
+II 09-12-26 22:04:34.192 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/workarounds.xml
+II 09-12-26 22:04:34.192 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/extra-gestures.xml
+II 09-12-26 22:04:34.193 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/oswitch.xml
+II 09-12-26 22:04:34.193 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/wsets.xml
+II 09-12-26 22:04:34.193 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/wm-actions.xml
+II 09-12-26 22:04:34.193 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/output.xml
+II 09-12-26 22:04:34.193 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/foreign-toplevel.xml
+II 09-12-26 22:04:34.193 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/input-device.xml
+II 09-12-26 22:04:34.193 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/autostart.xml
+II 09-12-26 22:04:34.193 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/core.xml
+II 09-12-26 22:04:34.193 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/gtk-shell.xml
+II 09-12-26 22:04:34.194 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/cube.xml
+II 09-12-26 22:04:34.194 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/shortcuts-inhibit.xml
+II 09-12-26 22:04:34.194 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/alpha.xml
+II 09-12-26 22:04:34.194 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/decoration.xml
+II 09-12-26 22:04:34.194 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/preserve-output.xml
+II 09-12-26 22:04:34.194 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/vswitch.xml
+II 09-12-26 22:04:34.195 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/grid.xml
+II 09-12-26 22:04:34.195 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/move.xml
+II 09-12-26 22:04:34.195 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/input.xml
+II 09-12-26 22:04:34.195 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/idle.xml
+II 09-12-26 22:04:34.195 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/vswipe.xml
+II 09-12-26 22:04:34.195 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/switcher.xml
+II 09-12-26 22:04:34.195 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/ipc.xml
+II 09-12-26 22:04:34.195 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/blur.xml
+II 09-12-26 22:04:34.196 - [src/file.cpp:529] Reading XML configuration options from file /usr/share/wayfire/metadata/window-rules.xml
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_bright_down is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_bright_up is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_browser is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_emergency_exit is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_files is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_launcher is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_lock is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_panel_restart is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_screenshot_clip is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_screenshot_file is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_settings is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_terminal is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_vol_down is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_vol_mute is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_vol_up is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/binding_bright_down is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/binding_bright_up is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/binding_vol_down is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/binding_vol_up is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/release_binding_bright_down is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/release_binding_bright_up is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/release_binding_browser is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/release_binding_emergency_exit is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/release_binding_files is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/release_binding_launcher is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/release_binding_lock is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/release_binding_panel_restart is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/release_binding_screenshot_clip is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/release_binding_screenshot_file is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/release_binding_settings is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/release_binding_terminal is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/release_binding_vol_down is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/release_binding_vol_mute is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/release_binding_vol_up is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/repeatable_binding_browser is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/repeatable_binding_emergency_exit is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/repeatable_binding_files is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/repeatable_binding_launcher is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/repeatable_binding_lock is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/repeatable_binding_panel_restart is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/repeatable_binding_screenshot_clip is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/repeatable_binding_screenshot_file is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/repeatable_binding_settings is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/repeatable_binding_terminal is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/repeatable_binding_vol_mute is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_bright_down is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_bright_up is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_browser is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_emergency_exit is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_files is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_launcher is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_lock is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_panel_restart is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_screenshot_clip is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_screenshot_file is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_settings is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_terminal is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_vol_down is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_vol_mute is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/always_binding_vol_up is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/binding_bright_down is neither specified nor has a default value
+EE 09-12-26 22:04:34.196 - [src/compound-option.cpp:86] The option command/binding_bright_up is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/binding_vol_down is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/binding_vol_up is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/release_binding_bright_down is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/release_binding_bright_up is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/release_binding_browser is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/release_binding_emergency_exit is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/release_binding_files is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/release_binding_launcher is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/release_binding_lock is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/release_binding_panel_restart is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/release_binding_screenshot_clip is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/release_binding_screenshot_file is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/release_binding_settings is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/release_binding_terminal is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/release_binding_vol_down is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/release_binding_vol_mute is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/release_binding_vol_up is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/repeatable_binding_browser is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/repeatable_binding_emergency_exit is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/repeatable_binding_files is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/repeatable_binding_launcher is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/repeatable_binding_lock is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/repeatable_binding_panel_restart is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/repeatable_binding_screenshot_clip is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/repeatable_binding_screenshot_file is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/repeatable_binding_settings is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/repeatable_binding_terminal is neither specified nor has a default value
+EE 09-12-26 22:04:34.197 - [src/compound-option.cpp:86] The option command/repeatable_binding_vol_mute is neither specified nor has a default value
+II 09-12-26 22:04:34.197 - [backend/headless/backend.c:67] Creating headless backend
+II 09-12-26 22:04:34.197 - [backend/headless/backend.c:17] Starting headless backend
+EE 09-12-26 22:04:34.198 - [src/core/core.cpp:135] Failed to create wlr_drm_lease_device_v1; VR will not be available!
+II 09-12-26 22:04:34.199 - [src/main.cpp:408] Using socket name wayland-1
+II 09-12-26 22:04:34.199 - [backend/headless/backend.c:17] Starting headless backend
+II 09-12-26 22:04:34.199 - [src/core/output-layout.cpp:1083] new output: HEADLESS-1 ("(null) (null) (null)")
+II 09-12-26 22:04:34.199 - [src/core/output-layout.cpp:410] loaded mode 2880x1920@60000
+II 09-12-26 22:04:34.199 - [src/core/output-layout.cpp:581] Couldn't find matching mode 2880x1920@60 for output HEADLESS-1. Trying to use custom mode(might not work)
+type equals variant: [type: string, value: toplevel]
+type equals variant: [type: string, value: overlay]
+false
+false
+(((((((((type equals variant: [type: string, value: toplevel] | type equals variant: [type: string, value: panel]) | type equals variant: [type: string, value: overlay]) | app_id equals variant: [type: string, value: m0-panel]) | app_id equals variant: [type: string, value: m0-launcher]) | app_id equals variant: [type: string, value: m0-menu]) | app_id equals variant: [type: string, value: m0-notify]) | app_id equals variant: [type: string, value: m0-power]) | app_id equals variant: [type: string, value: m0-settings]) | app_id equals variant: [type: string, value: foot])
+(app_id equals variant: [type: string, value: m0-settings] | app_id equals variant: [type: string, value: m0-launcher])
+false
+false
+II 09-12-26 22:04:34.218 - [xwayland/server.c:108] Starting Xwayland on :1
+The XKEYBOARD keymap compiler (xkbcomp) reports:
+> Warning:          Could not resolve keysym XF86CameraAccessEnable
+> Warning:          Could not resolve keysym XF86CameraAccessDisable
+> Warning:          Could not resolve keysym XF86CameraAccessToggle
+> Warning:          Could not resolve keysym XF86NextElement
+> Warning:          Could not resolve keysym XF86PreviousElement
+> Warning:          Could not resolve keysym XF86AutopilotEngageToggle
+> Warning:          Could not resolve keysym XF86MarkWaypoint
+> Warning:          Could not resolve keysym XF86Sos
+> Warning:          Could not resolve keysym XF86NavChart
+> Warning:          Could not resolve keysym XF86FishingChart
+> Warning:          Could not resolve keysym XF86SingleRangeRadar
+> Warning:          Could not resolve keysym XF86DualRangeRadar
+> Warning:          Could not resolve keysym XF86RadarOverlay
+> Warning:          Could not resolve keysym XF86TraditionalSonar
+> Warning:          Could not resolve keysym XF86ClearvuSonar
+> Warning:          Could not resolve keysym XF86SidevuSonar
+> Warning:          Could not resolve keysym XF86NavInfo
+Errors from xkbcomp are not fatal to the X server
+II 09-12-26 22:04:35.843 - [src/view/xdg-shell/xdg-toplevel-view.cpp:29] new xdg_shell_stable surface: (null) app-id: foot
+II 09-12-26 22:04:39.864 - [src/view/xdg-shell/xdg-toplevel-view.cpp:29] new xdg_shell_stable surface: Settings app-id: m0-settings
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/always_binding_bright_down is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/always_binding_bright_up is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/always_binding_browser is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/always_binding_emergency_exit is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/always_binding_files is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/always_binding_launcher is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/always_binding_lock is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/always_binding_panel_restart is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/always_binding_screenshot_clip is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/always_binding_screenshot_file is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/always_binding_settings is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/always_binding_terminal is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/always_binding_vol_down is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/always_binding_vol_mute is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/always_binding_vol_up is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/binding_bright_down is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/binding_bright_up is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/binding_vol_down is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/binding_vol_up is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/release_binding_bright_down is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/release_binding_bright_up is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/release_binding_browser is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/release_binding_emergency_exit is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/release_binding_files is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/release_binding_launcher is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/release_binding_lock is neither specified nor has a default value
+EE 09-12-26 22:04:41.640 - [src/compound-option.cpp:86] The option command/release_binding_panel_restart is neither specified nor has a default value
+EE 09-12-26 22:04:41.641 - [src/compound-option.cpp:86] The option command/release_binding_screenshot_clip is neither specified nor has a default value
+EE 09-12-26 22:04:41.641 - [src/compound-option.cpp:86] The option command/release_binding_screenshot_file is neither specified nor has a default value
+EE 09-12-26 22:04:41.641 - [src/compound-option.cpp:86] The option command/release_binding_settings is neither specified nor has a default value
+EE 09-12-26 22:04:41.641 - [src/compound-option.cpp:86] The option command/release_binding_terminal is neither specified nor has a default value
+EE 09-12-26 22:04:41.641 - [src/compound-option.cpp:86] The option command/release_binding_vol_down is neither specified nor has a default value
+EE 09-12-26 22:04:41.641 - [src/compound-option.cpp:86] The option command/release_binding_vol_mute is neither specified nor has a default value
+EE 09-12-26 22:04:41.641 - [src/compound-option.cpp:86] The option command/release_binding_vol_up is neither specified nor has a default value
+EE 09-12-26 22:04:41.641 - [src/compound-option.cpp:86] The option command/repeatable_binding_browser is neither specified nor has a default value
+EE 09-12-26 22:04:41.641 - [src/compound-option.cpp:86] The option command/repeatable_binding_emergency_exit is neither specified nor has a default value
+EE 09-12-26 22:04:41.641 - [src/compound-option.cpp:86] The option command/repeatable_binding_files is neither specified nor has a default value
+EE 09-12-26 22:04:41.641 - [src/compound-option.cpp:86] The option command/repeatable_binding_launcher is neither specified nor has a default value
+EE 09-12-26 22:04:41.641 - [src/compound-option.cpp:86] The option command/repeatable_binding_lock is neither specified nor has a default value
+EE 09-12-26 22:04:41.641 - [src/compound-option.cpp:86] The option command/repeatable_binding_panel_restart is neither specified nor has a default value
+EE 09-12-26 22:04:41.641 - [src/compound-option.cpp:86] The option command/repeatable_binding_screenshot_clip is neither specified nor has a default value
+EE 09-12-26 22:04:41.641 - [src/compound-option.cpp:86] The option command/repeatable_binding_screenshot_file is neither specified nor has a default value
+EE 09-12-26 22:04:41.641 - [src/compound-option.cpp:86] The option command/repeatable_binding_settings is neither specified nor has a default value
+EE 09-12-26 22:04:41.641 - [src/compound-option.cpp:86] The option command/repeatable_binding_terminal is neither specified nor has a default value
+EE 09-12-26 22:04:41.641 - [src/compound-option.cpp:86] The option command/repeatable_binding_vol_mute is neither specified nor has a default value
+II 09-12-26 22:04:41.641 - [src/core/output-layout.cpp:410] loaded mode 2880x1920@60000
+II 09-12-26 22:04:42.485 - [src/view/xdg-shell/xdg-toplevel-view.cpp:29] new xdg_shell_stable surface: Settings app-id: m0-settings
+(EE) failed to read Wayland events: Broken pipe

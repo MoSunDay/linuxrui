@@ -16,6 +16,10 @@ pub struct MenuItem {
 pub const MENU_ROW_H: u32 = 30;
 pub const MENU_PAD_V: u32 = 8;
 pub const MENU_PAD_H: u32 = 12;
+#[allow(
+    dead_code,
+    reason = "legacy bitmap layout constant kept for unit tests"
+)]
 pub const MENU_MIN_W: u32 = 120;
 /// Inner text scale matches the bar glyphs (5x7 font, 3x).
 pub const MENU_SCALE: u32 = 3;
@@ -103,6 +107,7 @@ impl MenuModel {
 
 /// Popup pixel size for the current rows (min width keeps short menus
 /// readable; width follows the longest renderable label).
+#[allow(dead_code, reason = "legacy bitmap layout helper kept for unit tests")]
 pub fn menu_size(items: &[MenuItem]) -> (u32, u32) {
     let w = items
         .iter()
@@ -116,6 +121,10 @@ pub fn menu_size(items: &[MenuItem]) -> (u32, u32) {
 }
 
 /// Row index at popup-local y, if it lands inside a row's text band.
+#[allow(
+    dead_code,
+    reason = "legacy bitmap hit-test helper kept for unit tests"
+)]
 pub fn row_at(y: u32) -> Option<usize> {
     if y < MENU_PAD_V {
         return None;

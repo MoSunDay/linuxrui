@@ -11,6 +11,7 @@ license.workspace = true
 # through the T5.3 pure-Rust stack (text-core) — no slint in this crate.
 config-core = { path = "../config-core" }
 text-core = { path = "../text-core" }
+glass-ui = { path = "../glass-ui" }
 # Same sctk flags as m0-launcher (xkbcommon for wl_keyboard translation);
 # wayland-client stays client-only without default features.
 smithay-client-toolkit = { version = "=0.19.2", default-features = false, features = [

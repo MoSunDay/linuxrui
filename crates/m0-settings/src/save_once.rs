@@ -17,9 +17,14 @@ use crate::apply;
 use crate::model::Edits;
 
 /// One parsed `--set key=value`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SetEdit {
     Theme(ThemePreference),
+    Blur(bool),
+    Opacity(u8),
+    Radius(u32),
+    FontSize(u8),
+    FontFamily(String),
     Hour12(bool),
     Height(u32),
     Position(PanelPosition),
@@ -40,6 +45,48 @@ pub fn parse_set(raw: &str) -> Result<SetEdit, String> {
             "auto" => Ok(SetEdit::Theme(ThemePreference::Auto)),
             other => Err(format!("theme must be light|dark|auto, got '{other}'")),
         },
+        "blur" => match value {
+            "0" => Ok(SetEdit::Blur(false)),
+            "1" => Ok(SetEdit::Blur(true)),
+            other => Err(format!("blur must be 0|1, got '{other}'")),
+        },
+        "opacity" => {
+            let n: u8 = value
+                .parse()
+                .map_err(|_| format!("opacity must be an integer, got '{value}'"))?;
+            let (lo, hi) = config_core::OPACITY_RANGE;
+            if n < lo || n > hi {
+                return Err(format!("opacity must be {lo}..={hi}, got {n}"));
+            }
+            Ok(SetEdit::Opacity(n))
+        }
+        "radius" => {
+            let n: u32 = value
+                .parse()
+                .map_err(|_| format!("radius must be an integer, got '{value}'"))?;
+            let (lo, hi) = config_core::CORNER_RADIUS_PX_RANGE;
+            if n < lo || n > hi {
+                return Err(format!("radius must be {lo}..={hi}, got {n}"));
+            }
+            Ok(SetEdit::Radius(n))
+        }
+        "font_size" => {
+            let n: u8 = value
+                .parse()
+                .map_err(|_| format!("font_size must be an integer, got '{value}'"))?;
+            let (lo, hi) = config_core::FONT_SIZE_PT_RANGE;
+            if n < lo || n > hi {
+                return Err(format!("font_size must be {lo}..={hi}, got {n}"));
+            }
+            Ok(SetEdit::FontSize(n))
+        }
+        "font_family" => {
+            let v = value.trim();
+            if v.is_empty() || v.chars().any(|c| c.is_control()) {
+                return Err("font_family must be non-empty without control chars".into());
+            }
+            Ok(SetEdit::FontFamily(v.to_string()))
+        }
         "hour12" => match value {
             "0" => Ok(SetEdit::Hour12(false)),
             "1" => Ok(SetEdit::Hour12(true)),
@@ -76,6 +123,10 @@ pub fn parse_set(raw: &str) -> Result<SetEdit, String> {
 pub fn apply_sets(base: &Config, sets: &[SetEdit]) -> Config {
     let mut edits = Edits {
         theme: base.appearance.theme,
+        blur: base.appearance.blur,
+        opacity: base.appearance.opacity,
+        corner_radius: base.appearance.corner_radius_px,
+        font_size: base.appearance.font_size_pt,
         panel_height: base.panel.height_px,
         panel_position: match base.panel.position {
             PanelPosition::Bottom => PanelPosition::Bottom,
@@ -84,16 +135,26 @@ pub fn apply_sets(base: &Config, sets: &[SetEdit]) -> Config {
         hour12: base.clock.hour12,
         animations: base.animation.enable_animations,
     };
+    let mut family_override: Option<String> = None;
     for set in sets {
         match set {
             SetEdit::Theme(v) => edits.theme = *v,
+            SetEdit::Blur(v) => edits.blur = *v,
+            SetEdit::Opacity(v) => edits.opacity = *v,
+            SetEdit::Radius(v) => edits.corner_radius = *v,
+            SetEdit::FontSize(v) => edits.font_size = *v,
+            SetEdit::FontFamily(v) => family_override = Some(v.clone()),
             SetEdit::Hour12(v) => edits.hour12 = *v,
             SetEdit::Height(v) => edits.panel_height = *v,
             SetEdit::Position(v) => edits.panel_position = *v,
             SetEdit::Animations(v) => edits.animations = *v,
         }
     }
-    apply::edits_to_config(base, &edits)
+    let mut cfg = apply::edits_to_config(base, &edits);
+    if let Some(fam) = family_override {
+        cfg.appearance.font_family = fam;
+    }
+    cfg
 }
 
 /// Run the mode; returns the process exit code. Tokens go to stdout
@@ -117,6 +178,13 @@ pub fn run(path_arg: Option<PathBuf>, sets: &[SetEdit]) -> i32 {
             match config_core::io::save(&path, &cfg) {
                 Ok(()) => {
                     println!("m0-settings: SETTINGS_SAVE_OK path={}", path.display());
+                    let rep = glass_ui::font_sync::sync_desktop_fonts(&cfg.appearance);
+                    if rep.files_updated > 0 || rep.daemons_notified > 0 {
+                        println!(
+                            "m0-settings: FONT_SYNC files={} daemons={} pt={}",
+                            rep.files_updated, rep.daemons_notified, cfg.appearance.font_size_pt
+                        );
+                    }
                     0
                 }
                 Err(e) => {

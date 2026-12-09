@@ -26,10 +26,16 @@ pub enum Lang {
 pub enum MsgId {
     Title,
     RowTheme,
+    RowBlur,
+    RowOpacity,
+    RowCornerRadius,
+    RowFontSize,
     RowHeight,
     RowPosition,
     RowHour12,
     RowAnimations,
+    RowAudio,
+    RowNetwork,
     RowSave,
     RowQuit,
     ValueLight,
@@ -39,6 +45,7 @@ pub enum MsgId {
     ValueBottom,
     ValueOn,
     ValueOff,
+    ValueOpen,
     FooterHint,
     SavedFlash,
     DiagTitle,
@@ -57,10 +64,16 @@ pub fn all_ids() -> Vec<MsgId> {
     vec![
         M::Title,
         M::RowTheme,
+        M::RowBlur,
+        M::RowOpacity,
+        M::RowCornerRadius,
+        M::RowFontSize,
         M::RowHeight,
         M::RowPosition,
         M::RowHour12,
         M::RowAnimations,
+        M::RowAudio,
+        M::RowNetwork,
         M::RowSave,
         M::RowQuit,
         M::ValueLight,
@@ -70,6 +83,7 @@ pub fn all_ids() -> Vec<MsgId> {
         M::ValueBottom,
         M::ValueOn,
         M::ValueOff,
+        M::ValueOpen,
         M::FooterHint,
         M::SavedFlash,
         M::DiagTitle,
@@ -90,11 +104,17 @@ pub fn t(lang: Lang, id: MsgId) -> &'static str {
         // English ------------------------------------------------------
         (L::En, M::Title) => "Settings",
         (L::En, M::RowTheme) => "Theme",
+        (L::En, M::RowBlur) => "Frosted glass blur",
+        (L::En, M::RowOpacity) => "Glass opacity",
+        (L::En, M::RowCornerRadius) => "Corner radius",
+        (L::En, M::RowFontSize) => "Unified font size",
         (L::En, M::RowHeight) => "Panel height",
         (L::En, M::RowPosition) => "Panel position",
         (L::En, M::RowHour12) => "12-hour clock",
         (L::En, M::RowAnimations) => "Animations",
-        (L::En, M::RowSave) => "Save",
+        (L::En, M::RowAudio) => "Sound mixer",
+        (L::En, M::RowNetwork) => "Network settings",
+        (L::En, M::RowSave) => "Save & Apply",
         (L::En, M::RowQuit) => "Quit",
         (L::En, M::ValueLight) => "Light",
         (L::En, M::ValueDark) => "Dark",
@@ -103,7 +123,8 @@ pub fn t(lang: Lang, id: MsgId) -> &'static str {
         (L::En, M::ValueBottom) => "Bottom",
         (L::En, M::ValueOn) => "On",
         (L::En, M::ValueOff) => "Off",
-        (L::En, M::FooterHint) => "Enter: change · Esc: exit",
+        (L::En, M::ValueOpen) => "Open ›",
+        (L::En, M::FooterHint) => "Click or ←/→/Enter to edit · d: Diagnostics · Esc: Close",
         (L::En, M::SavedFlash) => "Saved",
         (L::En, M::DiagTitle) => "Diagnostics",
         (L::En, M::DiagCompositor) => "Compositor",
@@ -113,13 +134,19 @@ pub fn t(lang: Lang, id: MsgId) -> &'static str {
         (L::En, M::DiagStateClean) => "clean",
         (L::En, M::DiagStateUnsaved) => "unsaved",
         // 简体中文 ------------------------------------------------------
-        (L::ZhCn, M::Title) => "设置",
-        (L::ZhCn, M::RowTheme) => "主题",
+        (L::ZhCn, M::Title) => "桌面设置",
+        (L::ZhCn, M::RowTheme) => "主题模式",
+        (L::ZhCn, M::RowBlur) => "毛玻璃模糊",
+        (L::ZhCn, M::RowOpacity) => "玻璃透明度",
+        (L::ZhCn, M::RowCornerRadius) => "圆角半径",
+        (L::ZhCn, M::RowFontSize) => "全局统一字号",
         (L::ZhCn, M::RowHeight) => "面板高度",
         (L::ZhCn, M::RowPosition) => "面板位置",
         (L::ZhCn, M::RowHour12) => "12 小时制",
-        (L::ZhCn, M::RowAnimations) => "动画",
-        (L::ZhCn, M::RowSave) => "保存",
+        (L::ZhCn, M::RowAnimations) => "界面动画",
+        (L::ZhCn, M::RowAudio) => "声音与音量",
+        (L::ZhCn, M::RowNetwork) => "网络配置",
+        (L::ZhCn, M::RowSave) => "保存并生效",
         (L::ZhCn, M::RowQuit) => "退出",
         (L::ZhCn, M::ValueLight) => "浅色",
         (L::ZhCn, M::ValueDark) => "深色",
@@ -128,7 +155,8 @@ pub fn t(lang: Lang, id: MsgId) -> &'static str {
         (L::ZhCn, M::ValueBottom) => "底部",
         (L::ZhCn, M::ValueOn) => "开",
         (L::ZhCn, M::ValueOff) => "关",
-        (L::ZhCn, M::FooterHint) => "Enter 更改 · Esc 退出",
+        (L::ZhCn, M::ValueOpen) => "打开 ›",
+        (L::ZhCn, M::FooterHint) => "鼠标点击或 ←/→/Enter 修改 · d 诊断 · Esc 退出",
         (L::ZhCn, M::SavedFlash) => "已保存",
         (L::ZhCn, M::DiagTitle) => "诊断",
         (L::ZhCn, M::DiagCompositor) => "合成器",
@@ -203,22 +231,45 @@ pub fn lang_from_locale_tag(tag: &str) -> Option<Lang> {
 
 /// Pure decision core of [`detect_lang`], parameterized so the precedence
 /// order is unit-testable without touching process state.
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn resolve(override_value: Option<&str>, sys_tag: Option<&str>) -> Lang {
+    resolve_with_language(override_value, sys_tag, None)
+}
+
+/// Like [`resolve`], also checking colon-separated GNU `$LANGUAGE` when
+/// `sys_tag` is absent or unsupported (e.g. `LANG=C.UTF-8` + `LANGUAGE=zh_CN`).
+pub fn resolve_with_language(
+    override_value: Option<&str>,
+    sys_tag: Option<&str>,
+    language_list: Option<&str>,
+) -> Lang {
     if let Some(lang) = override_value.and_then(lang_from_override) {
         return lang;
     }
     if let Some(lang) = sys_tag.and_then(lang_from_locale_tag) {
         return lang;
     }
+    if let Some(language) = language_list {
+        for part in language.split(':') {
+            if let Some(lang) = lang_from_locale_tag(part) {
+                return lang;
+            }
+        }
+    }
     Lang::En
 }
 
 /// Detect the UI language: `$M0_LANG` overrides, else the OS locale,
-/// else English.
+/// else `$LANGUAGE` (handles `LANG=C.UTF-8` + `LANGUAGE=zh_CN`), else English.
 pub fn detect_lang() -> Lang {
     let override_value = std::env::var("M0_LANG").ok();
     let sys_tag = sys_locale::get_locale();
-    resolve(override_value.as_deref(), sys_tag.as_deref())
+    let language = std::env::var("LANGUAGE").ok();
+    resolve_with_language(
+        override_value.as_deref(),
+        sys_tag.as_deref(),
+        language.as_deref(),
+    )
 }
 
 #[cfg(test)]

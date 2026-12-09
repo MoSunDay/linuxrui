@@ -21,6 +21,7 @@ use smithay_client_toolkit::reexports::calloop_wayland_source::WaylandSource;
 use smithay_client_toolkit::reexports::client::Connection;
 use wayland_client::{EventQueue, QueueHandle};
 
+use crate::glass_render::BarZone;
 use crate::lifecycle::Phase;
 use crate::menu_model::{MenuAnchor, MenuModel};
 use crate::notify_model::NotifyView;
@@ -28,6 +29,9 @@ use crate::reload::{ConfigWatch, PanelRuntime};
 use crate::state::PanelState;
 use crate::wake::WakeRx;
 use crate::{dbusmenu::MenuHandle, notifyd::NotifydHandle, sni::SniHandle};
+use glass_ui::icons::IconCache;
+use glass_ui::sysinfo::SysStatus;
+use text_core::FontStack;
 
 use std::sync::Arc;
 
@@ -53,6 +57,16 @@ pub(crate) struct PanelLoop {
     pub(crate) notify_view: Option<Arc<NotifyView>>,
     pub(crate) notify_hover: Option<usize>,
     pub(crate) notify_popup_dirty: bool,
+    pub(crate) power_open: bool,
+    pub(crate) power_hover: Option<usize>,
+    pub(crate) power_popup_dirty: bool,
+    pub(crate) bar_hover_x: Option<u32>,
+    pub(crate) bar_zones: Vec<BarZone>,
+    pub(crate) fonts: FontStack,
+    pub(crate) icons: IconCache,
+    pub(crate) sys: SysStatus,
+    pub(crate) last_sys_poll: std::time::Instant,
+    pub(crate) zh: bool,
     pub(crate) phase: Phase,
     pub(crate) last_busy: bool,
     pub(crate) lifecycle_now: std::time::Instant,
@@ -142,7 +156,28 @@ fn install_sources(
         handle
             .insert_source(source, |_, _fd, state: &mut PanelLoop| {
                 if let Some(watch) = state.watch.as_mut() {
+                    let prev_family = state.runtime.font_family.clone();
+                    let prev_icon_theme = state.runtime.icon_theme.clone();
                     crate::reload::poll_and_apply(watch, &mut state.runtime, &mut state.panel);
+                    if state.panel.dirty {
+                        if state.runtime.font_family != prev_family {
+                            state.fonts =
+                                glass_ui::fonts::load_fonts_for_family(&state.runtime.font_family)
+                                    .0;
+                        }
+                        if state.runtime.icon_theme != prev_icon_theme {
+                            state.icons = IconCache::new(&state.runtime.icon_theme);
+                        }
+                        if state.panel.popup.is_some() {
+                            state.popup_dirty = true;
+                        }
+                        if state.panel.notify_popup.is_some() {
+                            state.notify_popup_dirty = true;
+                        }
+                        if state.panel.power_popup.is_some() {
+                            state.power_popup_dirty = true;
+                        }
+                    }
                 }
                 Ok(PostAction::Continue)
             })

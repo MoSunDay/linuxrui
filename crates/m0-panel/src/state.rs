@@ -24,6 +24,7 @@ use wayland_client::protocol::{wl_buffer, wl_output, wl_pointer, wl_seat, wl_sur
 use wayland_client::{Connection, QueueHandle};
 
 use crate::tasklist::TasklistState;
+use glass_ui::blur::{BlurManager, SurfaceBlur};
 
 /// Protocol-facing panel state. The main loop polls `dirty`/`closed` and
 /// redraws when the clock second flips or a configure resized the bar.
@@ -57,15 +58,18 @@ pub struct PanelState {
     pub layer: LayerSurface,
     pub compositor: CompositorState,
     pub size: (u32, u32),
+    pub scale: u32,
     pub pending_size: Option<(u32, u32)>,
     pub closed: bool,
     pub dirty: bool,
+    pub popup_scale_dirty: bool,
     /// T4.2: wlr-foreign-toplevel tasklist (hidden+diagnosed when the
     /// compositor lacks the protocol; see tasklist.rs).
     pub tasklist: TasklistState,
     /// T4.4: seat globals; the pointer is bound when the capability
     /// appears (headless sway always has one).
     pub seat_state: SeatState,
+    pub seat: Option<wl_seat::WlSeat>,
     pub pointer: Option<wl_pointer::WlPointer>,
     /// T4.4: pointer samples drained by the main loop.
     pub pointer_log: Vec<PointerSample>,
@@ -73,13 +77,16 @@ pub struct PanelState {
     pub popup: Option<crate::popup::PopupSurface>,
     /// T4.5: notification popup surface, when a notification shows.
     pub notify_popup: Option<crate::popup::PopupSurface>,
+    /// Session / power dropdown popup surface.
+    pub power_popup: Option<crate::popup::PopupSurface>,
     /// T4.4: the layer-shell global the popup is created from.
     pub shell: LayerShell,
+    /// Optional client-requested Wayland backdrop blur (ext-background-effect / KWin).
+    pub blur: BlurManager,
+    pub bar_blur: Option<SurfaceBlur>,
 }
 
-/// Which surface a pointer sample landed on (T4.4 menu interaction).
-/// Constructed by the wl_pointer dispatch impl (`delegate_pointer!`),
-/// a call site the dead-code lint cannot see.
+/// Which surface a pointer sample landed on.
 #[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PointerTarget {
@@ -88,17 +95,21 @@ pub enum PointerTarget {
     Menu,
     /// The notification popup (T4.5).
     Notify,
+    /// The session / power dropdown popup.
+    Power,
     Other,
 }
 
 /// One drained pointer sample: surface-local coordinates plus the
-/// event kind; the interaction decisions live in the main loop.
+/// event kind, button code, and scroll delta.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PointerSample {
     pub target: PointerTarget,
     pub x: f64,
     pub y: f64,
     pub kind: SampleKind,
+    pub button: u32,
+    pub scroll_y: f64,
 }
 
 #[allow(dead_code, reason = "constructed by the wl_pointer dispatch impl")]
@@ -109,6 +120,7 @@ pub enum SampleKind {
     Motion,
     Press,
     Release,
+    Scroll,
 }
 
 /// Merge an incoming layer-surface configure into the current size.
@@ -148,6 +160,8 @@ impl PanelState {
         let layer_shell =
             LayerShell::bind(globals, qh).map_err(|e| format!("layer-shell unavailable: {e}"))?;
         let seat_state = SeatState::new(globals, qh);
+        let blur = BlurManager::bind(globals, qh);
+        let initial_seat = seat_state.seats().next();
 
         let surface = compositor.create_surface(qh);
         let layer = layer_shell.create_layer_surface(
@@ -176,16 +190,22 @@ impl PanelState {
             slots: Vec::new(),
             attached: usize::MAX,
             size: (0, height),
+            scale: 1,
             pending_size: None,
             closed: false,
             dirty: true,
+            popup_scale_dirty: false,
             tasklist: TasklistState::bind(globals, qh),
             seat_state,
+            seat: initial_seat,
             pointer: None,
             pointer_log: Vec::new(),
             popup: None,
             notify_popup: None,
+            power_popup: None,
             shell: layer_shell,
+            blur,
+            bar_blur: None,
         })
     }
 
@@ -206,23 +226,29 @@ impl PanelState {
     pub fn apply_pending(&mut self) {
         if let Some(size) = self.pending_size.take() {
             if size != self.size {
-                for slot in self.slots.drain(..) {
-                    slot.buffer.destroy();
-                }
-                self.attached = usize::MAX;
-                self.size = size;
-                let bytes = (size.0 as usize) * (size.1 as usize) * 4 * 2;
-                match RawPool::new(bytes, &self.shm) {
-                    Ok(pool) => self.pool = pool,
-                    Err(e) => {
-                        // Near-OOM only; keep the old pool so drawing (and
-                        // its resize) degrade the way they always have.
-                        eprintln!("m0-panel: POOL_RESET_ERR kind=io detail={e}");
-                    }
-                }
+                self.reset_buffers(size, self.scale);
             }
             self.dirty = true;
         }
+    }
+
+    fn reset_buffers(&mut self, size: (u32, u32), scale: u32) {
+        for slot in self.slots.drain(..) {
+            slot.buffer.destroy();
+        }
+        self.attached = usize::MAX;
+        self.size = size;
+        self.scale = scale.clamp(1, 4);
+        let bw = (size.0 as usize) * (self.scale as usize);
+        let bh = (size.1 as usize) * (self.scale as usize);
+        let bytes = (bw * bh * 4 * 2).max(64 * 1024);
+        match RawPool::new(bytes, &self.shm) {
+            Ok(pool) => self.pool = pool,
+            Err(e) => {
+                eprintln!("m0-panel: POOL_RESET_ERR kind=io detail={e}");
+            }
+        }
+        self.dirty = true;
     }
 }
 
@@ -237,6 +263,11 @@ impl LayerShellHandler for PanelState {
                 }
             }
             if let Some(p) = self.notify_popup.as_mut() {
+                if layer == &p.layer {
+                    p.closed = true;
+                }
+            }
+            if let Some(p) = self.power_popup.as_mut() {
                 if layer == &p.layer {
                     p.closed = true;
                 }
@@ -273,6 +304,17 @@ impl LayerShellHandler for PanelState {
                         if w > 0 && h > 0 {
                             p.pending_size = Some((w, h));
                         }
+                        routed = true;
+                    }
+                }
+            }
+            if !routed {
+                if let Some(p) = self.power_popup.as_mut() {
+                    if layer == &p.layer {
+                        let (w, h) = configure.new_size;
+                        if w > 0 && h > 0 {
+                            p.pending_size = Some((w, h));
+                        }
                     }
                 }
             }
@@ -304,10 +346,27 @@ impl CompositorHandler for PanelState {
         &mut self,
         _conn: &Connection,
         _qh: &QueueHandle<Self>,
-        _surface: &wl_surface::WlSurface,
-        _new_factor: i32,
+        surface: &wl_surface::WlSurface,
+        new_factor: i32,
     ) {
-        // The headless harness configures 1:1; accept whatever arrives.
+        let factor = (new_factor.max(1) as u32).min(4);
+        if *surface == self.surface {
+            if factor != self.scale {
+                self.reset_buffers(self.size, factor);
+            }
+        } else if let Some(p) = self.popup.as_mut().filter(|p| p.surface == *surface) {
+            if p.set_scale(factor) {
+                self.popup_scale_dirty = true;
+            }
+        } else if let Some(p) = self.notify_popup.as_mut().filter(|p| p.surface == *surface) {
+            if p.set_scale(factor) {
+                self.popup_scale_dirty = true;
+            }
+        } else if let Some(p) = self.power_popup.as_mut().filter(|p| p.surface == *surface) {
+            if p.set_scale(factor) {
+                self.popup_scale_dirty = true;
+            }
+        }
     }
 
     fn transform_changed(
@@ -433,6 +492,9 @@ impl SeatHandler for PanelState {
         seat: wl_seat::WlSeat,
         capability: Capability,
     ) {
+        if self.seat.is_none() {
+            self.seat = Some(seat.clone());
+        }
         if capability == Capability::Pointer && self.pointer.is_none() {
             match self.seat_state.get_pointer(qh, &seat) {
                 Ok(pointer) => self.pointer = Some(pointer),
@@ -483,22 +545,40 @@ impl PointerHandler for PanelState {
                 .is_some_and(|p| event.surface == p.surface)
             {
                 PointerTarget::Notify
+            } else if self
+                .power_popup
+                .as_ref()
+                .is_some_and(|p| event.surface == p.surface)
+            {
+                PointerTarget::Power
             } else {
                 PointerTarget::Other
             };
-            let kind = match event.kind {
-                PointerEventKind::Enter { .. } => SampleKind::Enter,
-                PointerEventKind::Leave { .. } => SampleKind::Leave,
-                PointerEventKind::Motion { .. } => SampleKind::Motion,
-                PointerEventKind::Press { .. } => SampleKind::Press,
-                PointerEventKind::Release { .. } => SampleKind::Release,
-                PointerEventKind::Axis { .. } => continue,
+            let (kind, button, scroll_y) = match event.kind {
+                PointerEventKind::Enter { .. } => (SampleKind::Enter, 0, 0.0),
+                PointerEventKind::Leave { .. } => (SampleKind::Leave, 0, 0.0),
+                PointerEventKind::Motion { .. } => (SampleKind::Motion, 0, 0.0),
+                PointerEventKind::Press { button, .. } => (SampleKind::Press, button, 0.0),
+                PointerEventKind::Release { button, .. } => (SampleKind::Release, button, 0.0),
+                PointerEventKind::Axis { vertical, .. } => {
+                    let dy = if vertical.discrete != 0 {
+                        vertical.discrete as f64
+                    } else {
+                        vertical.absolute
+                    };
+                    if dy.abs() < 0.01 {
+                        continue;
+                    }
+                    (SampleKind::Scroll, 0, dy)
+                }
             };
             self.pointer_log.push(PointerSample {
                 target,
                 x: event.position.0,
                 y: event.position.1,
                 kind,
+                button,
+                scroll_y,
             });
         }
     }
@@ -511,6 +591,7 @@ delegate_compositor!(PanelState);
 delegate_output!(PanelState);
 delegate_shm!(PanelState);
 delegate_layer!(PanelState);
+glass_ui::delegate_blur!(PanelState);
 
 #[cfg(test)]
 mod tests {

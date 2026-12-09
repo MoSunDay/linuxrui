@@ -23,6 +23,10 @@ pub fn edits_to_config(base: &Config, edits: &Edits) -> Config {
     let mut cfg = base.clone();
     cfg.schema_version = config_core::CURRENT_SCHEMA_VERSION;
     cfg.appearance.theme = edits.theme;
+    cfg.appearance.blur = edits.blur;
+    cfg.appearance.opacity = edits.opacity;
+    cfg.appearance.corner_radius_px = edits.corner_radius;
+    cfg.appearance.font_size_pt = edits.font_size;
     cfg.panel.height_px = edits.panel_height;
     cfg.panel.position = edits.panel_position;
     cfg.clock.hour12 = edits.hour12;
@@ -55,6 +59,15 @@ pub fn save_once_base(loaded: Result<Config, ConfigError>) -> Result<Config, &'s
 pub fn save_config(path: &Path, cfg: &Config) -> Result<(), ConfigError> {
     let result = config_core::io::save(path, cfg);
     eprintln!("m0-settings: {}", save_token(path, &result));
+    if result.is_ok() {
+        let rep = glass_ui::font_sync::sync_desktop_fonts(&cfg.appearance);
+        if rep.files_updated > 0 || rep.daemons_notified > 0 {
+            eprintln!(
+                "m0-settings: FONT_SYNC files={} daemons={} pt={}",
+                rep.files_updated, rep.daemons_notified, cfg.appearance.font_size_pt
+            );
+        }
+    }
     result
 }
 
@@ -79,6 +92,10 @@ mod tests {
     fn edits() -> Edits {
         Edits {
             theme: config_core::ThemePreference::Dark,
+            blur: true,
+            opacity: 80,
+            corner_radius: 12,
+            font_size: 12,
             panel_height: 40,
             panel_position: PanelPosition::Bottom,
             hour12: true,
@@ -88,9 +105,8 @@ mod tests {
 
     #[test]
     fn edits_overwrite_exactly_the_five_fields() {
-        // schema_version 2, as loaded from disk by config-core.
         let mut base = Config {
-            schema_version: 2,
+            schema_version: config_core::CURRENT_SCHEMA_VERSION,
             ..Config::default()
         };
         base.panel.modules = vec!["clock".to_string(), "tray".to_string()];
@@ -128,24 +144,24 @@ mod tests {
         save_config(&path, &cfg).expect("save must succeed");
         let loaded = config_core::io::load(&path).expect("load must succeed");
         assert_eq!(loaded, cfg);
-        assert_eq!(loaded.schema_version, 2);
+        assert_eq!(loaded.schema_version, config_core::CURRENT_SCHEMA_VERSION);
         let _ = std::fs::remove_file(&path);
     }
 
     #[test]
     fn refuse_to_overwrite_a_future_schema_version() {
         let path = scratch("future.toml");
-        // schema_version 3: written by a newer build.
+        let future = config_core::CURRENT_SCHEMA_VERSION + 1;
         let cfg = Config {
-            schema_version: 3,
+            schema_version: future,
             ..Config::default()
         };
         let err = save_config(&path, &cfg).expect_err("must refuse");
         assert_eq!(
             err,
             ConfigError::FutureVersion {
-                found: 3,
-                supported: 2
+                found: future,
+                supported: config_core::CURRENT_SCHEMA_VERSION
             }
         );
         assert!(!path.exists(), "no file may be created on refusal");
@@ -205,7 +221,7 @@ mod tests {
         // the failure must come from the filesystem, not a version guard.
         let bad = Path::new("/nonexistent-dir-m0-settings/config.toml");
         let cfg = Config {
-            schema_version: 2,
+            schema_version: config_core::CURRENT_SCHEMA_VERSION,
             ..Config::default()
         };
         let result = config_core::io::save(bad, &cfg);

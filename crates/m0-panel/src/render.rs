@@ -272,7 +272,7 @@ pub fn paint(
 ) -> Vec<u8> {
     let mut buf = vec![0u8; (width * height * 4) as usize];
     // Background fill.
-    for px in buf.chunks_exact_mut(4) {
+    for px in buf.as_chunks_mut::<4>().0 {
         px[0] = palette.bg[2];
         px[1] = palette.bg[1];
         px[2] = palette.bg[0];

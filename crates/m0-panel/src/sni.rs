@@ -31,6 +31,14 @@ pub struct SniHandle {
     model: Arc<Mutex<SniModel>>,
 }
 
+/// Rich SNI tray entry for the frosted-glass panel (with icon name & full label).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrayEntry {
+    pub label: String,
+    pub icon_name: String,
+    pub menu: Option<crate::menu_model::MenuAnchor>,
+}
+
 impl SniHandle {
     /// Non-blocking drain of queued log lines.
     pub fn drain_log(&self) -> Vec<String> {
@@ -46,8 +54,33 @@ impl SniHandle {
         self.dirty.swap(false, Ordering::SeqCst)
     }
 
+    #[allow(dead_code, reason = "legacy ASCII tray view retained for parity")]
     pub fn tray_chips(&self) -> Vec<String> {
         self.model.lock().unwrap().chips()
+    }
+
+    /// Rich SNI tray entries (full title/id + icon_name + DBusMenu anchor).
+    pub fn tray_entries(&self) -> Vec<TrayEntry> {
+        self.model
+            .lock()
+            .unwrap()
+            .items()
+            .iter()
+            .map(|i| {
+                let label = if !i.title.trim().is_empty() {
+                    i.title.trim().to_string()
+                } else if !i.id.trim().is_empty() {
+                    i.id.trim().to_string()
+                } else {
+                    i.bus_name.clone()
+                };
+                TrayEntry {
+                    label,
+                    icon_name: i.icon_name.clone(),
+                    menu: i.menu.as_ref().map(|p| (i.bus_name.clone(), p.clone())),
+                }
+            })
+            .collect()
     }
 
     /// Tray chips paired with their DBusMenu anchors, in the same
@@ -55,6 +88,7 @@ impl SniHandle {
     /// per item, `None` menu path when the item advertises no menu.
     /// Chips that cannot render are pre-filtered so indexes align with
     /// `render::tray_layout` survivors (a prefix of this list).
+    #[allow(dead_code, reason = "retained for compatibility")]
     pub fn tray_with_menus(&self) -> Vec<(String, Option<crate::menu_model::MenuAnchor>)> {
         self.model
             .lock()

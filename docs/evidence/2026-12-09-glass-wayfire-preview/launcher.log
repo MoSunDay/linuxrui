@@ -1,0 +1,6 @@
+m0-launcher: 6 scan issue(s) isolated (first: /usr/share/xubuntu/applications/Thunar-bulk-rename.desktop: missing required key Name)
+SINGLETON_OWNER_BOUND path=/tmp/m0-wf-verify.3qN8Cz/run/m0-launcher-wayland-1.sock
+m0-launcher: CONFIG_LOADED path=/tmp/m0-wf-verify.3qN8Cz/cfg/m0/config.toml theme=dark
+m0-launcher: REDUCED_MOTION=off
+SURFACE_MODE=overlay
+DBUS_NAME_DEGRADED name=org.m0.Launcher reason=feature-disabled

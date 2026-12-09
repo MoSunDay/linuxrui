@@ -31,6 +31,7 @@ pub struct AppRow {
     pub generic_name: String,
     pub keywords: Vec<String>,
     pub exec: String,
+    pub icon: Option<String>,
     pub terminal: bool,
     /// `DBusActivatable` (T3.6, ADR 0008): the row is launchable over the
     /// session bus even with an empty Exec.
@@ -159,6 +160,7 @@ fn row_of(located: &LocatedEntry, locale: Option<&str>) -> AppRow {
             .to_string(),
         keywords: entry.keywords.get(locale).to_vec(),
         exec: entry.exec.clone().unwrap_or_default(),
+        icon: entry.icon.clone(),
         terminal: entry.terminal,
         d_bus_activatable: entry.d_bus_activatable,
         actions,

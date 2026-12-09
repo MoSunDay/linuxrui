@@ -12,6 +12,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Instant;
 
+use glass_ui::blur::{BlurManager, SurfaceBlur};
+use glass_ui::icons::IconCache;
 use smithay_client_toolkit::compositor::{CompositorHandler, CompositorState};
 use smithay_client_toolkit::output::{OutputHandler, OutputState};
 use smithay_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
@@ -28,12 +30,19 @@ use smithay_client_toolkit::shell::WaylandSurface;
 use smithay_client_toolkit::shm::raw::RawPool;
 use smithay_client_toolkit::shm::{Shm, ShmHandler};
 use smithay_client_toolkit::{
-    delegate_compositor, delegate_keyboard, delegate_layer, delegate_output, delegate_registry,
-    delegate_seat, delegate_shm, delegate_xdg_shell, delegate_xdg_window, registry_handlers,
+    delegate_compositor, delegate_keyboard, delegate_layer, delegate_output, delegate_pointer,
+    delegate_registry, delegate_seat, delegate_shm, delegate_xdg_shell, delegate_xdg_window,
+    registry_handlers,
 };
 use wayland_client::globals::GlobalList;
-use wayland_client::protocol::{wl_buffer, wl_keyboard, wl_output, wl_seat, wl_surface};
-use wayland_client::{Connection, QueueHandle};
+use wayland_client::protocol::{
+    wl_buffer, wl_keyboard, wl_output, wl_pointer, wl_seat, wl_surface,
+};
+use wayland_client::{Connection, Dispatch, QueueHandle};
+use wayland_protocols::wp::text_input::zv3::client::{
+    zwp_text_input_manager_v3::ZwpTextInputManagerV3,
+    zwp_text_input_v3::{self, ZwpTextInputV3},
+};
 
 use crate::activation::ActivationState;
 use crate::keys::KeyAction;
@@ -90,17 +99,33 @@ pub struct App {
     /// Index of the slot currently attached at the compositor.
     pub attached: usize,
     pub size: (u32, u32),
+    pub scale: u32,
     pub pending_size: Option<(u32, u32)>,
     /// The compositor closed the layer surface; exit.
     pub closed: bool,
     /// Requested process exit (code); set by Esc, Enter-spawn, or errors.
     pub quit: Option<i32>,
     pub keyboard: Option<wl_keyboard::WlKeyboard>,
-    /// True while a wl_keyboard has entered our surface (drives FOCUS badge).
+    pub pointer: Option<wl_pointer::WlPointer>,
+    /// Pointer events waiting for Slint dispatch.
+    pub pointer_events: Vec<slint::platform::WindowEvent>,
+    /// Printable UTF-8 strings typed via wl_keyboard or committed via zwp_text_input_v3.
+    pub text_queue: Vec<String>,
+    /// True while a wl_keyboard has entered our surface.
     pub keyboard_focus: bool,
-    /// Previous tick's focus state; detects the true->false transition that
-    /// commits an open IME composition (headless runs never focus).
+    /// Previous tick's focus state; detects true->false focus loss.
     pub had_keyboard_focus: bool,
+    /// Wayland text-input-v3 manager & per-seat handle (real fcitx5 / ibus IME).
+    pub text_input_mgr: Option<ZwpTextInputManagerV3>,
+    pub text_input: Option<ZwpTextInputV3>,
+    pub ime_pending_preedit: Option<String>,
+    pub ime_pending_commit: Option<String>,
+    pub ime_preedit_display: String,
+    /// Optional Wayland backdrop blur (ext-background-effect / KWin).
+    pub blur: BlurManager,
+    pub surface_blur: Option<SurfaceBlur>,
+    /// Cached freedesktop icons for Slint rows.
+    pub icons: IconCache,
     /// Query/UI session state: IME guard, filtered rows, frequencies.
     pub session: UiSession,
     /// Keys translated by sctk/xkb, waiting for the next slint dispatch.
@@ -173,6 +198,15 @@ impl App {
 
         let pool = RawPool::new(64 * 1024, &shm_state).map_err(|e| format!("wl_shm pool: {e}"))?;
         let activation = ActivationState::bind(globals, qh);
+        let blur = BlurManager::bind(globals, qh);
+        let text_input_mgr = globals
+            .bind::<ZwpTextInputManagerV3, Self, ()>(qh, 1..=1, ())
+            .ok();
+        let initial_seat = seat_state.seats().next();
+        let text_input = match (&text_input_mgr, &initial_seat) {
+            (Some(mgr), Some(seat)) => Some(mgr.get_text_input(seat, qh, ())),
+            _ => None,
+        };
 
         Ok(Self {
             conn,
@@ -187,12 +221,24 @@ impl App {
             slots: Vec::new(),
             attached: usize::MAX,
             size: (width, height),
+            scale: 1,
             pending_size: None,
             closed: false,
             quit: None,
             keyboard: None,
+            pointer: None,
+            pointer_events: Vec::new(),
+            text_queue: Vec::new(),
             keyboard_focus: false,
             had_keyboard_focus: false,
+            text_input_mgr,
+            text_input,
+            ime_pending_preedit: None,
+            ime_pending_commit: None,
+            ime_preedit_display: String::new(),
+            blur,
+            surface_blur: None,
+            icons: IconCache::new("hicolor"),
             session: UiSession::default(),
             key_queue: Vec::new(),
             ui_hub,
@@ -203,7 +249,7 @@ impl App {
             ui: slint::Weak::default(),
             first_frame: None,
             activation,
-            seat: None,
+            seat: initial_seat,
             last_input_serial: None,
             singleton_owner: None,
             dbus_name: None,
@@ -221,9 +267,11 @@ impl App {
                 }
                 self.attached = usize::MAX;
                 self.size = size;
+                let s = self.scale.clamp(1, 4);
                 self.window
                     .set_size(slint::WindowSize::Physical(slint::PhysicalSize::new(
-                        size.0, size.1,
+                        size.0 * s,
+                        size.1 * s,
                     )));
             }
         }
@@ -231,6 +279,22 @@ impl App {
 
     pub fn take_keys(&mut self) -> Vec<KeyAction> {
         std::mem::take(&mut self.key_queue)
+    }
+
+    pub fn take_text(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.text_queue)
+    }
+
+    pub fn take_pointer_events(&mut self) -> Vec<slint::platform::WindowEvent> {
+        std::mem::take(&mut self.pointer_events)
+    }
+
+    pub fn bind_text_input_for_seat(&mut self, seat: &wl_seat::WlSeat, qh: &QueueHandle<Self>) {
+        if self.text_input.is_none() {
+            if let Some(mgr) = &self.text_input_mgr {
+                self.text_input = Some(mgr.get_text_input(seat, qh, ()));
+            }
+        }
     }
 
     pub fn request_quit(&mut self, code: i32) {
@@ -336,8 +400,25 @@ impl CompositorHandler for App {
         _conn: &Connection,
         _qh: &QueueHandle<Self>,
         _surface: &wl_surface::WlSurface,
-        _new_factor: i32,
+        new_factor: i32,
     ) {
+        let factor = (new_factor.max(1) as u32).min(4);
+        if factor != self.scale {
+            for slot in self.slots.drain(..) {
+                slot.buffer.destroy();
+            }
+            self.attached = usize::MAX;
+            self.scale = factor;
+            self.window
+                .dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged {
+                    scale_factor: factor as f32,
+                });
+            self.window
+                .set_size(slint::WindowSize::Physical(slint::PhysicalSize::new(
+                    self.size.0 * factor,
+                    self.size.1 * factor,
+                )));
+        }
     }
 
     fn transform_changed(
@@ -449,5 +530,76 @@ delegate_shm!(App);
 delegate_layer!(App);
 delegate_seat!(App);
 delegate_keyboard!(App);
+delegate_pointer!(App);
 delegate_xdg_shell!(App);
 delegate_xdg_window!(App);
+glass_ui::delegate_blur!(App);
+
+impl Dispatch<ZwpTextInputManagerV3, ()> for App {
+    fn event(
+        _state: &mut Self,
+        _proxy: &ZwpTextInputManagerV3,
+        _event: wayland_protocols::wp::text_input::zv3::client::zwp_text_input_manager_v3::Event,
+        _data: &(),
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+    ) {
+    }
+}
+
+impl Dispatch<ZwpTextInputV3, ()> for App {
+    fn event(
+        state: &mut Self,
+        proxy: &ZwpTextInputV3,
+        event: zwp_text_input_v3::Event,
+        _data: &(),
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+    ) {
+        match event {
+            zwp_text_input_v3::Event::Enter { .. } => {
+                proxy.enable();
+                proxy.set_content_type(
+                    zwp_text_input_v3::ContentHint::None,
+                    zwp_text_input_v3::ContentPurpose::Normal,
+                );
+                proxy.set_cursor_rectangle(36, 22, 2, 24);
+                proxy.commit();
+            }
+            zwp_text_input_v3::Event::Leave { .. } => {
+                proxy.disable();
+                proxy.commit();
+                state.ime_pending_preedit = None;
+                state.ime_pending_commit = None;
+                state.ime_preedit_display.clear();
+                state.session.ime.commit_preedit();
+            }
+            zwp_text_input_v3::Event::PreeditString { text, .. } => {
+                state.ime_pending_preedit = text;
+            }
+            zwp_text_input_v3::Event::CommitString { text } => {
+                state.ime_pending_commit = text;
+            }
+            zwp_text_input_v3::Event::Done { .. } => {
+                if let Some(commit) = state.ime_pending_commit.take() {
+                    if !commit.is_empty() {
+                        state.text_queue.push(commit);
+                    }
+                    state.session.ime.commit_preedit();
+                    state.ime_preedit_display.clear();
+                }
+                match state.ime_pending_preedit.take() {
+                    Some(pre) if !pre.is_empty() => {
+                        state.session.ime.begin_preedit();
+                        state.ime_preedit_display = pre;
+                    }
+                    _ => {
+                        state.session.ime.commit_preedit();
+                        state.ime_preedit_display.clear();
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}

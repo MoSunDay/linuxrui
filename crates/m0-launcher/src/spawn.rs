@@ -207,6 +207,7 @@ mod tests {
             generic_name: String::new(),
             keywords: Vec::new(),
             exec: exec.into(),
+            icon: None,
             terminal,
             d_bus_activatable: false,
             actions: Vec::new(),

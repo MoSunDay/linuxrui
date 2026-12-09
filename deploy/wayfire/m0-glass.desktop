@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=M0 Glass Desktop (Wayfire)
+Name[zh_CN]=M0 毛玻璃桌面 (Wayfire)
+Comment=Lightweight Rust frosted-glass Wayland desktop shell replacing XFCE
+Comment[zh_CN]=基于 Rust 与 Wayfire 的轻量级毛玻璃 Wayland 桌面环境
+Exec=/usr/local/bin/m0-glass-session
+Type=Application
+DesktopNames=m0-wayfire

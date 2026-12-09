@@ -45,6 +45,8 @@ desktop-entry = { path = "../desktop-entry" }
 launch-core = { path = "../launch-core" }
 # T5.1 runtime configuration: theme palette, bar height/position.
 config-core = { path = "../config-core" }
+text-core = { path = "../text-core" }
+glass-ui = { path = "../glass-ui" }
 
 # T4.2 harness client: a deterministic xdg toplevel the tasklist can track.
 [[bin]]

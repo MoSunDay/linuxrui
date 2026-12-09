@@ -14,10 +14,11 @@ use std::fmt;
 
 /// Schema version written and understood by this build.
 ///
-/// v2 (T5.2, frozen): adds the `[clock]` section (`hour12`, `timezone`)
-/// and renames `animation.duration_ms` to `animation.max_duration_ms`.
-/// Settings (T5.4) edits exactly these fields.
-pub const CURRENT_SCHEMA_VERSION: i64 = 2;
+/// v2 (T5.2): adds `[clock]` (`hour12`, `timezone`) and renames
+/// `animation.duration_ms` to `animation.max_duration_ms`.
+/// v3 (Glass UI): adds frosted-glass appearance fields (`opacity`, `blur`,
+/// `corner_radius_px`) under `[appearance]`.
+pub const CURRENT_SCHEMA_VERSION: i64 = 3;
 /// Oldest schema version this build can migrate from.
 pub const MIN_SCHEMA_VERSION: i64 = 1;
 
@@ -25,6 +26,20 @@ pub const MIN_SCHEMA_VERSION: i64 = 1;
 pub const ANIMATION_DURATION_MS_RANGE: (u32, u32) = (0, 2000);
 pub const PANEL_HEIGHT_PX_RANGE: (u32, u32) = (8, 256);
 pub const PANEL_MODULES_MAX: usize = 32;
+/// Translucent glass surface opacity percentage (30%..=100%).
+pub const OPACITY_RANGE: (u8, u8) = (30, 100);
+/// Rounded corner radius in logical pixels (0..=24).
+pub const CORNER_RADIUS_PX_RANGE: (u32, u32) = (0, 24);
+/// Default frosted glass opacity (78%).
+pub const DEFAULT_OPACITY: u8 = 78;
+/// Default rounded corner radius in logical pixels.
+pub const DEFAULT_CORNER_RADIUS_PX: u32 = 12;
+/// Unified UI font size bounds in points (`8..=20` pt @ 96 logical DPI).
+pub const FONT_SIZE_PT_RANGE: (u8, u8) = (8, 20);
+/// Default system UI font family (matches system `sans-serif`; CJK falls back via fontconfig).
+pub const DEFAULT_FONT_FAMILY: &str = "Noto Sans";
+/// Default unified UI font size in points (`12pt` = `16px` logical @ 96 DPI, matching `terminator-rust`).
+pub const DEFAULT_FONT_SIZE_PT: u8 = 12;
 
 /// Errors for loading, validating and saving configuration.
 /// Every variant is diagnosable without logging raw user content.
@@ -125,11 +140,16 @@ impl Default for AppearanceConfig {
         Self {
             theme: ThemePreference::Auto,
             icon_theme: "hicolor".to_string(),
+            opacity: DEFAULT_OPACITY,
+            blur: true,
+            corner_radius_px: DEFAULT_CORNER_RADIUS_PX,
+            font_family: DEFAULT_FONT_FAMILY.to_string(),
+            font_size_pt: DEFAULT_FONT_SIZE_PT,
         }
     }
 }
 
-/// Look-and-feel shared by launcher, panel and notifications.
+/// Look-and-feel shared by launcher, panel, notifications and settings.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct AppearanceConfig {
@@ -137,6 +157,16 @@ pub struct AppearanceConfig {
     pub theme: ThemePreference,
     /// Icon theme name; empty means the default `hicolor`.
     pub icon_theme: String,
+    /// Surface opacity percentage (`30..=100`); `78` by default for frosted glass.
+    pub opacity: u8,
+    /// Enable frosted-glass backdrop blur and specular glass borders.
+    pub blur: bool,
+    /// Surface/popup rounded corner radius in logical pixels (`0..=24`).
+    pub corner_radius_px: u32,
+    /// Unified UI font family shared across m0-shell, GTK, Qt, Wayfire, fcitx5.
+    pub font_family: String,
+    /// Unified UI font size in points (`8..=20` @ 96 logical DPI).
+    pub font_size_pt: u8,
 }
 
 /// Motion settings; reduced-footprint devices may disable all animation.
@@ -273,6 +303,39 @@ pub fn validate(cfg: &Config) -> Result<(), ConfigError> {
     if cfg.appearance.icon_theme.is_empty() {
         return Err(ConfigError::Invalid {
             detail: "appearance.icon_theme must not be empty".into(),
+        });
+    }
+    let (olo, ohi) = OPACITY_RANGE;
+    if cfg.appearance.opacity < olo || cfg.appearance.opacity > ohi {
+        return Err(ConfigError::Invalid {
+            detail: format!(
+                "appearance.opacity {} outside {}..={}",
+                cfg.appearance.opacity, olo, ohi
+            ),
+        });
+    }
+    let (rlo, rhi) = CORNER_RADIUS_PX_RANGE;
+    if cfg.appearance.corner_radius_px < rlo || cfg.appearance.corner_radius_px > rhi {
+        return Err(ConfigError::Invalid {
+            detail: format!(
+                "appearance.corner_radius_px {} outside {}..={}",
+                cfg.appearance.corner_radius_px, rlo, rhi
+            ),
+        });
+    }
+    let fam = cfg.appearance.font_family.trim();
+    if fam.is_empty() || fam.chars().any(|c| c.is_control()) {
+        return Err(ConfigError::Invalid {
+            detail: "appearance.font_family must be non-empty without control characters".into(),
+        });
+    }
+    let (flo, fhi) = FONT_SIZE_PT_RANGE;
+    if cfg.appearance.font_size_pt < flo || cfg.appearance.font_size_pt > fhi {
+        return Err(ConfigError::Invalid {
+            detail: format!(
+                "appearance.font_size_pt {} outside {}..={}",
+                cfg.appearance.font_size_pt, flo, fhi
+            ),
         });
     }
     if cfg.panel.modules.iter().any(|m| m.trim().is_empty()) {

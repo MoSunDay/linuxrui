@@ -88,7 +88,9 @@ struct Cli {
     inject_delay_ms: u64,
     /// `--save-once`: non-interactive single save (see save_once.rs).
     save_once: bool,
-    /// `--config PATH` override (only meaningful with --save-once).
+    /// `--sync-fonts`: non-interactive desktop font fan-out sync from config.
+    sync_fonts: bool,
+    /// `--config PATH` override (only meaningful with --save-once / --sync-fonts).
     config: Option<PathBuf>,
     /// Parsed `--set key=value` flags (validated at parse time).
     sets: Vec<save_once::SetEdit>,
@@ -100,6 +102,7 @@ fn parse_args(args: &[String]) -> Result<Cli, String> {
         inject_keys: String::new(),
         inject_delay_ms: 800,
         save_once: false,
+        sync_fonts: false,
         config: None,
         sets: Vec::new(),
     };
@@ -108,6 +111,7 @@ fn parse_args(args: &[String]) -> Result<Cli, String> {
         match arg.as_str() {
             "--help" | "-h" => return Err(String::new()),
             "--save-once" => cli.save_once = true,
+            "--sync-fonts" => cli.sync_fonts = true,
             "--config" => {
                 let value = it.next().ok_or("--config needs a value")?;
                 cli.config = Some(PathBuf::from(value));
@@ -157,6 +161,45 @@ fn main() -> ExitCode {
     if cli.save_once {
         return ExitCode::from(save_once::run(cli.config.clone(), &cli.sets) as u8);
     }
+    if cli.sync_fonts {
+        let cfg = cli
+            .config
+            .clone()
+            .or_else(config_core::io::default_path)
+            .and_then(|p| config_core::io::load(&p).ok())
+            .unwrap_or_default();
+        let mode = glass_ui::font_sync::SyncMode::from_env();
+        if mode != glass_ui::font_sync::SyncMode::Disabled {
+            if let Some(cfg_home) = glass_ui::font_sync::resolve_config_home() {
+                let rep = glass_ui::font_sync::sync_all_in(
+                    &cfg.appearance,
+                    &cfg_home,
+                    mode == glass_ui::font_sync::SyncMode::Full,
+                );
+                println!(
+                    "m0-settings: FONT_SYNC files={} daemons={} pt={} family={}",
+                    rep.files_updated,
+                    rep.daemons_notified,
+                    cfg.appearance.font_size_pt,
+                    cfg.appearance.font_family
+                );
+            }
+        } else if let Some(cfg_home) = glass_ui::font_sync::resolve_config_home() {
+            // Explicit CLI invocation still syncs files even outside m0-wayfire.
+            let live = std::env::var("WAYLAND_DISPLAY")
+                .ok()
+                .is_some_and(|v| !v.is_empty());
+            let rep = glass_ui::font_sync::sync_all_in(&cfg.appearance, &cfg_home, live);
+            println!(
+                "m0-settings: FONT_SYNC files={} daemons={} pt={} family={}",
+                rep.files_updated,
+                rep.daemons_notified,
+                cfg.appearance.font_size_pt,
+                cfg.appearance.font_family
+            );
+        }
+        return ExitCode::SUCCESS;
+    }
 
     // Singleton claim BEFORE the window maps (ADR 0007 pattern): a taken
     // name means another settings window is already serving the session.
@@ -185,12 +228,16 @@ fn main() -> ExitCode {
         }
     };
 
+    let (base, save_path) = load_config();
     let lang = cli
         .lang
         .as_deref()
         .and_then(messages::lang_from_override)
         .unwrap_or_else(messages::detect_lang);
-    let font_paths = view::pick_fonts(&text_core::system_font_dirs());
+    let font_paths = glass_ui::fonts::pick_fonts_for_family(
+        &text_core::system_font_dirs(),
+        &base.appearance.font_family,
+    );
     eprintln!(
         "m0-settings: SETTINGS_START lang={} fonts={}",
         messages::lang_token(lang),
@@ -198,8 +245,6 @@ fn main() -> ExitCode {
     );
     let font_refs = font_paths.iter().map(|p| p.as_path()).collect::<Vec<_>>();
     let fonts = FontStack::from_paths(&font_refs);
-
-    let (base, save_path) = load_config();
     // T5.5 reduced motion: one stable startup line; the flash gate in
     // the tick uses the same flag.
     eprintln!(
@@ -382,14 +427,114 @@ fn run_window(
             let (next, effects) = model::key_action(&model, key);
             model = next;
             app.dirty = true;
-            for effect in effects {
-                match effect {
-                    Effect::Token(token) => eprintln!("m0-settings: {token}"),
-                    Effect::Save => {
-                        do_save(&save_path, base, &model.edits);
-                        flash_from = Some(Instant::now());
+            run_effects(
+                effects,
+                &save_path,
+                base,
+                &model.edits,
+                &mut app,
+                &mut flash_from,
+            );
+        }
+        for ev in app.take_pointer() {
+            match ev {
+                window::PointerInput::Move { x, y } => {
+                    let hit = view::hit_test(app.size.0, x, y, &model);
+                    let next_hover = view::HoverState {
+                        row: match hit {
+                            Some(view::HitTarget::Row { index, .. }) => Some(index),
+                            _ => None,
+                        },
+                        close: hit == Some(view::HitTarget::CloseButton),
+                        diag: hit == Some(view::HitTarget::DiagButton),
+                    };
+                    if next_hover != app.hover {
+                        app.hover = next_hover;
+                        app.dirty = true;
                     }
-                    Effect::Quit => app.request_quit(0),
+                }
+                window::PointerInput::Leave => {
+                    if app.hover != view::HoverState::default() {
+                        app.hover = view::HoverState::default();
+                        app.dirty = true;
+                    }
+                }
+                window::PointerInput::Press {
+                    x,
+                    y,
+                    button,
+                    serial,
+                } => {
+                    if button == 272 || button == 0 {
+                        match view::hit_test(app.size.0, x, y, &model) {
+                            Some(view::HitTarget::CloseButton) => {
+                                let (next, effects) = model::key_action(&model, model::Key::Escape);
+                                model = next;
+                                run_effects(
+                                    effects,
+                                    &save_path,
+                                    base,
+                                    &model.edits,
+                                    &mut app,
+                                    &mut flash_from,
+                                );
+                            }
+                            Some(view::HitTarget::DiagButton) => {
+                                let (next, effects) =
+                                    model::key_action(&model, model::Key::DiagToggle);
+                                model = next;
+                                app.dirty = true;
+                                run_effects(
+                                    effects,
+                                    &save_path,
+                                    base,
+                                    &model.edits,
+                                    &mut app,
+                                    &mut flash_from,
+                                );
+                            }
+                            Some(view::HitTarget::TitlebarDrag) => {
+                                app.start_interactive_move(serial);
+                            }
+                            Some(view::HitTarget::Row { index, right_half }) => {
+                                let (next, effects) = model::click_row(&model, index, right_half);
+                                model = next;
+                                app.dirty = true;
+                                run_effects(
+                                    effects,
+                                    &save_path,
+                                    base,
+                                    &model.edits,
+                                    &mut app,
+                                    &mut flash_from,
+                                );
+                            }
+                            None => {}
+                        }
+                    }
+                }
+                window::PointerInput::Scroll { x, y, dy } => {
+                    if let Some(view::HitTarget::Row { index, .. }) =
+                        view::hit_test(app.size.0, x, y, &model)
+                    {
+                        model.focus = index;
+                        let key = if dy < 0.0 {
+                            model::Key::Right
+                        } else {
+                            model::Key::Left
+                        };
+                        let (next, effects) = model::key_action(&model, key);
+                        model = next;
+                        app.dirty = true;
+                        run_effects(
+                            effects,
+                            &save_path,
+                            base,
+                            &model.edits,
+                            &mut app,
+                            &mut flash_from,
+                        );
+                    }
                 }
             }
         }
@@ -403,6 +548,33 @@ fn run_window(
             app.dirty = true;
         }
         thread::sleep(TICK);
+    }
+}
+
+fn run_effects(
+    effects: Vec<Effect>,
+    save_path: &Option<PathBuf>,
+    base: &Config,
+    edits: &Edits,
+    app: &mut App,
+    flash_from: &mut Option<Instant>,
+) {
+    for effect in effects {
+        match effect {
+            Effect::Token(token) => eprintln!("m0-settings: {token}"),
+            Effect::Save => {
+                do_save(save_path, base, edits);
+                *flash_from = Some(Instant::now());
+            }
+            Effect::Launch(program) => {
+                let _ = std::process::Command::new(program)
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .spawn();
+            }
+            Effect::Quit => app.request_quit(0),
+        }
     }
 }
 
@@ -425,6 +597,7 @@ mod tests {
                 inject_keys: String::new(),
                 inject_delay_ms: 800,
                 save_once: false,
+                sync_fonts: false,
                 config: None,
                 sets: Vec::new()
             }

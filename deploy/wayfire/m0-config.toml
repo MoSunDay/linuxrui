@@ -1,0 +1,29 @@
+schema_version = 3
+
+[appearance]
+theme = "dark"
+icon_theme = "Papirus-Dark"
+opacity = 78
+blur = true
+corner_radius_px = 12
+font_family = "Noto Sans"
+font_size_pt = 12
+
+[animation]
+enable_animations = true
+max_duration_ms = 150
+
+[clock]
+hour12 = false
+timezone = ""
+
+[panel]
+position = "top"
+height_px = 42
+modules = ["launcher", "tasklist", "tray", "status", "clock", "power"]
+
+[launcher]
+remember_search_history = false
+
+[notification.privacy]
+show_body = true

@@ -94,11 +94,11 @@ pub fn watch_startup() -> Option<ConfigWatch> {
 }
 
 /// One tick of the apply loop: coalesced poll → reload → replace the
-/// session config (the "apply" for this crate). Never crashes, never
-/// writes the file.
-pub fn poll_reload(watch: &mut ConfigWatch, session_config: &mut Config) {
+/// session config. Returns `true` when the config changed so the runner can
+/// live-update the Slint frosted-glass theme properties.
+pub fn poll_reload(watch: &mut ConfigWatch, session_config: &mut Config) -> bool {
     if !watch.watcher.poll_change(Instant::now()) {
-        return;
+        return false;
     }
     match config_core::io::load(&watch.path) {
         Ok(cfg) => {
@@ -106,9 +106,11 @@ pub fn poll_reload(watch: &mut ConfigWatch, session_config: &mut Config) {
                 eprintln!("m0-launcher: {token}");
             }
             *session_config = cfg;
+            true
         }
         Err(e) => {
             eprintln!("m0-launcher: CONFIG_RELOAD_ERR kind={}", e.fallback_kind());
+            false
         }
     }
 }

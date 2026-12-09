@@ -12,6 +12,7 @@ launch-core = { path = "../launch-core" }
 # T5.1 runtime configuration (theme/history flags); loaded once at
 # startup, defaults on any failure — never blocks the popup.
 config-core = { path = "../config-core" }
+glass-ui = { path = "../glass-ui" }
 # Slint facade pinned like the rest of the workspace; the popup installs its
 # own Platform (software renderer, no winit) before any component is created.
 slint = { workspace = true }
@@ -21,11 +22,11 @@ smithay-client-toolkit = { version = "=0.19.2", default-features = false, featur
     "xkbcommon",
 ] }
 wayland-client = { workspace = true, default-features = false }
-# xdg-activation-v1 bindings for the T3.3 token path (staging protocol;
-# the same feature set wayland-probe already builds offline).
+# xdg-activation-v1 + zwp_text_input_v3 bindings.
 wayland-protocols = { workspace = true, default-features = false, features = [
     "client",
     "staging",
+    "unstable",
 ] }
 # ADR 0003 debt: the event loop is calloop, not a sleep-poll thread.
 calloop = "=0.13.0"

@@ -114,6 +114,7 @@ mod tests {
             generic_name: String::new(),
             keywords: Vec::new(),
             exec: "/bin/true".to_string(),
+            icon: None,
             terminal: false,
             d_bus_activatable: false,
             actions: Vec::<RowAction>::new(),

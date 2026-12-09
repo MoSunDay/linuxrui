@@ -14,6 +14,9 @@ use smithay_client_toolkit::reexports::client::globals::registry_queue_init;
 use wayland_client::protocol::wl_shm;
 use wayland_client::Connection;
 
+mod glass_render;
+mod power_menu;
+#[allow(dead_code, reason = "legacy bitmap render kept for unit test parity")]
 mod render;
 mod state;
 mod theme;
@@ -55,24 +58,19 @@ use state::{BufferSlot, PanelState};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use theme::Palette;
-
 /// Panel height in logical pixels; the width follows the output.
 /// Documentation/fallback only since T5.1 — a loaded config file's
 /// `panel.height_px` wins (scripts/m2-harness extracts this constant for
 /// audit geometry, so it stays at the shipped default).
 const PANEL_HEIGHT: u32 = 42;
-/// Label shown on the left side of the bar.
-const LABEL: &str = "M0 PANEL :: HEADLESS-CORE LAUNCHER";
-const HELP_TEXT: &str = "m0-panel - layer-shell top bar for the M0 desktop prototype
+const HELP_TEXT: &str = "m0-panel - frosted-glass Wayland desktop panel (layer-shell)
 
 Usage: m0-panel [--notify-only]
 
 Connects to the Wayland compositor from $WAYLAND_DISPLAY/$XDG_RUNTIME_DIR and
-maps a Top layer surface named m0-panel: launcher label on the left, UTC clock
-on the right, Xfce-blue accent along the bottom edge. The process also owns
-org.freedesktop.Notifications on the session bus (a taken name degrades to a
-diagnostic, never a grab) and shows a bounded notification popup.
+maps an Argb8888 frosted-glass Top/Bottom layer surface with Apps launcher
+button, interactive CJK tasklist, SNI tray + DBusMenu, audio/network/battery
+indicators, local timezone clock, session/power menu, and org.freedesktop.Notifications.
 
 --notify-only  serve Notifications without a compositor connection and
                grace-exit once the queue is empty (ADR 0009); without a
@@ -161,6 +159,11 @@ fn run() -> Result<(), String> {
     let menu_handle = dbusmenu::spawn(wake.clone());
     let notifyd = notifyd::spawn(wake);
 
+    let (fonts, _font_paths) = glass_ui::fonts::load_fonts_for_family(&runtime.font_family);
+    let icons = glass_ui::icons::IconCache::new(&runtime.icon_theme);
+    let sys = glass_ui::sysinfo::sample_sys_status(true);
+    let zh = power_menu::prefer_zh();
+
     let mut state = apploop::PanelLoop {
         conn: conn.clone(),
         qh,
@@ -176,6 +179,16 @@ fn run() -> Result<(), String> {
         notify_view: None,
         notify_hover: None,
         notify_popup_dirty: false,
+        power_open: false,
+        power_hover: None,
+        power_popup_dirty: false,
+        bar_hover_x: None,
+        bar_zones: Vec::new(),
+        fonts,
+        icons,
+        sys,
+        last_sys_poll: std::time::Instant::now(),
+        zh,
         phase: lifecycle::Phase::Panel,
         last_busy: false,
         lifecycle_now: std::time::Instant::now(),
@@ -278,62 +291,92 @@ pub(crate) fn has_free_slot(panel: &PanelState) -> bool {
             .any(|i| i != panel.attached && panel.slots[i].free.load(Ordering::SeqCst))
 }
 
-/// Render one frame into the shm pool and commit it.
-pub(crate) fn draw(
-    conn: &Connection,
-    sni: &sni::SniHandle,
-    qh: &wayland_client::QueueHandle<PanelState>,
-    panel: &mut PanelState,
-    palette: &Palette,
-    hour12: bool,
-    now: u64,
-) -> Result<(), String> {
-    let (w, h) = panel.size;
-    let stride = w as i32 * 4;
-    let frame_bytes = (w * h * 4) as usize;
-    // Two slots share the pool; the release flow needs the alternation.
-    panel
+/// Render one frosted-glass `Argb8888` frame into the shm pool and commit it.
+pub(crate) fn draw_glass(
+    state: &mut apploop::PanelLoop,
+    clock: &str,
+) -> Result<Vec<glass_render::BarZone>, String> {
+    let (w, h) = state.panel.size;
+    let s = state.panel.scale.clamp(1, 4);
+    let bw = w * s;
+    let bh = h * s;
+    let stride = bw as i32 * 4;
+    let frame_bytes = (bw * bh * 4) as usize;
+    state
+        .panel
         .pool
         .resize(frame_bytes * 2)
         .map_err(|e| format!("pool resize failed ({e})"))?;
-    if panel.slots.is_empty() {
+    if state.panel.slots.is_empty() {
         for slot in 0..2 {
             let free = Arc::new(AtomicBool::new(true));
-            let buffer = panel.pool.create_buffer(
+            let buffer = state.panel.pool.create_buffer(
                 (slot * frame_bytes) as i32,
-                w as i32,
-                h as i32,
+                bw as i32,
+                bh as i32,
                 stride,
-                wl_shm::Format::Xrgb8888,
+                wl_shm::Format::Argb8888,
                 free.clone(),
-                qh,
+                &state.qh,
             );
-            panel.slots.push(BufferSlot { buffer, free });
+            state.panel.slots.push(BufferSlot { buffer, free });
         }
     }
-    // A released slot that is not the one still attached: committing it
-    // releases the old one and keeps the alternation going.
-    let slot = (0..panel.slots.len())
-        .find(|i| *i != panel.attached && panel.slots[*i].free.load(Ordering::SeqCst));
+    let slot = (0..state.panel.slots.len())
+        .find(|i| *i != state.panel.attached && state.panel.slots[*i].free.load(Ordering::SeqCst));
     let slot = slot.ok_or("no free shm slot (all buffers busy at compositor)")?;
-    panel.slots[slot].free.store(false, Ordering::SeqCst);
+    state.panel.slots[slot].free.store(false, Ordering::SeqCst);
 
-    let clock = render::clock_text(now, hour12);
-    let chips = panel.tasklist.chips();
-    let tray = sni.tray_chips();
-    let pixels = render::paint(w, h, palette, LABEL, &clock, &chips, &tray);
+    if state.runtime.glass.blur {
+        state.panel.blur.apply(
+            state.panel.compositor.wl_compositor(),
+            &state.panel.surface,
+            w as i32,
+            h as i32,
+            &mut state.panel.bar_blur,
+            &state.qh,
+        );
+    } else {
+        glass_ui::blur::BlurManager::clear(&mut state.panel.bar_blur);
+    }
 
-    // Copy exactly one frame worth of bytes into this slot's pool range.
+    let tasks = state.panel.tasklist.items();
+    let tray = state.sni.tray_entries();
+    let (pixels, zones) = glass_render::paint_glass_bar(
+        w,
+        h,
+        s,
+        &state.runtime.glass,
+        &state.fonts,
+        state.runtime.font_scale,
+        &mut state.icons,
+        &tasks,
+        &tray,
+        &state.sys,
+        clock,
+        state.bar_hover_x,
+        state.zh,
+        state.runtime.popup_above,
+    );
+
     let n = pixels.len().min(frame_bytes);
-    panel.pool.mmap()[slot * frame_bytes..slot * frame_bytes + n].copy_from_slice(&pixels[..n]);
+    state.panel.pool.mmap()[slot * frame_bytes..slot * frame_bytes + n]
+        .copy_from_slice(&pixels[..n]);
 
-    let buffer = panel.slots[slot].buffer.clone();
-    panel.attached = slot;
-    panel.surface.attach(Some(&buffer), 0, 0);
-    panel.surface.damage_buffer(0, 0, w as i32, h as i32);
-    panel.surface.commit();
-    conn.flush()
-        .map_err(|e| format!("flush after commit failed: {e}"))
+    let buffer = state.panel.slots[slot].buffer.clone();
+    state.panel.attached = slot;
+    state.panel.surface.set_buffer_scale(s as i32);
+    state.panel.surface.attach(Some(&buffer), 0, 0);
+    state
+        .panel
+        .surface
+        .damage_buffer(0, 0, bw as i32, bh as i32);
+    state.panel.surface.commit();
+    state
+        .conn
+        .flush()
+        .map_err(|e| format!("flush after commit failed: {e}"))?;
+    Ok(zones)
 }
 
 #[cfg(test)]

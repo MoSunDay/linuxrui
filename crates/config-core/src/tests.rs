@@ -27,6 +27,11 @@ fn sample() -> Config {
         appearance: AppearanceConfig {
             theme: ThemePreference::Dark,
             icon_theme: "Papirus".into(),
+            opacity: 80,
+            blur: true,
+            corner_radius_px: 12,
+            font_family: "Noto Sans".into(),
+            font_size_pt: 12,
         },
         animation: AnimationConfig {
             enable_animations: false,
@@ -158,11 +163,13 @@ fn corrupt_toml_is_a_parse_error() {
 
 #[test]
 fn future_version_is_read_only() {
-    let err = parse("schema_version = 3\n[panel]\nheight_px = 10\n").unwrap_err();
+    let future = CURRENT_SCHEMA_VERSION + 1;
+    let doc = format!("schema_version = {future}\n[panel]\nheight_px = 10\n");
+    let err = parse(&doc).unwrap_err();
     assert_eq!(
         err,
         ConfigError::FutureVersion {
-            found: 3,
+            found: future,
             supported: CURRENT_SCHEMA_VERSION
         }
     );
@@ -222,6 +229,30 @@ fn out_of_range_values_are_invalid() {
     ));
     let mut cfg = sample();
     cfg.panel.height_px = 2;
+    assert!(matches!(
+        crate::validate(&cfg).unwrap_err(),
+        ConfigError::Invalid { .. }
+    ));
+    let mut cfg = sample();
+    cfg.appearance.opacity = 10;
+    assert!(matches!(
+        crate::validate(&cfg).unwrap_err(),
+        ConfigError::Invalid { .. }
+    ));
+    let mut cfg = sample();
+    cfg.appearance.corner_radius_px = 40;
+    assert!(matches!(
+        crate::validate(&cfg).unwrap_err(),
+        ConfigError::Invalid { .. }
+    ));
+    let mut cfg = sample();
+    cfg.appearance.font_size_pt = 4;
+    assert!(matches!(
+        crate::validate(&cfg).unwrap_err(),
+        ConfigError::Invalid { .. }
+    ));
+    let mut cfg = sample();
+    cfg.appearance.font_family = "Bad\nFont".into();
     assert!(matches!(
         crate::validate(&cfg).unwrap_err(),
         ConfigError::Invalid { .. }

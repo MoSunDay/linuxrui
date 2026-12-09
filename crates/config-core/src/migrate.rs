@@ -43,8 +43,44 @@ fn migrate_v1_to_v2(table: &mut toml::Table) -> Result<(), String> {
     Ok(())
 }
 
+/// v2 -> v3 (Glass UI): seed frosted-glass fields (`opacity`, `blur`,
+/// `corner_radius_px`) under `[appearance]` when absent, preserving any
+/// user-supplied values.
+fn migrate_v2_to_v3(table: &mut toml::Table) -> Result<(), String> {
+    if !table.get("appearance").is_some_and(toml::Value::is_table) {
+        if table.contains_key("appearance") {
+            // Non-table `[appearance]` — leave untouched so serde reports parse error.
+            return Ok(());
+        }
+        table.insert("appearance".into(), toml::Value::Table(toml::Table::new()));
+    }
+    if let Some(appearance) = table
+        .get_mut("appearance")
+        .and_then(toml::Value::as_table_mut)
+    {
+        appearance
+            .entry("opacity".to_string())
+            .or_insert(toml::Value::Integer(i64::from(crate::DEFAULT_OPACITY)));
+        appearance
+            .entry("blur".to_string())
+            .or_insert(toml::Value::Boolean(true));
+        appearance
+            .entry("corner_radius_px".to_string())
+            .or_insert(toml::Value::Integer(i64::from(
+                crate::DEFAULT_CORNER_RADIUS_PX,
+            )));
+        appearance
+            .entry("font_family".to_string())
+            .or_insert(toml::Value::String(crate::DEFAULT_FONT_FAMILY.to_string()));
+        appearance
+            .entry("font_size_pt".to_string())
+            .or_insert(toml::Value::Integer(i64::from(crate::DEFAULT_FONT_SIZE_PT)));
+    }
+    Ok(())
+}
+
 /// Registered steps; `MIGRATIONS[i]` upgrades v`i+1` -> v`i+2`.
-pub const MIGRATIONS: &[MigrationFn] = &[migrate_v1_to_v2];
+pub const MIGRATIONS: &[MigrationFn] = &[migrate_v1_to_v2, migrate_v2_to_v3];
 
 /// Read the top-level `schema_version` without deserializing the whole model.
 pub fn extract_schema_version(table: &toml::Table) -> Result<i64, ConfigError> {
@@ -96,10 +132,10 @@ mod step_tests {
     #[test]
     fn current_version_is_identity() {
         let table: toml::Table = toml::from_str(
-            "schema_version = 2\n[panel]\nheight_px = 42\nmodules = [\"clock\"]\n[clock]\nhour12 = true\n",
+            "schema_version = 3\n[panel]\nheight_px = 42\nmodules = [\"clock\"]\n[clock]\nhour12 = true\n",
         )
         .expect("fixture parses");
-        let migrated = migrate_to_current(table.clone(), 2).expect("v2 migrates");
+        let migrated = migrate_to_current(table.clone(), 3).expect("v3 migrates");
         assert_eq!(migrated, table);
     }
 
@@ -110,7 +146,7 @@ mod step_tests {
         )
         .expect("fixture parses");
         let migrated = migrate_to_current(table, 1).expect("v1 migrates");
-        assert_eq!(migrated["schema_version"], toml::Value::Integer(2));
+        assert_eq!(migrated["schema_version"], toml::Value::Integer(3));
         let animation = migrated["animation"].as_table().expect("animation table");
         assert_eq!(animation.get("duration_ms"), None);
         assert_eq!(
@@ -123,6 +159,46 @@ mod step_tests {
             clock.get("timezone"),
             Some(&toml::Value::String(String::new()))
         );
+        let appearance = migrated["appearance"]
+            .as_table()
+            .expect("appearance table added");
+        assert_eq!(
+            appearance.get("opacity"),
+            Some(&toml::Value::Integer(i64::from(crate::DEFAULT_OPACITY)))
+        );
+        assert_eq!(appearance.get("blur"), Some(&toml::Value::Boolean(true)));
+        assert_eq!(
+            appearance.get("corner_radius_px"),
+            Some(&toml::Value::Integer(i64::from(
+                crate::DEFAULT_CORNER_RADIUS_PX
+            )))
+        );
+        assert_eq!(
+            appearance.get("font_family"),
+            Some(&toml::Value::String(crate::DEFAULT_FONT_FAMILY.into()))
+        );
+        assert_eq!(
+            appearance.get("font_size_pt"),
+            Some(&toml::Value::Integer(i64::from(
+                crate::DEFAULT_FONT_SIZE_PT
+            )))
+        );
+    }
+
+    #[test]
+    fn v2_step_seeds_glass_defaults_and_preserves_existing() {
+        let table: toml::Table =
+            toml::from_str("schema_version = 2\n[appearance]\ntheme = \"light\"\nopacity = 65\n")
+                .expect("fixture parses");
+        let migrated = migrate_to_current(table, 2).expect("v2 migrates");
+        assert_eq!(migrated["schema_version"], toml::Value::Integer(3));
+        let appearance = migrated["appearance"].as_table().unwrap();
+        assert_eq!(
+            appearance.get("theme"),
+            Some(&toml::Value::String("light".into()))
+        );
+        assert_eq!(appearance.get("opacity"), Some(&toml::Value::Integer(65)));
+        assert_eq!(appearance.get("blur"), Some(&toml::Value::Boolean(true)));
     }
 
     #[test]

@@ -35,9 +35,9 @@ use crate::ui_state::{self, UiAction};
 use crate::view;
 use crate::wayland::App;
 
-/// Popup size, logical px (mirrored by the audit harness).
-pub const POPUP_W: u32 = 480;
-pub const POPUP_H: u32 = 400;
+/// Popup size, logical px.
+pub const POPUP_W: u32 = 580;
+pub const POPUP_H: u32 = 490;
 /// Tick rate of the housekeeping timer.
 const TICK: Duration = Duration::from_millis(50);
 /// How long the final reap may block before giving up.
@@ -99,10 +99,16 @@ pub fn run(options: RunOptions) -> Result<i32, String> {
     // flags for later milestones; nothing gates on it yet). `options`
     // stays borrowed by the tick loop, so clone the small document.
     app.session.config = options.config.clone();
+    app.icons = glass_ui::icons::IconCache::new(&options.config.appearance.icon_theme);
 
     // The component stays alive for the whole run (also reachable through
-    // App for property syncs such as the FOCUS badge).
-    let ui = view::build_ui(&options.rows, &ui_hub)?;
+    // App for property syncs).
+    let ui = view::build_ui(
+        &options.rows,
+        &ui_hub,
+        &options.config.appearance,
+        &mut app.icons,
+    )?;
     app.ui = ui.as_weak();
     app.window
         .set_size(slint::WindowSize::Physical(slint::PhysicalSize::new(
@@ -256,7 +262,11 @@ fn tick(
     // reload replaces the session config (see reload.rs for what the
     // launcher honestly applies).
     if let Some(w) = watch.as_mut() {
-        crate::reload::poll_reload(w, &mut app.session.config);
+        if crate::reload::poll_reload(w, &mut app.session.config) {
+            if let Some(ui) = app.ui.upgrade() {
+                view::apply_glass_theme(&ui, &app.session.config.appearance);
+            }
+        }
     }
 
     // Build the injection schedules once the popup actually mapped; input
@@ -305,6 +315,18 @@ fn tick(
         app.window
             .dispatch_event(slint::platform::WindowEvent::KeyPressed { text });
     }
+    for chunk in app.take_text() {
+        for ch in chunk.chars() {
+            app.window
+                .dispatch_event(slint::platform::WindowEvent::KeyPressed {
+                    text: slint::SharedString::from(ch),
+                });
+        }
+    }
+    for ev in app.take_pointer_events() {
+        app.window.dispatch_event(ev);
+    }
+    sync_ime(app);
 
     match ui_state::take(&app.ui_hub) {
         Some(UiAction::Dismiss) => match app.session.ime.on_dismiss() {
@@ -421,7 +443,7 @@ fn dispatch_key_text(app: &App, text: slint::SharedString) {
 fn apply_query(app: &mut App, query: &str) {
     app.session.filtered = view::filter_indices(&app.rows, query, &app.session.freq);
     if let Some(ui) = app.ui.upgrade() {
-        view::apply_query(&ui, &app.rows, &app.session.filtered);
+        view::apply_query(&ui, &app.rows, &app.session.filtered, &mut app.icons);
     }
 }
 
@@ -580,6 +602,9 @@ fn sync_ime(app: &App) {
         if ui.get_ime_composing() != app.session.ime.is_composing() {
             ui.set_ime_composing(app.session.ime.is_composing());
         }
+        if ui.get_ime_preedit().as_str() != app.ime_preedit_display {
+            ui.set_ime_preedit(app.ime_preedit_display.clone().into());
+        }
     }
 }
 
@@ -599,9 +624,12 @@ fn render_if_due(app: &mut App) {
         return;
     }
     let (w, h) = app.size;
+    let s = app.scale.clamp(1, 4);
+    let bw = w * s;
+    let bh = h * s;
     // wl_shm stride is bytes, slint's pixel_stride is pixels.
-    let stride_bytes = w as usize * 4;
-    let frame_bytes = (w * h * 4) as usize;
+    let stride_bytes = bw as usize * 4;
+    let frame_bytes = (bw * bh * 4) as usize;
     // Two slots share the pool; the release flow needs the alternation.
     if let Err(err) = app.pool.resize(frame_bytes * 2) {
         eprintln!("m0-launcher: pool resize failed ({err})");
@@ -613,10 +641,10 @@ fn render_if_due(app: &mut App) {
             let free = Arc::new(AtomicBool::new(true));
             let buffer = app.pool.create_buffer(
                 (slot * frame_bytes) as i32,
-                w as i32,
-                h as i32,
+                bw as i32,
+                bh as i32,
                 stride_bytes as i32,
-                wl_shm::Format::Xrgb8888,
+                wl_shm::Format::Argb8888,
                 free.clone(),
                 &app.qh,
             );
@@ -633,15 +661,30 @@ fn render_if_due(app: &mut App) {
     };
     app.slots[slot].free.store(false, Ordering::SeqCst);
     let mmap = app.pool.mmap();
-    let pixels = pixels::as_xrgb_slice(mmap);
-    let base = slot * (w * h) as usize;
+    let pixels = pixels::as_argb_slice(mmap);
+    let base = slot * (bw * bh) as usize;
+    let frame_slice = &mut pixels[base..base + (bw * bh) as usize];
     let drew = app.window.draw_if_needed(|renderer| {
-        renderer.render(&mut pixels[base..base + (w * h) as usize], w as usize);
+        frame_slice.fill(pixels::ArgbPixel::TRANSPARENT);
+        renderer.render(frame_slice, bw as usize);
     });
     if drew {
+        if app.session.config.appearance.blur {
+            app.blur.apply(
+                app.compositor.wl_compositor(),
+                &app.surface,
+                w as i32,
+                h as i32,
+                &mut app.surface_blur,
+                &app.qh,
+            );
+        } else {
+            glass_ui::blur::BlurManager::clear(&mut app.surface_blur);
+        }
         let buffer = app.slots[slot].buffer.clone();
+        app.surface.set_buffer_scale(s as i32);
         app.surface.attach(Some(&buffer), 0, 0);
-        app.surface.damage_buffer(0, 0, w as i32, h as i32);
+        app.surface.damage_buffer(0, 0, bw as i32, bh as i32);
         app.surface.commit();
         if let Err(err) = app.conn.flush() {
             eprintln!("m0-launcher: flush after commit failed ({err})");

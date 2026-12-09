@@ -1,65 +1,86 @@
-//! One panel housekeeping pass (T6.5 idle fix): the body the old 50 ms
-//! tick loop ran 20 times per second, now running once per wakeup.
-//!
-//! The pass is idempotent and cheap when nothing changed: a few atomic
-//! loads and non-blocking channel drains. Every worker publishes first
-//! and wakes the loop afterwards (`wake.rs`), so a wakeup always has
-//! fresh state to reconcile; with no events the next wakeup is the 1 Hz
-//! clock tick (see `apploop.rs`).
+//! Panel housekeeping pass: drains workers, handles interactive bar/popup pointer
+//! events (launcher, clickable tasklist, tray menus, notifications, volume/network,
+//! session/power dropdown), and renders frosted-glass `Argb8888` frames.
+
+use std::time::{Duration, Instant};
+
+use glass_ui::sysinfo;
 
 use crate::apploop::PanelLoop;
+use crate::glass_render::{self, BarHit};
 use crate::lifecycle;
-use crate::menu_model;
 use crate::notifyd;
 use crate::popup;
-use crate::render;
+use crate::power_menu;
 use crate::state::{PointerTarget, SampleKind};
+
+/// Linux input event button codes (`linux/input-event-codes.h`).
+const BTN_LEFT: u32 = 272;
+const BTN_RIGHT: u32 = 273;
+
+/// Refresh sysfs/audio status at most every 5 seconds while active.
+const SYS_POLL_INTERVAL: Duration = Duration::from_secs(5);
 
 /// Drain worker state, reconcile popups, paint what is due, feed the
 /// lifecycle layer. Returns `Err` on a lost session bus (terminal).
 pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
-    // Tasklist diagnostics are log-stable tokens (TASKLIST_*); drained
-    // once per tick so bursts collapse into ordered lines.
     for line in state.panel.tasklist.take_log() {
         eprintln!("m0-panel: {line}");
     }
-    // SNI diagnostics (SNI_*): same drain-then-log convention.
     for line in state.sni.drain_log() {
         eprintln!("m0-panel: {line}");
     }
     if state.sni.take_dirty() {
         state.panel.dirty = true;
     }
-    // T4.4 menu diagnostics (MENU_*): same drain-then-log convention.
     for line in state.menu_handle.drain_log() {
         eprintln!("m0-panel: {line}");
     }
-    // T4.5 notification diagnostics (NOTIFY_*/LIFECYCLE): same
-    // drain-then-log convention.
     for line in state.notifyd.drain_log() {
         eprintln!("m0-panel: {line}");
     }
-    // Fetch replies whose generation still matches open the popup at
-    // their chip; failures keep the menu closed (worker already
-    // logged MENU_OPEN_FAILED).
+
+    // Periodic lightweight sysfs check (network + battery; never wakes on its own).
+    if state.last_sys_poll.elapsed() >= SYS_POLL_INTERVAL {
+        let next_sys = sysinfo::SysStatus {
+            net: sysinfo::read_network(),
+            battery: sysinfo::read_battery(),
+            volume: state.sys.volume,
+        };
+        if next_sys != state.sys {
+            state.sys = next_sys;
+            state.panel.dirty = true;
+        }
+        state.last_sys_poll = Instant::now();
+    }
+
+    // Reconcile DBusMenu fetch replies.
     while let Some((gen, result)) = state.menu_handle.take_result() {
         if gen != state.menu.generation() {
-            continue; // stale reply (menu closed or superseded)
+            continue;
         }
         match result {
             Ok(items) => {
                 if let Some((anchor, chip_x)) = state.pending.take() {
                     if state.menu.open_menu(gen, anchor, items) {
-                        let size = menu_model::menu_size(state.menu.items());
+                        close_power_menu(state);
+                        let size = glass_render::glass_menu_size(
+                            &state.fonts,
+                            state.runtime.font_scale,
+                            state.menu.items(),
+                        );
                         match popup::PopupSurface::new(
                             &state.panel.compositor,
                             &state.panel.shell,
                             &state.panel.shm,
+                            &state.panel.blur,
+                            state.runtime.glass.blur,
                             &state.qh,
                             popup::Placement::BelowChip { x: chip_x },
                             state.runtime.bar_height,
                             state.runtime.popup_above,
                             size,
+                            state.panel.scale,
                         ) {
                             Ok(p) => {
                                 state.panel.popup = Some(p);
@@ -79,42 +100,61 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
             }
         }
     }
+
     state.panel.apply_pending();
+    if state.panel.popup_scale_dirty {
+        state.panel.popup_scale_dirty = false;
+        if state.panel.popup.is_some() {
+            state.popup_dirty = true;
+        }
+        if state.panel.notify_popup.is_some() {
+            state.notify_popup_dirty = true;
+        }
+        if state.panel.power_popup.is_some() {
+            state.power_popup_dirty = true;
+        }
+    }
     let now = crate::unix_now();
-    // Every redraw, dirty or clock-driven, waits for the compositor to
-    // release the previous buffer: committing a wl_shm buffer the
-    // compositor still scans out would tear the bar.
-    // T4.4 pointer interaction: bar chips toggle menus, popup rows
-    // hover and activate. Pure decisions live in menu_model/render;
-    // this is the event plumbing only.
+
+    // Pointer interaction across bar, tray menu, notification toast, and power menu.
     let samples = state.panel.take_pointer();
     if !samples.is_empty() {
-        let clock = render::clock_text(now, state.runtime.hour12);
-        let chips = state.panel.tasklist.chips();
-        let tray_menus = state.sni.tray_with_menus();
-        let tray: Vec<String> = tray_menus.iter().map(|(t, _)| t.clone()).collect();
-        let mut fetch: Option<(menu_model::MenuAnchor, u32)> = None;
+        let tray = state.sni.tray_entries();
+        let mut fetch: Option<(crate::menu_model::MenuAnchor, u32)> = None;
         for s in &samples {
-            let (x, y) = (s.x.max(0.0) as u32, s.y.max(0.0) as u32);
+            let x = s.x.max(0.0) as u32;
             match s.target {
                 PointerTarget::Notify => match s.kind {
                     SampleKind::Enter | SampleKind::Motion => {
                         if let Some(v) = &state.notify_view {
-                            let hover = render::notify_action_at(v, s.y);
+                            let hover = glass_render::glass_notify_action_at(
+                                &state.fonts,
+                                state.runtime.font_scale,
+                                v,
+                                s.y,
+                            );
                             if hover != state.notify_hover {
                                 state.notify_hover = hover;
                                 state.notify_popup_dirty = true;
                             }
                         }
                     }
+                    SampleKind::Leave => {
+                        if state.notify_hover.take().is_some() {
+                            state.notify_popup_dirty = true;
+                        }
+                    }
                     SampleKind::Press => {
-                        // A press on the popup either invokes an
-                        // action row or dismisses; any open tray
-                        // menu closes with it.
                         state.menu.close();
+                        close_power_menu(state);
                         if let Some(v) = &state.notify_view {
-                            match render::notify_action_at(v, s.y)
-                                .and_then(|row| v.actions.get(row))
+                            match glass_render::glass_notify_action_at(
+                                &state.fonts,
+                                state.runtime.font_scale,
+                                v,
+                                s.y,
+                            )
+                            .and_then(|row| v.actions.get(row))
                             {
                                 Some((key, _)) => {
                                     state.notifyd.request(notifyd::UserAction::Invoke {
@@ -134,14 +174,29 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
                     SampleKind::Enter | SampleKind::Motion => {
                         if state.menu.is_open() {
                             let before = state.menu.hover();
-                            state.menu.hover_at(menu_model::row_at(y));
+                            let row = glass_render::glass_menu_row_at(
+                                s.y,
+                                state.menu.items().len(),
+                                state.runtime.font_scale,
+                            );
+                            state.menu.hover_at(row);
                             if state.menu.hover() != before {
                                 state.popup_dirty = true;
                             }
                         }
                     }
+                    SampleKind::Leave => {
+                        if state.menu.hover().is_some() {
+                            state.menu.hover_at(None);
+                            state.popup_dirty = true;
+                        }
+                    }
                     SampleKind::Press if state.menu.is_open() => {
-                        if let Some(row) = menu_model::row_at(y) {
+                        if let Some(row) = glass_render::glass_menu_row_at(
+                            s.y,
+                            state.menu.items().len(),
+                            state.runtime.font_scale,
+                        ) {
                             if let Some(id) = state.menu.click_row(row) {
                                 if let Some(anchor) = state.menu.anchor().cloned() {
                                     state.menu_handle.request_activate(anchor, id);
@@ -152,32 +207,115 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
                     }
                     _ => {}
                 },
-                PointerTarget::Bar if s.kind == SampleKind::Press => {
-                    match render::tray_chip_at(
-                        state.panel.size.0,
-                        crate::LABEL,
-                        &clock,
-                        &chips,
-                        &tray,
-                        x,
-                    ) {
-                        Some((i, chip_x, _)) => {
-                            match tray_menus.get(i).and_then(|(_, a)| a.clone()) {
-                                Some(a)
-                                    if !state.menu.is_open() || state.menu.anchor() != Some(&a) =>
-                                {
-                                    state.menu.begin_open();
-                                    fetch = Some((a, chip_x));
-                                }
-                                // Same chip again or a menu-less chip: shut.
-                                Some(_) | None => state.menu.close(),
+                PointerTarget::Power => match s.kind {
+                    SampleKind::Enter | SampleKind::Motion => {
+                        let hover = power_menu::row_at_for(s.y, state.runtime.font_scale);
+                        if hover != state.power_hover {
+                            state.power_hover = hover;
+                            state.power_popup_dirty = true;
+                        }
+                    }
+                    SampleKind::Leave => {
+                        if state.power_hover.take().is_some() {
+                            state.power_popup_dirty = true;
+                        }
+                    }
+                    SampleKind::Press => {
+                        if let Some(row) = power_menu::row_at_for(s.y, state.runtime.font_scale) {
+                            if let Some(item) = power_menu::POWER_ITEMS.get(row) {
+                                close_power_menu(state);
+                                power_menu::execute(item.action);
+                            }
+                        } else {
+                            close_power_menu(state);
+                        }
+                    }
+                    _ => {}
+                },
+                PointerTarget::Bar => match s.kind {
+                    SampleKind::Enter | SampleKind::Motion => {
+                        if state.bar_hover_x != Some(x) {
+                            state.bar_hover_x = Some(x);
+                            state.panel.dirty = true;
+                        }
+                    }
+                    SampleKind::Leave => {
+                        if state.bar_hover_x.take().is_some() {
+                            state.panel.dirty = true;
+                        }
+                    }
+                    SampleKind::Scroll => {
+                        if let Some(zone) = hit_at(&state.bar_zones, x) {
+                            if zone.hit == BarHit::Volume {
+                                let delta = if s.scroll_y < 0.0 { 5 } else { -5 };
+                                sysinfo::adjust_volume(Some(delta));
+                                state.sys.volume = sysinfo::read_volume();
+                                state.panel.dirty = true;
                             }
                         }
-                        // Press elsewhere on the bar dismisses.
-                        None => state.menu.close(),
                     }
-                }
-                _ => {}
+                    SampleKind::Press => {
+                        let hit = hit_at(&state.bar_zones, x).map(|z| z.hit.clone());
+                        match hit {
+                            Some(BarHit::Launcher) => {
+                                state.menu.close();
+                                close_power_menu(state);
+                                power_menu::spawn_detached("m0-launcher", &["--toggle"]);
+                            }
+                            Some(BarHit::Task { id }) => {
+                                state.menu.close();
+                                close_power_menu(state);
+                                if let Some(seat) = state.panel.seat.as_ref() {
+                                    state.panel.tasklist.click_window(id, seat);
+                                    let _ = state.conn.flush();
+                                }
+                            }
+                            Some(BarHit::Tray { index, x: chip_x }) => {
+                                close_power_menu(state);
+                                match tray.get(index).and_then(|e| e.menu.clone()) {
+                                    Some(a)
+                                        if !state.menu.is_open()
+                                            || state.menu.anchor() != Some(&a) =>
+                                    {
+                                        state.menu.begin_open();
+                                        fetch = Some((a, chip_x));
+                                    }
+                                    Some(_) | None => state.menu.close(),
+                                }
+                            }
+                            Some(BarHit::Volume) => {
+                                state.menu.close();
+                                close_power_menu(state);
+                                if s.button == BTN_RIGHT {
+                                    sysinfo::adjust_volume(None);
+                                    state.sys.volume = sysinfo::read_volume();
+                                    state.panel.dirty = true;
+                                } else if s.button == 0 || s.button == BTN_LEFT {
+                                    power_menu::spawn_detached("pavucontrol", &[]);
+                                }
+                            }
+                            Some(BarHit::Network) => {
+                                state.menu.close();
+                                close_power_menu(state);
+                                power_menu::spawn_detached("nm-connection-editor", &[]);
+                            }
+                            Some(BarHit::Power) => {
+                                state.menu.close();
+                                if state.power_open {
+                                    close_power_menu(state);
+                                } else {
+                                    open_power_menu(state);
+                                }
+                            }
+                            None => {
+                                state.menu.close();
+                                close_power_menu(state);
+                            }
+                        }
+                    }
+                    _ => {}
+                },
+                PointerTarget::Other => {}
             }
         }
         if let Some((a, x)) = fetch {
@@ -187,18 +325,18 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
             state.pending = Some((a, x));
         }
     }
-    // T4.5 notification popup reconcile: the worker's snapshot
-    // drives a Top|RIGHT popup of exactly the view's size; a view
-    // change recreates it only when the size changed (no flicker).
+
+    // Reconcile notification toast popup.
     if state.notifyd.take_dirty() {
         state.notify_view = if state.notifyd.serving() {
             state.notifyd.view()
         } else {
-            None // name taken: diagnostics only, never a popup
+            None
         };
         match &state.notify_view {
             Some(v) => {
-                let size = render::notify_size(v);
+                let size =
+                    glass_render::glass_notify_size(&state.fonts, state.runtime.font_scale, v);
                 let needs_new = state
                     .panel
                     .notify_popup
@@ -212,19 +350,20 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
                         &state.panel.compositor,
                         &state.panel.shell,
                         &state.panel.shm,
+                        &state.panel.blur,
+                        state.runtime.glass.blur,
                         &state.qh,
                         popup::Placement::BelowRightEdge,
                         state.runtime.bar_height,
                         state.runtime.popup_above,
                         size,
+                        state.panel.scale,
                     ) {
                         Ok(p) => {
                             state.panel.notify_popup = Some(p);
                             state.notify_popup_dirty = true;
                         }
-                        Err(e) => {
-                            eprintln!("m0-panel: NOTIFY_POPUP_FAILED reason={e}")
-                        }
+                        Err(e) => eprintln!("m0-panel: NOTIFY_POPUP_FAILED reason={e}"),
                     }
                 } else {
                     state.notify_popup_dirty = true;
@@ -254,6 +393,36 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
         state.notify_popup_dirty = true;
     }
     if state.notify_popup_dirty {
+        // Recreate notification popup if a live font-size reload changed its desired size.
+        if let Some(v) = &state.notify_view {
+            let desired =
+                glass_render::glass_notify_size(&state.fonts, state.runtime.font_scale, v);
+            if state
+                .panel
+                .notify_popup
+                .as_ref()
+                .is_some_and(|p| p.size != desired)
+            {
+                if let Some(p) = state.panel.notify_popup.take() {
+                    p.destroy();
+                }
+                if let Ok(p) = popup::PopupSurface::new(
+                    &state.panel.compositor,
+                    &state.panel.shell,
+                    &state.panel.shm,
+                    &state.panel.blur,
+                    state.runtime.glass.blur,
+                    &state.qh,
+                    popup::Placement::BelowRightEdge,
+                    state.runtime.bar_height,
+                    state.runtime.popup_above,
+                    desired,
+                    state.panel.scale,
+                ) {
+                    state.panel.notify_popup = Some(p);
+                }
+            }
+        }
         let painted = state
             .panel
             .notify_popup
@@ -261,10 +430,14 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
             .map(|p| match &state.notify_view {
                 Some(v) => p.draw(
                     &state.qh,
-                    &render::notify_paint(
+                    &glass_render::paint_glass_notify(
                         p.size.0,
                         p.size.1,
-                        &state.runtime.palette,
+                        p.scale,
+                        &state.runtime.glass,
+                        state.runtime.corner_radius,
+                        &state.fonts,
+                        state.runtime.font_scale,
                         v,
                         state.notify_hover,
                     ),
@@ -273,7 +446,7 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
             });
         match painted {
             Some(Ok(true)) => state.notify_popup_dirty = false,
-            Some(Ok(false)) => {} // buffer busy: retry next tick
+            Some(Ok(false)) => {}
             Some(Err(e)) => {
                 eprintln!("m0-panel: NOTIFY_POPUP_DRAW_FAILED reason={e}");
                 state.notify_popup_dirty = false;
@@ -281,11 +454,50 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
             None => state.notify_popup_dirty = false,
         }
     }
-    // T4.5 lifecycle: panel mode absorbs work events (resident); the
-    // tokens only ever fire here for disconnect (断连即退出).
+
+    // Reconcile power menu popup.
+    if state.panel.power_popup.as_ref().is_some_and(|p| p.closed) {
+        close_power_menu(state);
+    }
+    if state
+        .panel
+        .power_popup
+        .as_mut()
+        .is_some_and(|p| p.apply_pending())
+    {
+        state.power_popup_dirty = true;
+    }
+    if state.power_popup_dirty {
+        match state.panel.power_popup.as_mut().map(|p| {
+            p.draw(
+                &state.qh,
+                &glass_render::paint_glass_power_menu(
+                    p.size.0,
+                    p.size.1,
+                    p.scale,
+                    &state.runtime.glass,
+                    state.runtime.corner_radius,
+                    &state.fonts,
+                    state.runtime.font_scale,
+                    state.power_hover,
+                    state.zh,
+                ),
+            )
+        }) {
+            Some(Ok(true)) => state.power_popup_dirty = false,
+            Some(Ok(false)) => {}
+            Some(Err(e)) => {
+                eprintln!("m0-panel: POWER_POPUP_DRAW_FAILED reason={e}");
+                state.power_popup_dirty = false;
+            }
+            None => state.power_popup_dirty = false,
+        }
+    }
+
+    // Lifecycle check.
     let busy = state.notifyd.busy();
     let dt = state.lifecycle_now.elapsed();
-    state.lifecycle_now = std::time::Instant::now();
+    state.lifecycle_now = Instant::now();
     let mut events = vec![lifecycle::Event::Tick(dt)];
     if busy != state.last_busy {
         state.last_busy = busy;
@@ -314,9 +526,8 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
         state.quit = Some(Ok(()));
         return Ok(());
     }
-    // A server-closed popup closes the menu; a closed menu unmaps its
-    // popup — unless a fetch is still in flight (begin_open keeps
-    // the menu "closed" until its reply lands).
+
+    // Reconcile tray menu popup.
     if state.panel.popup.as_ref().is_some_and(|p| p.closed) {
         state.menu.close();
     }
@@ -335,17 +546,21 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
         match state.panel.popup.as_mut().map(|p| {
             p.draw(
                 &state.qh,
-                &render::menu_paint(
+                &glass_render::paint_glass_menu(
                     p.size.0,
                     p.size.1,
-                    &state.runtime.palette,
+                    p.scale,
+                    &state.runtime.glass,
+                    state.runtime.corner_radius,
+                    &state.fonts,
+                    state.runtime.font_scale,
                     state.menu.items(),
                     state.menu.hover(),
                 ),
             )
         }) {
             Some(Ok(true)) => state.popup_dirty = false,
-            Some(Ok(false)) => {} // buffer busy: retry next tick
+            Some(Ok(false)) => {}
             Some(Err(e)) => {
                 eprintln!("m0-panel: MENU_POPUP_DRAW_FAILED reason={e}");
                 state.popup_dirty = false;
@@ -353,24 +568,55 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
             None => state.popup_dirty = false,
         }
     }
-    // Repaint gate on the rendered digits, not the raw second: the 12h
-    // label has no seconds, so a 1 Hz repaint would burn the idle budget
-    // on a frame that is byte-identical to the last one.
-    let clock = render::clock_text(now, state.runtime.hour12);
+
+    // Panel bar repaint gate.
+    let clock =
+        glass_ui::time::format_panel_clock(now, state.runtime.hour12, &state.runtime.timezone);
     let second_changed = clock != state.drawn_clock;
     let buffer_free = crate::has_free_slot(&state.panel);
     if crate::redraw_due(state.panel.dirty, second_changed, buffer_free) && state.panel.size.0 > 0 {
-        crate::draw(
-            &state.conn,
-            &state.sni,
-            &state.qh,
-            &mut state.panel,
-            &state.runtime.palette,
-            state.runtime.hour12,
-            now,
-        )?;
+        state.bar_zones = crate::draw_glass(state, &clock)?;
         state.drawn_clock = clock;
         state.panel.dirty = false;
     }
     Ok(())
+}
+
+fn hit_at(zones: &[glass_render::BarZone], x: u32) -> Option<&glass_render::BarZone> {
+    zones.iter().find(|z| x >= z.x && x < z.x + z.w)
+}
+
+fn open_power_menu(state: &mut PanelLoop) {
+    close_power_menu(state);
+    let size = power_menu::menu_size_for(state.runtime.font_scale);
+    match popup::PopupSurface::new(
+        &state.panel.compositor,
+        &state.panel.shell,
+        &state.panel.shm,
+        &state.panel.blur,
+        state.runtime.glass.blur,
+        &state.qh,
+        popup::Placement::PowerMenu,
+        state.runtime.bar_height,
+        state.runtime.popup_above,
+        size,
+        state.panel.scale,
+    ) {
+        Ok(p) => {
+            state.panel.power_popup = Some(p);
+            state.power_open = true;
+            state.power_hover = None;
+            state.power_popup_dirty = true;
+        }
+        Err(e) => eprintln!("m0-panel: POWER_POPUP_FAILED reason={e}"),
+    }
+}
+
+fn close_power_menu(state: &mut PanelLoop) {
+    state.power_open = false;
+    state.power_hover = None;
+    state.power_popup_dirty = false;
+    if let Some(p) = state.panel.power_popup.take() {
+        p.destroy();
+    }
 }
