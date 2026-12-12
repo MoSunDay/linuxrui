@@ -5,6 +5,8 @@
 //! the name. This module owns the item table and its derivations; the
 //! bus glue lives in `sni.rs`.
 
+use glass_ui::icons::RgbaIcon;
+
 /// The well-known Watcher name on the session bus (SNI spec).
 pub const WATCHER_NAME: &str = "org.kde.StatusNotifierWatcher";
 /// Object path the Watcher service is exported at (KDE convention).
@@ -25,6 +27,10 @@ pub struct SniItem {
     pub icon_name: String,
     /// Menu object path (T4.4 DBusMenu anchor), when advertised.
     pub menu: Option<String>,
+    /// True when the SNI item declares left-click should open its menu instead of Activate().
+    pub item_is_menu: bool,
+    /// Optional decoded `IconPixmap` fallback when `icon_name` is empty (e.g. CopyQ, WeChat).
+    pub icon_pixmap: Option<RgbaIcon>,
 }
 
 /// Parse a RegisterStatusNotifierItem service argument: either a bus name
@@ -140,6 +146,56 @@ impl SniModel {
         self.items.is_empty()
     }
 
+    /// True when an SNI tray item duplicates a native right-hand `m0-panel` pill
+    /// (Wi-Fi, Bluetooth, audio, power) or is noisy Ubuntu OS update indicator chrome.
+    /// Real user apps and IMEs (WeChat, CopyQ, Fcitx5, VPN, chat, etc.) always return `false`.
+    pub fn is_redundant_system_item(item: &SniItem) -> bool {
+        let id = item.id.trim().to_ascii_lowercase();
+        let icon = item.icon_name.trim().to_ascii_lowercase();
+        let path = item.path.trim().to_ascii_lowercase();
+        let redundant_exact = [
+            "nm-applet",
+            "nm_applet",
+            "networkmanager",
+            "network-manager",
+            "blueman",
+            "blueman-applet",
+            "blueman-tray",
+            "livepatch",
+            "software-update-available",
+            "software_update_available",
+            "update-notifier",
+            "ubuntu-advantage",
+            "xfce4-power-manager",
+            "xfce4-clipman",
+            "xfce4-notifyd",
+            "pasystray",
+            "pa-applet",
+            "mate-volume-control",
+            "indicator-sound",
+            "indicator-power",
+            "indicator-datetime",
+            "system-config-printer",
+            "system-config-printer-applet",
+            "scp-dbus-service",
+            "applet.py",
+            "ibus",
+            "ibus-ui-gtk3",
+        ];
+        if redundant_exact.iter().any(|tok| id == *tok || icon == *tok) {
+            return true;
+        }
+        path.contains("/nm_applet")
+            || path.contains("/org/blueman/")
+            || path.contains("/livepatch")
+            || path.contains("/software_update_available")
+            || path.contains("/update_notifier")
+            || path.contains("/org/ayatana/")
+            || icon.starts_with("nm-signal")
+            || icon.starts_with("nm-device")
+            || icon.starts_with("nm-no-connection")
+    }
+
     /// RegisteredStatusNotifierItems property value.
     pub fn registered_strings(&self) -> Vec<String> {
         self.items.iter().map(|i| i.registered_string()).collect()
@@ -151,6 +207,7 @@ impl SniModel {
     }
 
     /// Best-effort display patch after a property read.
+    #[allow(clippy::too_many_arguments)]
     pub fn patch_display(
         &mut self,
         bus_name: &str,
@@ -159,6 +216,8 @@ impl SniModel {
         title: String,
         icon: String,
         menu: Option<String>,
+        item_is_menu: bool,
+        icon_pixmap: Option<RgbaIcon>,
     ) -> bool {
         match self
             .items
@@ -170,6 +229,8 @@ impl SniModel {
                 slot.title = title;
                 slot.icon_name = icon;
                 slot.menu = menu;
+                slot.item_is_menu = item_is_menu;
+                slot.icon_pixmap = icon_pixmap;
                 true
             }
             None => false,
@@ -189,6 +250,8 @@ mod tests {
             title: String::new(),
             icon_name: String::new(),
             menu: None,
+            item_is_menu: false,
+            icon_pixmap: None,
         }
     }
 
@@ -262,7 +325,9 @@ mod tests {
             "ID".into(),
             "T".into(),
             "icon".into(),
-            Some("/MenuBar".into())
+            Some("/MenuBar".into()),
+            false,
+            None,
         ));
         assert!(!m.patch_display(
             "org.z",
@@ -270,8 +335,59 @@ mod tests {
             "X".into(),
             String::new(),
             String::new(),
-            None
+            None,
+            false,
+            None,
         ));
         assert_eq!(m.items[0].menu.as_deref(), Some("/MenuBar"));
+    }
+
+    #[test]
+    fn redundant_system_tray_items_are_filtered_while_user_apps_stay() {
+        let mk = |id: &str, icon: &str, path: &str| SniItem {
+            bus_name: ":1.99".into(),
+            path: path.into(),
+            id: id.into(),
+            title: id.into(),
+            icon_name: icon.into(),
+            menu: Some("/MenuBar".into()),
+            item_is_menu: false,
+            icon_pixmap: None,
+        };
+        assert!(SniModel::is_redundant_system_item(&mk(
+            "nm-applet",
+            "nm-signal-50",
+            "/org/ayatana/NotificationItem/nm_applet"
+        )));
+        assert!(SniModel::is_redundant_system_item(&mk(
+            "blueman",
+            "blueman-tray",
+            "/org/blueman/sni"
+        )));
+        assert!(SniModel::is_redundant_system_item(&mk(
+            "livepatch",
+            "livepatch",
+            "/org/ayatana/NotificationItem/livepatch"
+        )));
+        assert!(SniModel::is_redundant_system_item(&mk(
+            "software-update-available",
+            "software-update-available",
+            "/org/ayatana/NotificationItem/software_update_available"
+        )));
+        assert!(!SniModel::is_redundant_system_item(&mk(
+            "wechat",
+            "",
+            "/StatusNotifierItem"
+        )));
+        assert!(!SniModel::is_redundant_system_item(&mk(
+            "CopyQ_copyq",
+            "",
+            "/StatusNotifierItem"
+        )));
+        assert!(!SniModel::is_redundant_system_item(&mk(
+            "Fcitx",
+            "ior",
+            "/StatusNotifierItem"
+        )));
     }
 }

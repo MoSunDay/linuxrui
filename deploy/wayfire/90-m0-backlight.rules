@@ -1,0 +1,2 @@
+# Grant active local seat user write permission to backlight brightness without root or xfce4-power-manager.
+ACTION=="add|change", SUBSYSTEM=="backlight", TAG+="uaccess", RUN+="/bin/chgrp video /sys/class/backlight/%k/brightness", RUN+="/bin/chmod g+w /sys/class/backlight/%k/brightness"

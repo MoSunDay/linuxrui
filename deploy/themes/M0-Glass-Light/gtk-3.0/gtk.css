@@ -1,0 +1,251 @@
+/* M0-Glass-Light — System-Wide Frosted-Glass GTK 3 Theme
+ * Inherits complete Adwaita light widget geometry, then replaces opaque
+ * container backgrounds with translucent frosted light-glass surfaces so
+ * Wayfire's GPU Kawase blur shines through every GTK3 & Qt(gtk3) app.
+ */
+
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained.css");
+
+@define-color m0_glass_bg rgba(244, 247, 253, 0.78);
+@define-color m0_glass_chrome rgba(236, 241, 250, 0.72);
+@define-color m0_glass_chrome_backdrop rgba(236, 241, 250, 0.60);
+@define-color m0_glass_sidebar rgba(232, 238, 249, 0.72);
+@define-color m0_glass_view rgba(250, 252, 255, 0.68);
+@define-color m0_glass_surface rgba(255, 255, 255, 0.76);
+@define-color m0_glass_hover rgba(41, 108, 224, 0.14);
+@define-color m0_glass_border rgba(15, 25, 45, 0.12);
+@define-color m0_glass_fg #141a26;
+@define-color m0_glass_muted #4c5870;
+@define-color m0_glass_accent #296ce0;
+@define-color m0_glass_accent_soft rgba(41, 108, 224, 0.18);
+
+window,
+window:backdrop,
+window.background,
+window.background:backdrop,
+dialog,
+dialog.background,
+messagedialog.background,
+filechooser,
+.background,
+.background:backdrop {
+    background-color: @m0_glass_bg;
+    background-image: none;
+    color: @m0_glass_fg;
+}
+
+headerbar,
+headerbar.titlebar,
+headerbar.default-decoration,
+.titlebar,
+menubar,
+toolbar,
+.primary-toolbar,
+actionbar,
+statusbar,
+infobar {
+    background-color: @m0_glass_chrome;
+    background-image: none;
+    color: @m0_glass_fg;
+    border-color: @m0_glass_border;
+    box-shadow: none;
+}
+
+headerbar:backdrop,
+headerbar.titlebar:backdrop,
+headerbar.default-decoration:backdrop,
+.titlebar:backdrop,
+menubar:backdrop,
+toolbar:backdrop,
+.primary-toolbar:backdrop {
+    background-color: @m0_glass_chrome_backdrop;
+    background-image: none;
+    color: @m0_glass_muted;
+    border-color: @m0_glass_border;
+    box-shadow: none;
+}
+
+paned,
+paned > separator {
+    background-color: transparent;
+    background-image: none;
+}
+
+paned > separator {
+    min-width: 1px;
+    min-height: 1px;
+    background-color: @m0_glass_border;
+}
+
+.sidebar,
+placessidebar,
+placessidebar viewport,
+placessidebar list,
+stacksidebar,
+stacksidebar list {
+    background-color: @m0_glass_sidebar;
+    background-image: none;
+    color: @m0_glass_fg;
+}
+
+scrolledwindow,
+scrolledwindow viewport,
+notebook,
+notebook > stack,
+frame,
+frame > border {
+    background-color: transparent;
+    background-image: none;
+    border-color: @m0_glass_border;
+}
+
+notebook > header {
+    background-color: @m0_glass_chrome;
+    border-color: @m0_glass_border;
+}
+
+notebook > header tab {
+    background-color: transparent;
+    color: @m0_glass_muted;
+    border-radius: 8px 8px 0 0;
+}
+
+notebook > header tab:checked {
+    background-color: @m0_glass_surface;
+    color: @m0_glass_fg;
+    box-shadow: inset 0 -2px @m0_glass_accent;
+}
+
+.view,
+iconview,
+treeview.view,
+textview,
+textview text,
+list,
+flowbox {
+    background-color: @m0_glass_view;
+    background-image: none;
+    color: @m0_glass_fg;
+}
+
+list row,
+flowboxchild {
+    background-color: transparent;
+}
+
+list row:hover,
+treeview.view:hover,
+iconview:hover {
+    background-color: @m0_glass_hover;
+}
+
+.view:selected,
+iconview:selected,
+treeview.view:selected,
+textview text selection,
+list row:selected,
+flowboxchild:selected,
+selection {
+    background-color: @m0_glass_accent;
+    color: #ffffff;
+}
+
+menu,
+.menu,
+.context-menu,
+popover,
+popover.background,
+tooltip,
+tooltip.background {
+    background-color: rgba(246, 249, 255, 0.92);
+    background-image: none;
+    color: @m0_glass_fg;
+    border: 1px solid @m0_glass_border;
+    border-radius: 10px;
+}
+
+menu menuitem,
+.menu menuitem {
+    border-radius: 6px;
+    padding: 5px 10px;
+}
+
+menu menuitem:hover,
+.menu menuitem:hover,
+menubar > menuitem:hover {
+    background-color: @m0_glass_accent_soft;
+    color: @m0_glass_fg;
+}
+
+entry,
+spinbutton,
+combobox > box > button.combo {
+    background-color: rgba(255, 255, 255, 0.80);
+    background-image: none;
+    color: @m0_glass_fg;
+    border: 1px solid @m0_glass_border;
+    border-radius: 8px;
+    box-shadow: none;
+}
+
+entry:focus,
+spinbutton:focus-within {
+    border-color: @m0_glass_accent;
+    box-shadow: 0 0 0 1px rgba(41, 108, 224, 0.35);
+}
+
+button {
+    background-color: @m0_glass_surface;
+    background-image: none;
+    color: @m0_glass_fg;
+    border: 1px solid @m0_glass_border;
+    border-radius: 8px;
+    box-shadow: none;
+}
+
+button:hover {
+    background-color: @m0_glass_hover;
+    border-color: rgba(15, 25, 45, 0.22);
+}
+
+button:checked,
+button.suggested-action {
+    background-color: @m0_glass_accent;
+    border-color: @m0_glass_accent;
+    color: #ffffff;
+}
+
+button.flat {
+    background-color: transparent;
+    border-color: transparent;
+}
+
+button.flat:hover {
+    background-color: @m0_glass_hover;
+}
+
+scrollbar,
+scrollbar trough {
+    background-color: transparent;
+    border: none;
+}
+
+scrollbar slider {
+    background-color: rgba(15, 25, 45, 0.24);
+    border-radius: 999px;
+}
+
+scrollbar slider:hover {
+    background-color: rgba(15, 25, 45, 0.40);
+}
+
+switch {
+    background-color: rgba(15, 25, 45, 0.14);
+    border: 1px solid @m0_glass_border;
+    border-radius: 999px;
+}
+
+switch:checked {
+    background-color: @m0_glass_accent;
+    border-color: @m0_glass_accent;
+}

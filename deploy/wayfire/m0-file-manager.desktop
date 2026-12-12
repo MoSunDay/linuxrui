@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Files
+Name[zh_CN]=文件管理器
+Comment=Browse local and network files
+Comment[zh_CN]=浏览本地与网络文件
+Exec=/usr/local/bin/m0-file-manager %U
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileTools;FileManager;
+MimeType=inode/directory;
+NoDisplay=true

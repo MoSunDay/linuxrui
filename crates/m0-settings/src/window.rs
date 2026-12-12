@@ -47,6 +47,9 @@ pub enum PointerInput {
         button: u32,
         serial: u32,
     },
+    Release {
+        button: u32,
+    },
     Scroll {
         x: f64,
         y: f64,

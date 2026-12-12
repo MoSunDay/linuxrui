@@ -1,0 +1,6 @@
+# Compress DWARF debug sections in linked artifacts (debug/test binaries) with zstd.
+# Rust 1.90+ uses rust-lld by default on x86_64-unknown-linux-gnu, which supports zstd natively.
+[target.x86_64-unknown-linux-gnu]
+rustflags = [
+    "-C", "link-arg=-Wl,--compress-debug-sections=zstd",
+]

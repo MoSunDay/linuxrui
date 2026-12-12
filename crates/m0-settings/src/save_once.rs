@@ -25,6 +25,8 @@ pub enum SetEdit {
     Radius(u32),
     FontSize(u8),
     FontFamily(String),
+    FontCjkFamily(String),
+    FontMonoFamily(String),
     Hour12(bool),
     Height(u32),
     Position(PanelPosition),
@@ -87,6 +89,20 @@ pub fn parse_set(raw: &str) -> Result<SetEdit, String> {
             }
             Ok(SetEdit::FontFamily(v.to_string()))
         }
+        "font_cjk_family" => {
+            let v = value.trim();
+            if v.is_empty() || v.chars().any(|c| c.is_control()) {
+                return Err("font_cjk_family must be non-empty without control chars".into());
+            }
+            Ok(SetEdit::FontCjkFamily(v.to_string()))
+        }
+        "font_mono_family" => {
+            let v = value.trim();
+            if v.is_empty() || v.chars().any(|c| c.is_control()) {
+                return Err("font_mono_family must be non-empty without control chars".into());
+            }
+            Ok(SetEdit::FontMonoFamily(v.to_string()))
+        }
         "hour12" => match value {
             "0" => Ok(SetEdit::Hour12(false)),
             "1" => Ok(SetEdit::Hour12(true)),
@@ -113,7 +129,7 @@ pub fn parse_set(raw: &str) -> Result<SetEdit, String> {
             other => Err(format!("animations must be 0|1, got '{other}'")),
         },
         other => Err(format!(
-            "unknown --set key '{other}' (theme|hour12|height|position|animations)"
+            "unknown --set key '{other}' (theme|blur|opacity|radius|font_family|font_cjk_family|font_mono_family|font_size|hour12|height|position|animations)"
         )),
     }
 }
@@ -126,6 +142,9 @@ pub fn apply_sets(base: &Config, sets: &[SetEdit]) -> Config {
         blur: base.appearance.blur,
         opacity: base.appearance.opacity,
         corner_radius: base.appearance.corner_radius_px,
+        font_family: base.appearance.font_family.clone(),
+        font_cjk_family: base.appearance.font_cjk_family.clone(),
+        font_mono_family: base.appearance.font_mono_family.clone(),
         font_size: base.appearance.font_size_pt,
         panel_height: base.panel.height_px,
         panel_position: match base.panel.position {
@@ -135,7 +154,6 @@ pub fn apply_sets(base: &Config, sets: &[SetEdit]) -> Config {
         hour12: base.clock.hour12,
         animations: base.animation.enable_animations,
     };
-    let mut family_override: Option<String> = None;
     for set in sets {
         match set {
             SetEdit::Theme(v) => edits.theme = *v,
@@ -143,18 +161,16 @@ pub fn apply_sets(base: &Config, sets: &[SetEdit]) -> Config {
             SetEdit::Opacity(v) => edits.opacity = *v,
             SetEdit::Radius(v) => edits.corner_radius = *v,
             SetEdit::FontSize(v) => edits.font_size = *v,
-            SetEdit::FontFamily(v) => family_override = Some(v.clone()),
+            SetEdit::FontFamily(v) => edits.font_family = v.clone(),
+            SetEdit::FontCjkFamily(v) => edits.font_cjk_family = v.clone(),
+            SetEdit::FontMonoFamily(v) => edits.font_mono_family = v.clone(),
             SetEdit::Hour12(v) => edits.hour12 = *v,
             SetEdit::Height(v) => edits.panel_height = *v,
             SetEdit::Position(v) => edits.panel_position = *v,
             SetEdit::Animations(v) => edits.animations = *v,
         }
     }
-    let mut cfg = apply::edits_to_config(base, &edits);
-    if let Some(fam) = family_override {
-        cfg.appearance.font_family = fam;
-    }
-    cfg
+    apply::edits_to_config(base, &edits)
 }
 
 /// Run the mode; returns the process exit code. Tokens go to stdout

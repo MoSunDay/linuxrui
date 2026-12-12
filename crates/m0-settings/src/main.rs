@@ -24,6 +24,7 @@ mod messages;
 mod model;
 #[cfg(test)]
 mod model_tests;
+mod paint;
 mod save_once;
 mod seat;
 mod singleton;
@@ -234,17 +235,15 @@ fn main() -> ExitCode {
         .as_deref()
         .and_then(messages::lang_from_override)
         .unwrap_or_else(messages::detect_lang);
-    let font_paths = glass_ui::fonts::pick_fonts_for_family(
-        &text_core::system_font_dirs(),
+    let (fonts, font_paths) = glass_ui::fonts::load_fonts_for_pair(
         &base.appearance.font_family,
+        &base.appearance.font_cjk_family,
     );
     eprintln!(
         "m0-settings: SETTINGS_START lang={} fonts={}",
         messages::lang_token(lang),
         font_paths.len()
     );
-    let font_refs = font_paths.iter().map(|p| p.as_path()).collect::<Vec<_>>();
-    let fonts = FontStack::from_paths(&font_refs);
     // T5.5 reduced motion: one stable startup line; the flash gate in
     // the tick uses the same flag.
     eprintln!(
@@ -255,7 +254,7 @@ fn main() -> ExitCode {
             "on"
         }
     );
-    match run_window(&cli, lang, &fonts, &base, save_path) {
+    match run_window(&cli, lang, fonts, &base, save_path) {
         Ok(code) => ExitCode::from(code as u8),
         Err(detail) => {
             eprintln!("m0-settings: {detail}");
@@ -353,7 +352,7 @@ fn do_save(save_path: &Option<PathBuf>, base: &Config, edits: &Edits) {
 fn run_window(
     cli: &Cli,
     lang: messages::Lang,
-    fonts: &FontStack,
+    mut fonts: FontStack,
     base: &Config,
     save_path: Option<PathBuf>,
 ) -> Result<i32, String> {
@@ -378,19 +377,43 @@ fn run_window(
         );
     }
 
-    let mut model = model::from_config(base);
+    let catalog = glass_ui::font_catalog::discover_catalog(
+        &base.appearance.font_family,
+        &base.appearance.font_cjk_family,
+        &base.appearance.font_mono_family,
+    );
+    let mut model = model::from_config_with_catalog(base, catalog);
+    let mut loaded_font_pair = (
+        model.edits.font_family.clone(),
+        model.edits.font_cjk_family.clone(),
+    );
     // T5.5 diagnostics page: a fresh registry snapshot off the same
     // connection, classified by wayland-probe's pure functions. Paths
     // only — file content never enters the model or the log.
     model.diag = diag_rows_for(&globals, save_path.as_deref(), base, model.dirty);
     let mut flash_from: Option<Instant> = None;
     let mut injector: Option<input::Injector> = None;
+    let mut dragging_slider: Option<usize> = None;
     loop {
         if let Some(code) = app.quit {
             return Ok(code);
         }
         if app.closed {
             return Ok(0);
+        }
+        if model.edits.font_family != loaded_font_pair.0
+            || model.edits.font_cjk_family != loaded_font_pair.1
+        {
+            fonts = glass_ui::fonts::load_fonts_for_pair(
+                &model.edits.font_family,
+                &model.edits.font_cjk_family,
+            )
+            .0;
+            loaded_font_pair = (
+                model.edits.font_family.clone(),
+                model.edits.font_cjk_family.clone(),
+            );
+            app.dirty = true;
         }
         // Roundtrip per tick: dispatch configures/releases + sync (the
         // dispatch_pending-only loop starves events — T2.3 finding).
@@ -400,7 +423,7 @@ fn run_window(
         app.apply_pending();
 
         if app.configured && app.dirty && app.buffer_free() {
-            let first = app.draw(&model, lang, fonts, &qh)?;
+            let first = app.draw(&model, lang, &fonts, &qh)?;
             app.dirty = false;
             if first {
                 eprintln!("m0-settings: SETTINGS_READY");
@@ -439,6 +462,28 @@ fn run_window(
         for ev in app.take_pointer() {
             match ev {
                 window::PointerInput::Move { x, y } => {
+                    if let Some(drag_idx) = dragging_slider {
+                        if let Some(&row) = model.rows.get(drag_idx) {
+                            let ratio = view::slider_ratio_for_x(
+                                app.size.0,
+                                model::is_font_row(row),
+                                x,
+                            );
+                            let (next, effects) = model::set_slider_ratio(&model, drag_idx, ratio);
+                            if next.edits != model.edits {
+                                model = next;
+                                app.dirty = true;
+                                run_effects(
+                                    effects,
+                                    &save_path,
+                                    base,
+                                    &model.edits,
+                                    &mut app,
+                                    &mut flash_from,
+                                );
+                            }
+                        }
+                    }
                     let hit = view::hit_test(app.size.0, x, y, &model);
                     let next_hover = view::HoverState {
                         row: match hit {
@@ -454,9 +499,15 @@ fn run_window(
                     }
                 }
                 window::PointerInput::Leave => {
+                    dragging_slider = None;
                     if app.hover != view::HoverState::default() {
                         app.hover = view::HoverState::default();
                         app.dirty = true;
+                    }
+                }
+                window::PointerInput::Release { button } => {
+                    if button == 272 || button == 0 {
+                        dragging_slider = None;
                     }
                 }
                 window::PointerInput::Press {
@@ -466,6 +517,7 @@ fn run_window(
                     serial,
                 } => {
                     if button == 272 || button == 0 {
+                        dragging_slider = None;
                         match view::hit_test(app.size.0, x, y, &model) {
                             Some(view::HitTarget::CloseButton) => {
                                 let (next, effects) = model::key_action(&model, model::Key::Escape);
@@ -496,8 +548,17 @@ fn run_window(
                             Some(view::HitTarget::TitlebarDrag) => {
                                 app.start_interactive_move(serial);
                             }
-                            Some(view::HitTarget::Row { index, right_half }) => {
-                                let (next, effects) = model::click_row(&model, index, right_half);
+                            Some(view::HitTarget::Row {
+                                index,
+                                right_half,
+                                slider_ratio,
+                            }) => {
+                                let (next, effects) = if let Some(ratio) = slider_ratio {
+                                    dragging_slider = Some(index);
+                                    model::set_slider_ratio(&model, index, ratio)
+                                } else {
+                                    model::click_row(&model, index, right_half)
+                                };
                                 model = next;
                                 app.dirty = true;
                                 run_effects(
@@ -565,6 +626,24 @@ fn run_effects(
             Effect::Save => {
                 do_save(save_path, base, edits);
                 *flash_from = Some(Instant::now());
+            }
+            Effect::Launch("m0-sysmon") => {
+                // Toggle m0-panel's native frosted-glass System Monitor popover (zero XFCE).
+                let ok = std::process::Command::new("pkill")
+                    .args(["-USR1", "-x", "m0-panel"])
+                    .stdin(std::process::Stdio::null())
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status()
+                    .is_ok_and(|s| s.success());
+                if !ok {
+                    let _ = std::process::Command::new("foot")
+                        .args(["-T", "System Monitor", "top"])
+                        .stdin(std::process::Stdio::null())
+                        .stdout(std::process::Stdio::null())
+                        .stderr(std::process::Stdio::null())
+                        .spawn();
+                }
             }
             Effect::Launch(program) => {
                 let _ = std::process::Command::new(program)

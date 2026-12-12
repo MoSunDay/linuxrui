@@ -5,6 +5,7 @@
 //! and reaped opportunistically on every tick; children still alive when the
 //! popup exits are reparented by the session's init, not zombied.
 
+use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -111,7 +112,8 @@ pub fn spawn_plan(plan: &launch_core::LaunchPlan) -> SpawnOutcome {
         .args(&plan.argv[1..])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null());
+        .stderr(Stdio::null())
+        .process_group(0);
     if let Some(dir) = &plan.working_directory {
         command.current_dir(PathBuf::from(dir));
     }
@@ -216,7 +218,16 @@ mod tests {
 
     #[test]
     fn terminal_rows_are_rejected_by_the_plan() {
-        let err = plan_for(&row("xterm -e vim", true), None).unwrap_err();
+        let err = plan_launch(&LaunchRequest {
+            exec: "xterm -e vim",
+            terminal: true,
+            display_name: Some("Test"),
+            desktop_file_path: Some("test.entry"),
+            terminal_adapter: None,
+            desktop_id: Some("test.entry"),
+            ..LaunchRequest::default()
+        })
+        .unwrap_err();
         assert!(matches!(
             err,
             launch_core::LaunchPlanError::UnsupportedTerminal { .. }

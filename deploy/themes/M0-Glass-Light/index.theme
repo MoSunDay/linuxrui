@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=M0-Glass-Light
+Comment=M0 System-Wide Light Frosted-Glass Theme (Wayfire Kawase Blur)
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=M0-Glass-Light
+IconTheme=Papirus
+CursorTheme=Adwaita

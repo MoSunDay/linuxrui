@@ -12,6 +12,7 @@
 //! `--re-register` re-registers whenever a (new) watcher owns the name,
 //! which proves the panel's watcher-takeover path (scenario 4).
 
+use std::collections::HashMap;
 use std::io::Write;
 
 use zbus::blocking::Connection;
@@ -67,6 +68,11 @@ impl MockItem {
     fn menu(&self) -> ObjectPath<'static> {
         self.menu.clone()
     }
+
+    #[zbus(property)]
+    fn item_is_menu(&self) -> bool {
+        true
+    }
 }
 
 /// The mock's DBusMenu face (T4.4): a static 3-row menu whose
@@ -111,33 +117,35 @@ fn layout_item(
 #[zbus::interface(interface = "com.canonical.dbusmenu")]
 impl MenuServer {
     /// GetLayout(parentId, recursionDepth, propertyNames) ->
-    /// (revision, layout) with the spec's (ia{sv}av) shape: three
+    /// (revision, layout) with the real spec `u(ia{sv}av)` shape: three
     /// rows, one of them disabled.
     fn get_layout(
         &self,
         _parent_id: i32,
         _recursion_depth: i32,
         _property_names: Vec<&str>,
-    ) -> zbus::fdo::Result<(u32, zbus::zvariant::Value<'static>)> {
-        Ok((
-            3,
+    ) -> zbus::fdo::Result<(u32, (i32, HashMap<String, OwnedValue>, Vec<OwnedValue>))> {
+        let mut root_props = HashMap::new();
+        root_props.insert(
+            "children-display".to_string(),
+            OwnedValue::try_from(Value::new("submenu")).expect("owned value"),
+        );
+        let children = vec![
+            layout_item(10, vec![("label", Value::new("OPEN"))], vec![]),
+            layout_item(20, vec![("label", Value::new("SETTINGS"))], vec![]),
             layout_item(
-                0,
-                vec![("children-display", Value::new("submenu"))],
+                30,
                 vec![
-                    layout_item(10, vec![("label", Value::new("OPEN"))], vec![]),
-                    layout_item(20, vec![("label", Value::new("SETTINGS"))], vec![]),
-                    layout_item(
-                        30,
-                        vec![
-                            ("label", Value::new("DISABLED ENTRY")),
-                            ("enabled", Value::new(false)),
-                        ],
-                        vec![],
-                    ),
+                    ("label", Value::new("DISABLED ENTRY")),
+                    ("enabled", Value::new(false)),
                 ],
+                vec![],
             ),
-        ))
+        ]
+        .into_iter()
+        .map(|v| OwnedValue::try_from(v).expect("owned child"))
+        .collect();
+        Ok((3, (0, root_props, children)))
     }
 
     fn event(&self, id: i32, event_id: &str, _data: OwnedValue, _timestamp: u32) {

@@ -17,14 +17,24 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use config_core::{AppearanceConfig, ThemePreference, DEFAULT_FONT_FAMILY, FONT_SIZE_PT_RANGE};
+use config_core::{
+    AppearanceConfig, ThemePreference, DEFAULT_CJK_FONT_FAMILY, DEFAULT_FONT_FAMILY,
+    DEFAULT_MONO_FONT_FAMILY, FONT_SIZE_PT_RANGE,
+};
 
+use crate::fontconfig_xml;
 use crate::fonts::FontScale;
+use crate::theme_sync;
+use crate::xwayland_dpi;
 
 /// Monospace family paired with the unified system font size.
-pub const DEFAULT_MONO_FAMILY: &str = "DejaVu Sans Mono";
+pub const DEFAULT_MONO_FAMILY: &str = DEFAULT_MONO_FONT_FAMILY;
 /// Monospace CJK fallback paired in `foot.ini`.
 pub const DEFAULT_MONO_CJK_FALLBACK: &str = "Noto Sans Mono CJK SC";
+/// Unified system cursor theme synchronized across Wayfire, GTK, Qt, portals, and XWayland.
+pub const DEFAULT_CURSOR_THEME: &str = "Adwaita";
+/// Unified logical cursor size (24px logical -> 36px physical at 1.5x HiDPI).
+pub const DEFAULT_CURSOR_SIZE: u32 = 24;
 
 /// How aggressively [`sync_desktop_fonts`] touches external desktop state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -96,15 +106,26 @@ pub fn sync_desktop_fonts(cfg: &AppearanceConfig) -> SyncReport {
 /// When `live_daemons` is `true`, also updates `gsettings`, `xrdb`, `xsettingsd`, and `fcitx5`.
 pub fn sync_all_in(cfg: &AppearanceConfig, config_home: &Path, live_daemons: bool) -> SyncReport {
     let mut report = SyncReport::default();
-    let family = sanitize_family(&cfg.font_family);
+    let family = sanitize_family_or(&cfg.font_family, DEFAULT_FONT_FAMILY);
+    let cjk_family = sanitize_family_or(&cfg.font_cjk_family, DEFAULT_CJK_FONT_FAMILY);
+    let mono_family = sanitize_family_or(&cfg.font_mono_family, DEFAULT_MONO_FONT_FAMILY);
     let (lo, hi) = FONT_SIZE_PT_RANGE;
     let pt = cfg.font_size_pt.clamp(lo, hi);
     let scale = FontScale::from_pt(pt);
     let dark = !matches!(cfg.theme, ThemePreference::Light);
+    let gtk_theme = theme_sync::gtk_theme_name(dark);
     let icon_theme = effective_icon_theme(&cfg.icon_theme, dark);
     let font_spec = format!("{family} {pt}");
-    let mono_spec = format!("{DEFAULT_MONO_FAMILY} {pt}");
+    let mono_spec = format!("{mono_family} {pt}");
     let dark_int = if dark { "1" } else { "0" };
+    let cursor_size_str = DEFAULT_CURSOR_SIZE.to_string();
+
+    // 0. Fontconfig user profile (binds UI, CJK fallback, monospace, and M0 Title).
+    let fc_path = config_home.join("fontconfig/conf.d/64-m0-macos-cjk.conf");
+    let fc_xml = fontconfig_xml::build_fontconfig_xml(&family, &cjk_family, &mono_family);
+    if write_if_changed(&fc_path, &fc_xml) {
+        report.files_updated += 1;
+    }
 
     // 1. GTK3 & GTK4 settings.ini (also inherited by Qt5/Qt6 via QT_QPA_PLATFORMTHEME=gtk3).
     for sub in ["gtk-3.0/settings.ini", "gtk-4.0/settings.ini"] {
@@ -114,9 +135,12 @@ pub fn sync_all_in(cfg: &AppearanceConfig, config_home: &Path, live_daemons: boo
             &existing,
             "Settings",
             &[
+                ("gtk-theme-name", gtk_theme.to_string()),
                 ("gtk-font-name", font_spec.clone()),
                 ("gtk-icon-theme-name", icon_theme.clone()),
                 ("gtk-application-prefer-dark-theme", dark_int.to_string()),
+                ("gtk-cursor-theme-name", DEFAULT_CURSOR_THEME.to_string()),
+                ("gtk-cursor-theme-size", cursor_size_str.clone()),
             ],
             false,
         );
@@ -125,49 +149,131 @@ pub fn sync_all_in(cfg: &AppearanceConfig, config_home: &Path, live_daemons: boo
         }
     }
 
+    // 1b. Dynamic frosted-glass opacity/tint CSS blocks for GTK3 and GTK4/libadwaita.
+    let gtk3_css = config_home.join("gtk-3.0/gtk.css");
+    let gtk3_existing = fs::read_to_string(&gtk3_css).unwrap_or_default();
+    let gtk3_updated =
+        theme_sync::splice_managed_css(&gtk3_existing, &theme_sync::build_gtk3_glass_block(cfg));
+    if write_if_changed(&gtk3_css, &gtk3_updated) {
+        report.files_updated += 1;
+    }
+
+    let gtk4_css = config_home.join("gtk-4.0/gtk.css");
+    let gtk4_existing = fs::read_to_string(&gtk4_css).unwrap_or_default();
+    let gtk4_updated =
+        theme_sync::splice_managed_css(&gtk4_existing, &theme_sync::build_gtk4_glass_block(cfg));
+    if write_if_changed(&gtk4_css, &gtk4_updated) {
+        report.files_updated += 1;
+    }
+
     // 2. Wayfire window decoration titlebars (only when wayfire.ini exists under config_home).
-    // Wayfire's simple decorator takes a font family name and derives glyph height from title_height.
+    // Supports our self-contained `[m0-decor]` frosted-glass plugin (preferred) as well as
+    // stock `[decoration]` fallback.
     let wf_path = config_home.join("wayfire.ini");
+    let mut wf_content_for_dpi: Option<String> = None;
     if wf_path.is_file() {
         if let Ok(existing) = fs::read_to_string(&wf_path) {
-            let title_h = (scale.body_px * 150 / 100).clamp(24, 44);
-            let updated = update_ini_section(
-                &existing,
-                "decoration",
+            let wf_alpha_rule = theme_sync::wayfire_glass_alpha_rule(cfg);
+            let step1 = if existing.contains("[m0-decor]") {
+                let title_h = (scale.body_px * 190 / 100).clamp(28, 42);
+                let title_font_px = scale.small_px.clamp(11, 18);
+                update_ini_section(
+                    &existing,
+                    "m0-decor",
+                    &[
+                        ("title_height", title_h.to_string()),
+                        ("font_size", title_font_px.to_string()),
+                        ("dark", if dark { "true" } else { "false" }.to_string()),
+                        ("opacity", cfg.opacity.clamp(30, 100).to_string()),
+                        ("blur", if cfg.blur { "true" } else { "false" }.to_string()),
+                        ("icon_theme", icon_theme.clone()),
+                    ],
+                    true,
+                )
+            } else {
+                let wf_font = wayfire_decoration_font(&family);
+                let title_h = if wf_font == "M0 Title" {
+                    (scale.body_px * 175 / 100).clamp(24, 44)
+                } else {
+                    (scale.body_px * 150 / 100).clamp(24, 44)
+                };
+                let (wf_active, wf_inactive) = theme_sync::wayfire_decoration_colors(cfg);
+                update_ini_section(
+                    &existing,
+                    "decoration",
+                    &[
+                        ("font", wf_font),
+                        ("title_height", title_h.to_string()),
+                        ("active_color", wf_active),
+                        ("inactive_color", wf_inactive),
+                    ],
+                    true,
+                )
+            };
+            let step2 = update_ini_section(
+                &step1,
+                "input",
                 &[
-                    ("font", family.clone()),
-                    ("title_height", title_h.to_string()),
+                    ("cursor_theme", DEFAULT_CURSOR_THEME.to_string()),
+                    ("cursor_size", cursor_size_str.clone()),
                 ],
+                true,
+            );
+            let updated = update_ini_section(
+                &step2,
+                "window-rules",
+                &[("rule_glass_alpha", wf_alpha_rule)],
                 true,
             );
             if write_if_changed(&wf_path, &updated) {
                 report.files_updated += 1;
             }
+            wf_content_for_dpi = Some(updated);
         }
     }
 
-    // 3. foot Wayland terminal (only when foot.ini exists under config_home).
+    // 3. foot Wayland terminal (font + frosted-glass opacity & theme colors).
     let foot_path = config_home.join("foot/foot.ini");
     if foot_path.is_file() {
         if let Ok(existing) = fs::read_to_string(&foot_path) {
-            let foot_font =
-                format!("{DEFAULT_MONO_FAMILY}:size={pt},{DEFAULT_MONO_CJK_FALLBACK}:size={pt}");
-            let updated = update_ini_section(&existing, "main", &[("font", foot_font)], false);
+            let foot_font = if mono_family.eq_ignore_ascii_case(DEFAULT_MONO_CJK_FALLBACK) {
+                format!("{mono_family}:size={pt}")
+            } else {
+                format!("{mono_family}:size={pt},{DEFAULT_MONO_CJK_FALLBACK}:size={pt}")
+            };
+            let (foot_alpha, foot_bg, foot_fg) = theme_sync::foot_glass_colors(cfg);
+            let step1 = update_ini_section(&existing, "main", &[("font", foot_font)], false);
+            let updated = update_ini_section(
+                &step1,
+                "colors",
+                &[
+                    ("alpha", foot_alpha),
+                    ("background", foot_bg.to_string()),
+                    ("foreground", foot_fg.to_string()),
+                ],
+                false,
+            );
             if write_if_changed(&foot_path, &updated) {
                 report.files_updated += 1;
             }
         }
     }
 
-    // 4. xsettingsd for XWayland / X11 apps (96 logical DPI * 1024 = 98304).
+    // 4. xsettingsd for XWayland / X11 apps (96 DPI on legacy XWayland, or
+    // round(96 * output_scale) e.g. 144 DPI = 147456 under Wayfire 0.11+ force_xwayland_scaling).
+    let xft_dpi = xwayland_dpi::resolve_xwayland_dpi_from_env(wf_content_for_dpi.as_deref());
+    let xsettings_dpi = xwayland_dpi::xsettings_dpi_units(xft_dpi);
     let xsd_path = config_home.join("xsettingsd/xsettingsd.conf");
     let xsd_content = format!(
-        "# Managed by m0-shell unified font sync\n\
+        "# Managed by m0-shell unified system glass theme & font sync\n\
+         Net/ThemeName \"{gtk_theme}\"\n\
+         Net/IconThemeName \"{icon_theme}\"\n\
          Gtk/FontName \"{font_spec}\"\n\
          Gtk/MonospaceFontName \"{mono_spec}\"\n\
          Gtk/ApplicationPreferDarkTheme {dark_int}\n\
-         Net/IconThemeName \"{icon_theme}\"\n\
-         Xft/DPI 98304\n\
+         Gtk/CursorThemeName \"{DEFAULT_CURSOR_THEME}\"\n\
+         Gtk/CursorThemeSize {DEFAULT_CURSOR_SIZE}\n\
+         Xft/DPI {xsettings_dpi}\n\
          Xft/Antialias 1\n\
          Xft/Hinting 1\n\
          Xft/HintStyle \"hintslight\"\n\
@@ -188,11 +294,13 @@ pub fn sync_all_in(cfg: &AppearanceConfig, config_home: &Path, live_daemons: boo
         }
     }
 
-    // 6. terminator-rust logical pixel font_size (12pt -> 16.0, preserving all other JSON keys).
+    // 6. terminator-rust font_size + frosted-glass opacity (preserving all other JSON keys).
     let term_path = config_home.join("terminator-rust/state.json");
     if term_path.is_file() {
         if let Ok(existing) = fs::read_to_string(&term_path) {
-            let updated = update_terminator_rust_state(&existing, scale.body_px);
+            let alpha_str = format!("{:.2}", theme_sync::effective_alpha(cfg));
+            let step1 = update_terminator_rust_state(&existing, scale.body_px);
+            let updated = theme_sync::replace_json_number(&step1, "opacity", &alpha_str);
             if write_if_changed(&term_path, &updated) {
                 report.files_updated += 1;
             }
@@ -201,11 +309,14 @@ pub fn sync_all_in(cfg: &AppearanceConfig, config_home: &Path, live_daemons: boo
 
     if live_daemons {
         let color_scheme = if dark { "prefer-dark" } else { "prefer-light" };
-        let gsettings_ops: [(&str, &str); 6] = [
+        let gsettings_ops: [(&str, &str); 9] = [
+            ("gtk-theme", gtk_theme),
             ("font-name", &font_spec),
             ("document-font-name", &font_spec),
             ("monospace-font-name", &mono_spec),
             ("icon-theme", &icon_theme),
+            ("cursor-theme", DEFAULT_CURSOR_THEME),
+            ("cursor-size", &cursor_size_str),
             ("text-scaling-factor", "1.0"),
             ("color-scheme", color_scheme),
         ];
@@ -224,11 +335,26 @@ pub fn sync_all_in(cfg: &AppearanceConfig, config_home: &Path, live_daemons: boo
         if run_quiet("pkill", &["-HUP", "-x", "xsettingsd"]) {
             report.daemons_notified += 1;
         }
-        if run_quiet("fcitx5-remote", &["-r"]) {
+        let has_display = std::env::var("WAYLAND_DISPLAY")
+            .ok()
+            .is_some_and(|v| !v.is_empty())
+            || std::env::var("DISPLAY")
+                .ok()
+                .is_some_and(|v| !v.is_empty());
+        // Never D-Bus-activate fcitx5 before a display exists (doing so would
+        // prematurely trigger xdg-desktop-portal-gtk without DISPLAY and cause
+        // 25s portal timeouts for early GTK apps).
+        if has_display
+            && run_quiet("pgrep", &["-x", "fcitx5"])
+            && run_quiet("fcitx5-remote", &["-r"])
+        {
             report.daemons_notified += 1;
         }
+        let xrdb_payload = format!(
+            "Xft.dpi: {xft_dpi}\nXcursor.theme: {DEFAULT_CURSOR_THEME}\nXcursor.size: {DEFAULT_CURSOR_SIZE}\n"
+        );
         if std::env::var("DISPLAY").ok().is_some_and(|d| !d.is_empty())
-            && pipe_to_cmd("xrdb", &["-merge"], "Xft.dpi: 96\n")
+            && pipe_to_cmd("xrdb", &["-merge"], &xrdb_payload)
         {
             report.daemons_notified += 1;
         }
@@ -254,14 +380,25 @@ fn effective_icon_theme(raw: &str, dark: bool) -> String {
     }
 }
 
-fn sanitize_family(raw: &str) -> String {
+fn wayfire_decoration_font(family: &str) -> String {
+    if family.eq_ignore_ascii_case("Inter")
+        || family.eq_ignore_ascii_case("PingFang SC")
+        || family.eq_ignore_ascii_case("M0 Title")
+    {
+        "M0 Title".to_string()
+    } else {
+        family.to_string()
+    }
+}
+
+fn sanitize_family_or(raw: &str, fallback: &str) -> String {
     let cleaned: String = raw
         .trim()
         .chars()
         .filter(|c| !c.is_control() && *c != '"' && *c != '\'')
         .collect();
     if cleaned.is_empty() {
-        DEFAULT_FONT_FAMILY.to_string()
+        fallback.to_string()
     } else {
         cleaned
     }
@@ -373,34 +510,7 @@ pub fn update_fcitx5_classicui(existing: &str, family: &str, pt: u8) -> String {
 
 /// Losslessly update numeric `"font_size": <num>` fields inside `terminator-rust/state.json`.
 pub fn update_terminator_rust_state(existing: &str, logical_px: u32) -> String {
-    let needle = "\"font_size\"";
-    let mut out = String::with_capacity(existing.len() + 16);
-    let mut rest = existing;
-    while let Some(pos) = rest.find(needle) {
-        out.push_str(&rest[..pos + needle.len()]);
-        let after_key = &rest[pos + needle.len()..];
-        let Some(colon) = after_key.find(':') else {
-            rest = after_key;
-            break;
-        };
-        let ws_after = &after_key[colon + 1..];
-        let leading_ws_len = ws_after.len() - ws_after.trim_start().len();
-        let num_start = &ws_after[leading_ws_len..];
-        let num_len = num_start
-            .bytes()
-            .take_while(|b| b.is_ascii_digit() || *b == b'.')
-            .count();
-        if num_len == 0 {
-            out.push_str(&after_key[..colon + 1]);
-            rest = ws_after;
-            continue;
-        }
-        out.push_str(&after_key[..colon + 1 + leading_ws_len]);
-        out.push_str(&format!("{logical_px}.0"));
-        rest = &num_start[num_len..];
-    }
-    out.push_str(rest);
-    out
+    theme_sync::replace_json_number(existing, "font_size", &format!("{logical_px}.0"))
 }
 
 fn write_if_changed(path: &Path, content: &str) -> bool {
@@ -526,32 +636,62 @@ mod tests {
         fs::create_dir_all(home.join("terminator-rust")).unwrap();
         fs::write(
             home.join("terminator-rust/state.json"),
-            "{\"settings\":{\"font_size\":14.0},\"font_size\":14.0}",
+            "{\"settings\":{\"opacity\":1.0,\"font_size\":14.0},\"font_size\":14.0}",
         )
         .unwrap();
 
         let cfg = AppearanceConfig {
             theme: ThemePreference::Dark,
             font_family: "Noto Sans".into(),
+            font_cjk_family: "Noto Serif CJK SC".into(),
+            font_mono_family: "Maple Mono Normal NF CN".into(),
             font_size_pt: 12,
+            opacity: 78,
+            blur: true,
             ..AppearanceConfig::default()
         };
         let rep = sync_all_in(&cfg, &home, false);
-        assert_eq!(rep.files_updated, 7);
+        assert_eq!(rep.files_updated, 10);
+
+        let fc = fs::read_to_string(home.join("fontconfig/conf.d/64-m0-macos-cjk.conf")).unwrap();
+        assert!(fc.contains("<family>Noto Sans</family>"));
+        assert!(fc.contains("<family>Noto Serif CJK SC</family>"));
+        assert!(fc.contains("<family>Maple Mono Normal NF CN</family>"));
 
         let gtk3 = fs::read_to_string(home.join("gtk-3.0/settings.ini")).unwrap();
+        assert!(gtk3.contains("gtk-theme-name=M0-Glass-Dark"));
         assert!(gtk3.contains("gtk-font-name=Noto Sans 12"));
         assert!(gtk3.contains("gtk-application-prefer-dark-theme=1"));
+        assert!(gtk3.contains("gtk-cursor-theme-name=Adwaita"));
+        assert!(gtk3.contains("gtk-cursor-theme-size=24"));
+
+        let gtk4 = fs::read_to_string(home.join("gtk-4.0/settings.ini")).unwrap();
+        assert!(gtk4.contains("gtk-cursor-theme-name=Adwaita"));
+        assert!(gtk4.contains("gtk-cursor-theme-size=24"));
+
+        let gtk3_css = fs::read_to_string(home.join("gtk-3.0/gtk.css")).unwrap();
+        assert!(gtk3_css.contains("rgba(18, 23, 34, 0.78)"));
+        let gtk4_css = fs::read_to_string(home.join("gtk-4.0/gtk.css")).unwrap();
+        assert!(gtk4_css.contains("window_bg_color rgba(18, 23, 34, 0.78)"));
 
         let wf = fs::read_to_string(home.join("wayfire.ini")).unwrap();
         assert!(wf.contains("font = Noto Sans\n"));
         assert!(wf.contains("title_height = 24"));
+        assert!(wf.contains("active_color = \\#141926"));
+        assert!(wf.contains("cursor_theme = Adwaita\n"));
+        assert!(wf.contains("cursor_size = 24\n"));
+        assert!(wf.contains("rule_glass_alpha = on created if type is \"toplevel\""));
 
         let foot = fs::read_to_string(home.join("foot/foot.ini")).unwrap();
-        assert!(foot.contains("font=DejaVu Sans Mono:size=12,Noto Sans Mono CJK SC:size=12"));
+        assert!(foot.contains("font=Maple Mono Normal NF CN:size=12,Noto Sans Mono CJK SC:size=12"));
+        assert!(foot.contains("alpha=0.78"));
 
         let xsd = fs::read_to_string(home.join("xsettingsd/xsettingsd.conf")).unwrap();
+        assert!(xsd.contains("Net/ThemeName \"M0-Glass-Dark\""));
         assert!(xsd.contains("Gtk/FontName \"Noto Sans 12\""));
+        assert!(xsd.contains("Gtk/MonospaceFontName \"Maple Mono Normal NF CN 12\""));
+        assert!(xsd.contains("Gtk/CursorThemeName \"Adwaita\""));
+        assert!(xsd.contains("Gtk/CursorThemeSize 24"));
         assert!(xsd.contains("Xft/DPI 98304"));
 
         let fcitx = fs::read_to_string(home.join("fcitx5/conf/classicui.conf")).unwrap();
@@ -561,10 +701,37 @@ mod tests {
 
         let term = fs::read_to_string(home.join("terminator-rust/state.json")).unwrap();
         assert_eq!(term.matches("\"font_size\":16.0").count(), 2);
+        assert!(term.contains("\"opacity\":0.78"));
 
         // Idempotent second run writes nothing.
         let rep2 = sync_all_in(&cfg, &home, false);
         assert_eq!(rep2.files_updated, 0);
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn sync_all_in_updates_m0_decor_section_for_light_and_dark() {
+        let home = temp_home("m0decor");
+        fs::write(
+            home.join("wayfire.ini"),
+            "[m0-decor]\ntitle_height = 28\ndark = true\nopacity = 78\nicon_theme = Papirus-Dark\n",
+        )
+        .unwrap();
+        let cfg = AppearanceConfig {
+            theme: ThemePreference::Light,
+            font_family: "Inter".into(),
+            font_size_pt: 11,
+            icon_theme: "Papirus-Dark".into(),
+            opacity: 82,
+            blur: true,
+            ..AppearanceConfig::default()
+        };
+        let _ = sync_all_in(&cfg, &home, false);
+        let wf = fs::read_to_string(home.join("wayfire.ini")).unwrap();
+        assert!(wf.contains("dark = false\n"));
+        assert!(wf.contains("opacity = 82\n"));
+        assert!(wf.contains("icon_theme = Papirus-Light\n"));
+        assert!(wf.contains("title_height = 28\n"));
         let _ = fs::remove_dir_all(&home);
     }
 }

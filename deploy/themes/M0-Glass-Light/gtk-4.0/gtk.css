@@ -1,0 +1,35 @@
+/* M0-Glass-Light — System-Wide Frosted-Glass GTK 4 / libadwaita Theme */
+
+@define-color window_bg_color rgba(244, 247, 253, 0.78);
+@define-color window_fg_color #141a26;
+@define-color view_bg_color rgba(250, 252, 255, 0.68);
+@define-color view_fg_color #141a26;
+@define-color headerbar_bg_color rgba(236, 241, 250, 0.72);
+@define-color headerbar_fg_color #141a26;
+@define-color headerbar_backdrop_color rgba(236, 241, 250, 0.60);
+@define-color sidebar_bg_color rgba(232, 238, 249, 0.72);
+@define-color sidebar_fg_color #141a26;
+@define-color popover_bg_color rgba(246, 249, 255, 0.92);
+@define-color popover_fg_color #141a26;
+@define-color card_bg_color rgba(255, 255, 255, 0.76);
+@define-color card_fg_color #141a26;
+@define-color accent_bg_color #296ce0;
+@define-color accent_color #1e59c4;
+
+window.background,
+dialog.background {
+    background-color: @window_bg_color;
+    color: @window_fg_color;
+}
+
+headerbar {
+    background-color: @headerbar_bg_color;
+    box-shadow: none;
+    border-bottom: 1px solid rgba(15, 25, 45, 0.10);
+}
+
+popover > contents {
+    background-color: @popover_bg_color;
+    border: 1px solid rgba(15, 25, 45, 0.12);
+    border-radius: 12px;
+}

@@ -20,5 +20,7 @@ echo "   退出本次体验     : Ctrl + Alt + Backspace (或右上角电源菜�
 exec dbus-run-session -- env \
     -u DISPLAY \
     -u WAYLAND_DISPLAY \
+    M0_ISOLATED_DBUS="1" \
     M0_FONT_SYNC="files-only" \
+    COPYQ_SESSION="m0-tty" \
     /usr/local/bin/m0-glass-session

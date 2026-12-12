@@ -73,6 +73,16 @@ fn migrate_v2_to_v3(table: &mut toml::Table) -> Result<(), String> {
             .entry("font_family".to_string())
             .or_insert(toml::Value::String(crate::DEFAULT_FONT_FAMILY.to_string()));
         appearance
+            .entry("font_cjk_family".to_string())
+            .or_insert(toml::Value::String(
+                crate::DEFAULT_CJK_FONT_FAMILY.to_string(),
+            ));
+        appearance
+            .entry("font_mono_family".to_string())
+            .or_insert(toml::Value::String(
+                crate::DEFAULT_MONO_FONT_FAMILY.to_string(),
+            ));
+        appearance
             .entry("font_size_pt".to_string())
             .or_insert(toml::Value::Integer(i64::from(crate::DEFAULT_FONT_SIZE_PT)));
     }
@@ -176,6 +186,14 @@ mod step_tests {
         assert_eq!(
             appearance.get("font_family"),
             Some(&toml::Value::String(crate::DEFAULT_FONT_FAMILY.into()))
+        );
+        assert_eq!(
+            appearance.get("font_cjk_family"),
+            Some(&toml::Value::String(crate::DEFAULT_CJK_FONT_FAMILY.into()))
+        );
+        assert_eq!(
+            appearance.get("font_mono_family"),
+            Some(&toml::Value::String(crate::DEFAULT_MONO_FONT_FAMILY.into()))
         );
         assert_eq!(
             appearance.get("font_size_pt"),

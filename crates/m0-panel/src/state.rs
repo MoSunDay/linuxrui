@@ -8,6 +8,7 @@ use smithay_client_toolkit::compositor::{CompositorHandler, CompositorState};
 use smithay_client_toolkit::output::{OutputHandler, OutputState};
 use smithay_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
 use smithay_client_toolkit::seat::pointer::{PointerEvent, PointerEventKind, PointerHandler};
+use smithay_client_toolkit::seat::touch::TouchHandler;
 use smithay_client_toolkit::seat::{Capability, SeatHandler, SeatState};
 use smithay_client_toolkit::shell::wlr_layer::{
     Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface,
@@ -17,10 +18,12 @@ use smithay_client_toolkit::shm::raw::RawPool;
 use smithay_client_toolkit::shm::{Shm, ShmHandler};
 use smithay_client_toolkit::{
     delegate_compositor, delegate_layer, delegate_output, delegate_pointer, delegate_registry,
-    delegate_seat, delegate_shm, registry_handlers,
+    delegate_seat, delegate_shm, delegate_touch, registry_handlers,
 };
 use wayland_client::globals::GlobalList;
-use wayland_client::protocol::{wl_buffer, wl_output, wl_pointer, wl_seat, wl_surface};
+use wayland_client::protocol::{
+    wl_buffer, wl_output, wl_pointer, wl_seat, wl_surface, wl_touch,
+};
 use wayland_client::{Connection, QueueHandle};
 
 use crate::tasklist::TasklistState;
@@ -71,7 +74,8 @@ pub struct PanelState {
     pub seat_state: SeatState,
     pub seat: Option<wl_seat::WlSeat>,
     pub pointer: Option<wl_pointer::WlPointer>,
-    /// T4.4: pointer samples drained by the main loop.
+    pub touch: Option<wl_touch::WlTouch>,
+    /// T4.4: pointer/touch samples drained by the main loop.
     pub pointer_log: Vec<PointerSample>,
     /// T4.4: menu popup surface, when a menu is open.
     pub popup: Option<crate::popup::PopupSurface>,
@@ -79,6 +83,11 @@ pub struct PanelState {
     pub notify_popup: Option<crate::popup::PopupSurface>,
     /// Session / power dropdown popup surface.
     pub power_popup: Option<crate::popup::PopupSurface>,
+    /// Interactive popover surface (calendar / notification center / brightness).
+    pub popover_popup: Option<crate::popup::PopupSurface>,
+    /// Invisible full-screen click-catcher mapped while any interactive popup is open.
+    pub backdrop: Option<crate::backdrop::BackdropSurface>,
+    pub viewporter: Option<wayland_protocols::wp::viewporter::client::wp_viewporter::WpViewporter>,
     /// T4.4: the layer-shell global the popup is created from.
     pub shell: LayerShell,
     /// Optional client-requested Wayland backdrop blur (ext-background-effect / KWin).
@@ -97,6 +106,10 @@ pub enum PointerTarget {
     Notify,
     /// The session / power dropdown popup.
     Power,
+    /// Interactive popover (calendar / notification center / brightness).
+    Popover,
+    /// Invisible click-catcher over desktop & windows below the bar.
+    Backdrop,
     Other,
 }
 
@@ -161,6 +174,7 @@ impl PanelState {
             LayerShell::bind(globals, qh).map_err(|e| format!("layer-shell unavailable: {e}"))?;
         let seat_state = SeatState::new(globals, qh);
         let blur = BlurManager::bind(globals, qh);
+        let viewporter = crate::backdrop::bind_viewporter(globals, qh);
         let initial_seat = seat_state.seats().next();
 
         let surface = compositor.create_surface(qh);
@@ -199,10 +213,14 @@ impl PanelState {
             seat_state,
             seat: initial_seat,
             pointer: None,
+            touch: None,
             pointer_log: Vec::new(),
             popup: None,
             notify_popup: None,
             power_popup: None,
+            popover_popup: None,
+            backdrop: None,
+            viewporter,
             shell: layer_shell,
             blur,
             bar_blur: None,
@@ -272,6 +290,16 @@ impl LayerShellHandler for PanelState {
                     p.closed = true;
                 }
             }
+            if let Some(p) = self.popover_popup.as_mut() {
+                if layer == &p.layer {
+                    p.closed = true;
+                }
+            }
+            if let Some(b) = self.backdrop.as_mut() {
+                if layer == &b.layer {
+                    b.closed = true;
+                }
+            }
             return;
         }
         self.closed = true;
@@ -315,6 +343,26 @@ impl LayerShellHandler for PanelState {
                         if w > 0 && h > 0 {
                             p.pending_size = Some((w, h));
                         }
+                        routed = true;
+                    }
+                }
+            }
+            if !routed {
+                if let Some(p) = self.popover_popup.as_mut() {
+                    if layer == &p.layer {
+                        let (w, h) = configure.new_size;
+                        if w > 0 && h > 0 {
+                            p.pending_size = Some((w, h));
+                        }
+                        routed = true;
+                    }
+                }
+            }
+            if !routed {
+                if let Some(b) = self.backdrop.as_mut() {
+                    if layer == &b.layer {
+                        let (w, h) = configure.new_size;
+                        b.on_configure(w, h);
                     }
                 }
             }
@@ -363,6 +411,14 @@ impl CompositorHandler for PanelState {
                 self.popup_scale_dirty = true;
             }
         } else if let Some(p) = self.power_popup.as_mut().filter(|p| p.surface == *surface) {
+            if p.set_scale(factor) {
+                self.popup_scale_dirty = true;
+            }
+        } else if let Some(p) = self
+            .popover_popup
+            .as_mut()
+            .filter(|p| p.surface == *surface)
+        {
             if p.set_scale(factor) {
                 self.popup_scale_dirty = true;
             }
@@ -501,6 +557,11 @@ impl SeatHandler for PanelState {
                 Err(e) => eprintln!("m0-panel: MENU_POINTER_FAILED reason={e}"),
             }
         }
+        if capability == Capability::Touch && self.touch.is_none() {
+            if let Ok(touch) = self.seat_state.get_touch(qh, &seat) {
+                self.touch = Some(touch);
+            }
+        }
     }
 
     fn remove_capability(
@@ -515,11 +576,127 @@ impl SeatHandler for PanelState {
                 pointer.release();
             }
         }
+        if capability == Capability::Touch {
+            if let Some(touch) = self.touch.take() {
+                touch.release();
+            }
+        }
     }
 
     fn remove_seat(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, _seat: wl_seat::WlSeat) {
         self.pointer = None;
+        self.touch = None;
     }
+}
+
+impl PanelState {
+    fn target_for_surface(&self, surface: &wl_surface::WlSurface) -> PointerTarget {
+        if *surface == self.surface {
+            PointerTarget::Bar
+        } else if self
+            .popup
+            .as_ref()
+            .is_some_and(|p| *surface == p.surface)
+        {
+            PointerTarget::Menu
+        } else if self
+            .notify_popup
+            .as_ref()
+            .is_some_and(|p| *surface == p.surface)
+        {
+            PointerTarget::Notify
+        } else if self
+            .power_popup
+            .as_ref()
+            .is_some_and(|p| *surface == p.surface)
+        {
+            PointerTarget::Power
+        } else if self
+            .popover_popup
+            .as_ref()
+            .is_some_and(|p| *surface == p.surface)
+        {
+            PointerTarget::Popover
+        } else if self
+            .backdrop
+            .as_ref()
+            .is_some_and(|b| *surface == b.surface)
+        {
+            PointerTarget::Backdrop
+        } else {
+            PointerTarget::Other
+        }
+    }
+}
+
+impl TouchHandler for PanelState {
+    fn down(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _touch: &wl_touch::WlTouch,
+        _serial: u32,
+        _time: u32,
+        surface: wl_surface::WlSurface,
+        _id: i32,
+        position: (f64, f64),
+    ) {
+        let target = self.target_for_surface(&surface);
+        // Linux BTN_LEFT (272) so touchscreen taps behave identically to left-clicks.
+        self.pointer_log.push(PointerSample {
+            target,
+            x: position.0,
+            y: position.1,
+            kind: SampleKind::Press,
+            button: 272,
+            scroll_y: 0.0,
+        });
+    }
+
+    fn up(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _touch: &wl_touch::WlTouch,
+        _serial: u32,
+        _time: u32,
+        _id: i32,
+    ) {
+    }
+
+    fn motion(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _touch: &wl_touch::WlTouch,
+        _time: u32,
+        _id: i32,
+        _position: (f64, f64),
+    ) {
+    }
+
+    fn shape(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _touch: &wl_touch::WlTouch,
+        _id: i32,
+        _major: f64,
+        _minor: f64,
+    ) {
+    }
+
+    fn orientation(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _touch: &wl_touch::WlTouch,
+        _id: i32,
+        _orientation: f64,
+    ) {
+    }
+
+    fn cancel(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, _touch: &wl_touch::WlTouch) {}
 }
 
 impl PointerHandler for PanelState {
@@ -531,29 +708,7 @@ impl PointerHandler for PanelState {
         events: &[PointerEvent],
     ) {
         for event in events {
-            let target = if event.surface == self.surface {
-                PointerTarget::Bar
-            } else if self
-                .popup
-                .as_ref()
-                .is_some_and(|p| event.surface == p.surface)
-            {
-                PointerTarget::Menu
-            } else if self
-                .notify_popup
-                .as_ref()
-                .is_some_and(|p| event.surface == p.surface)
-            {
-                PointerTarget::Notify
-            } else if self
-                .power_popup
-                .as_ref()
-                .is_some_and(|p| event.surface == p.surface)
-            {
-                PointerTarget::Power
-            } else {
-                PointerTarget::Other
-            };
+            let target = self.target_for_surface(&event.surface);
             let (kind, button, scroll_y) = match event.kind {
                 PointerEventKind::Enter { .. } => (SampleKind::Enter, 0, 0.0),
                 PointerEventKind::Leave { .. } => (SampleKind::Leave, 0, 0.0),
@@ -587,6 +742,7 @@ impl PointerHandler for PanelState {
 delegate_registry!(PanelState);
 delegate_seat!(PanelState);
 delegate_pointer!(PanelState);
+delegate_touch!(PanelState);
 delegate_compositor!(PanelState);
 delegate_output!(PanelState);
 delegate_shm!(PanelState);

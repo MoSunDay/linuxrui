@@ -1,25 +1,60 @@
-//! Panel housekeeping pass: drains workers, handles interactive bar/popup pointer
-//! events (launcher, clickable tasklist, tray menus, notifications, volume/network,
-//! session/power dropdown), and renders frosted-glass `Argb8888` frames.
+//! Panel housekeeping pass: drains workers, delegates pointer/touch events to
+//! `pointer_dispatch`, reconciles floating frosted-glass popups, and renders
+//! `Argb8888` frames.
 
 use std::time::{Duration, Instant};
 
 use glass_ui::sysinfo;
+use glass_ui::sysinfo_extra;
 
 use crate::apploop::PanelLoop;
-use crate::glass_render::{self, BarHit};
+use crate::glass_render;
 use crate::lifecycle;
-use crate::notifyd;
+use crate::pointer_dispatch;
+use crate::popover_worker::SysReply;
+use crate::popovers::{self, PopoverKind, PopoverView};
 use crate::popup;
 use crate::power_menu;
-use crate::state::{PointerTarget, SampleKind};
 
-/// Linux input event button codes (`linux/input-event-codes.h`).
-const BTN_LEFT: u32 = 272;
-const BTN_RIGHT: u32 = 273;
+/// Refresh lightweight sysfs/procfs status (CPU / MEM / NET) every 2 seconds.
+const SYS_POLL_INTERVAL: Duration = Duration::from_secs(2);
+/// Live refresh cadence while the System Monitor popover is open (real-time net speed).
+const SYS_DETAIL_LIVE_INTERVAL: Duration = Duration::from_secs(1);
 
-/// Refresh sysfs/audio status at most every 5 seconds while active.
-const SYS_POLL_INTERVAL: Duration = Duration::from_secs(5);
+fn monotonic_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+fn sample_bar_net_pct(state: &mut PanelLoop) -> u8 {
+    let cur = sysinfo_extra::read_net_snapshot(monotonic_ms());
+    let rate = sysinfo_extra::compute_net_rate(
+        state.net_prev.as_ref(),
+        &cur,
+        &state.net_selected_iface,
+    );
+    state.net_prev = Some(cur);
+    rate.bar_pct
+}
+
+pub(crate) fn refresh_sys_detail(state: &mut PanelLoop) {
+    let cpu = state.sys.load.map(|l| l.cpu_pct).unwrap_or(0);
+    state.sys_detail = sysinfo_extra::read_sys_load_detail(
+        cpu,
+        6,
+        &mut state.net_prev,
+        monotonic_ms(),
+        &state.net_selected_iface,
+    );
+    if let Some(load) = state.sys.load.as_mut() {
+        load.net_pct = state.sys_detail.net_bar_pct;
+    }
+    state.last_sys_detail_poll = Instant::now();
+    state.panel.dirty = true;
+    state.popover_dirty = true;
+}
 
 /// Drain worker state, reconcile popups, paint what is due, feed the
 /// lifecycle layer. Returns `Err` on a lost session bus (terminal).
@@ -33,6 +68,13 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
     if state.sni.take_dirty() {
         state.panel.dirty = true;
     }
+    if let Some((anchor, chip_x)) = state.sni.take_fallback_menu() {
+        state.menu.begin_open();
+        state
+            .menu_handle
+            .request_fetch(state.menu.generation(), anchor.clone());
+        state.pending = Some((anchor, chip_x));
+    }
     for line in state.menu_handle.drain_log() {
         eprintln!("m0-panel: {line}");
     }
@@ -40,18 +82,111 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
         eprintln!("m0-panel: {line}");
     }
 
-    // Periodic lightweight sysfs check (network + battery; never wakes on its own).
+    // Drain async audio / Wi-Fi worker replies.
+    for reply in state.sys_worker.drain_replies() {
+        match reply {
+            SysReply::Audio { volume, sinks } => {
+                if volume != state.sys.volume {
+                    state.sys.volume = volume;
+                    state.panel.dirty = true;
+                }
+                state.audio_sinks = sinks;
+                if matches!(state.popover, Some(PopoverKind::Volume)) {
+                    state.popover_dirty = true;
+                }
+            }
+            SysReply::Brightness(br) => {
+                if br != state.sys.brightness {
+                    state.sys.brightness = br;
+                    state.panel.dirty = true;
+                }
+                if matches!(state.popover, Some(PopoverKind::Brightness)) {
+                    state.popover_dirty = true;
+                }
+            }
+            SysReply::Network(detail) => {
+                if detail.status != state.sys.net {
+                    state.sys.net = detail.status.clone();
+                    state.panel.dirty = true;
+                }
+                state.net_detail = detail;
+                if matches!(state.popover, Some(PopoverKind::Network)) {
+                    state.popover_dirty = true;
+                }
+            }
+        }
+    }
+
+    // SIGUSR1 (Ctrl+Shift+Esc shortcut) toggles native System Monitor popover.
+    if crate::take_sysload_signal() {
+        state.menu.close();
+        close_power_menu(state);
+        if matches!(state.popover, Some(PopoverKind::SysLoad)) {
+            close_popover(state);
+        } else {
+            refresh_sys_detail(state);
+            open_popover(state, PopoverKind::SysLoad);
+        }
+    }
+
+    // SIGUSR2 (Ctrl+Alt+Del shortcut) toggles the Session / Power menu.
+    if crate::take_power_signal() {
+        state.menu.close();
+        close_popover(state);
+        if state.power_open {
+            close_power_menu(state);
+        } else {
+            open_power_menu(state);
+        }
+    }
+
+    // Periodic lightweight sysfs/procfs check (CPU / MEM / NET on selected NIC).
     if state.last_sys_poll.elapsed() >= SYS_POLL_INTERVAL {
+        let sysload_open = matches!(state.popover, Some(PopoverKind::SysLoad));
+        let net_pct = if sysload_open {
+            state.sys.load.map(|l| l.net_pct).unwrap_or(0)
+        } else {
+            sample_bar_net_pct(state)
+        };
+        let mut load = sysinfo::sample_sys_load(&mut state.cpu_prev);
+        if let Some(l) = load.as_mut() {
+            l.net_pct = net_pct;
+        }
         let next_sys = sysinfo::SysStatus {
             net: sysinfo::read_network(),
             battery: sysinfo::read_battery(),
             volume: state.sys.volume,
+            load,
+            brightness: sysinfo::read_brightness(),
         };
         if next_sys != state.sys {
+            let brightness_changed = next_sys.brightness != state.sys.brightness;
             state.sys = next_sys;
             state.panel.dirty = true;
+            if brightness_changed && matches!(state.popover, Some(PopoverKind::Brightness)) {
+                state.popover_dirty = true;
+            }
         }
         state.last_sys_poll = Instant::now();
+    }
+
+    // Live 1Hz CPU + RAM + Network throughput updates while System Monitor popover is open.
+    if matches!(state.popover, Some(PopoverKind::SysLoad))
+        && state.last_sys_detail_poll.elapsed() >= SYS_DETAIL_LIVE_INTERVAL
+    {
+        state.sys.load = sysinfo::sample_sys_load(&mut state.cpu_prev);
+        refresh_sys_detail(state);
+        state.panel.dirty = true;
+    }
+
+    // Keep Notification Bell badge / DND icon in sync with notifyd state.
+    let badge_key = (state.notifyd.unread(), state.notifyd.dnd());
+    if badge_key != state.notify_badge_key {
+        state.notify_badge_key = badge_key;
+        state.panel.dirty = true;
+        if matches!(state.popover, Some(PopoverKind::NotifyCenter)) {
+            state.popover_dirty = true;
+        }
     }
 
     // Reconcile DBusMenu fetch replies.
@@ -64,6 +199,7 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
                 if let Some((anchor, chip_x)) = state.pending.take() {
                     if state.menu.open_menu(gen, anchor, items) {
                         close_power_menu(state);
+                        close_popover(state);
                         let size = glass_render::glass_menu_size(
                             &state.fonts,
                             state.runtime.font_scale,
@@ -76,7 +212,10 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
                             &state.panel.blur,
                             state.runtime.glass.blur,
                             &state.qh,
-                            popup::Placement::BelowChip { x: chip_x },
+                            popup::Placement::BelowChip {
+                                x: chip_x,
+                                bar_width: state.panel.size.0,
+                            },
                             state.runtime.bar_height,
                             state.runtime.popup_above,
                             size,
@@ -113,221 +252,78 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
         if state.panel.power_popup.is_some() {
             state.power_popup_dirty = true;
         }
+        if state.panel.popover_popup.is_some() {
+            state.popover_dirty = true;
+        }
     }
     let now = crate::unix_now();
 
-    // Pointer interaction across bar, tray menu, notification toast, and power menu.
-    let samples = state.panel.take_pointer();
-    if !samples.is_empty() {
-        let tray = state.sni.tray_entries();
-        let mut fetch: Option<(crate::menu_model::MenuAnchor, u32)> = None;
-        for s in &samples {
-            let x = s.x.max(0.0) as u32;
-            match s.target {
-                PointerTarget::Notify => match s.kind {
-                    SampleKind::Enter | SampleKind::Motion => {
-                        if let Some(v) = &state.notify_view {
-                            let hover = glass_render::glass_notify_action_at(
-                                &state.fonts,
-                                state.runtime.font_scale,
-                                v,
-                                s.y,
-                            );
-                            if hover != state.notify_hover {
-                                state.notify_hover = hover;
-                                state.notify_popup_dirty = true;
-                            }
-                        }
-                    }
-                    SampleKind::Leave => {
-                        if state.notify_hover.take().is_some() {
-                            state.notify_popup_dirty = true;
-                        }
-                    }
-                    SampleKind::Press => {
-                        state.menu.close();
-                        close_power_menu(state);
-                        if let Some(v) = &state.notify_view {
-                            match glass_render::glass_notify_action_at(
-                                &state.fonts,
-                                state.runtime.font_scale,
-                                v,
-                                s.y,
-                            )
-                            .and_then(|row| v.actions.get(row))
-                            {
-                                Some((key, _)) => {
-                                    state.notifyd.request(notifyd::UserAction::Invoke {
-                                        id: v.id,
-                                        key: key.clone(),
-                                    })
-                                }
-                                None => state
-                                    .notifyd
-                                    .request(notifyd::UserAction::Dismiss { id: v.id }),
-                            }
-                        }
-                    }
-                    _ => {}
-                },
-                PointerTarget::Menu => match s.kind {
-                    SampleKind::Enter | SampleKind::Motion => {
-                        if state.menu.is_open() {
-                            let before = state.menu.hover();
-                            let row = glass_render::glass_menu_row_at(
-                                s.y,
-                                state.menu.items().len(),
-                                state.runtime.font_scale,
-                            );
-                            state.menu.hover_at(row);
-                            if state.menu.hover() != before {
-                                state.popup_dirty = true;
-                            }
-                        }
-                    }
-                    SampleKind::Leave => {
-                        if state.menu.hover().is_some() {
-                            state.menu.hover_at(None);
-                            state.popup_dirty = true;
-                        }
-                    }
-                    SampleKind::Press if state.menu.is_open() => {
-                        if let Some(row) = glass_render::glass_menu_row_at(
-                            s.y,
-                            state.menu.items().len(),
-                            state.runtime.font_scale,
-                        ) {
-                            if let Some(id) = state.menu.click_row(row) {
-                                if let Some(anchor) = state.menu.anchor().cloned() {
-                                    state.menu_handle.request_activate(anchor, id);
-                                }
-                                state.menu.close();
-                            }
-                        }
-                    }
-                    _ => {}
-                },
-                PointerTarget::Power => match s.kind {
-                    SampleKind::Enter | SampleKind::Motion => {
-                        let hover = power_menu::row_at_for(s.y, state.runtime.font_scale);
-                        if hover != state.power_hover {
-                            state.power_hover = hover;
-                            state.power_popup_dirty = true;
-                        }
-                    }
-                    SampleKind::Leave => {
-                        if state.power_hover.take().is_some() {
-                            state.power_popup_dirty = true;
-                        }
-                    }
-                    SampleKind::Press => {
-                        if let Some(row) = power_menu::row_at_for(s.y, state.runtime.font_scale) {
-                            if let Some(item) = power_menu::POWER_ITEMS.get(row) {
-                                close_power_menu(state);
-                                power_menu::execute(item.action);
-                            }
-                        } else {
-                            close_power_menu(state);
-                        }
-                    }
-                    _ => {}
-                },
-                PointerTarget::Bar => match s.kind {
-                    SampleKind::Enter | SampleKind::Motion => {
-                        if state.bar_hover_x != Some(x) {
-                            state.bar_hover_x = Some(x);
-                            state.panel.dirty = true;
-                        }
-                    }
-                    SampleKind::Leave => {
-                        if state.bar_hover_x.take().is_some() {
-                            state.panel.dirty = true;
-                        }
-                    }
-                    SampleKind::Scroll => {
-                        if let Some(zone) = hit_at(&state.bar_zones, x) {
-                            if zone.hit == BarHit::Volume {
-                                let delta = if s.scroll_y < 0.0 { 5 } else { -5 };
-                                sysinfo::adjust_volume(Some(delta));
-                                state.sys.volume = sysinfo::read_volume();
-                                state.panel.dirty = true;
-                            }
-                        }
-                    }
-                    SampleKind::Press => {
-                        let hit = hit_at(&state.bar_zones, x).map(|z| z.hit.clone());
-                        match hit {
-                            Some(BarHit::Launcher) => {
-                                state.menu.close();
-                                close_power_menu(state);
-                                power_menu::spawn_detached("m0-launcher", &["--toggle"]);
-                            }
-                            Some(BarHit::Task { id }) => {
-                                state.menu.close();
-                                close_power_menu(state);
-                                if let Some(seat) = state.panel.seat.as_ref() {
-                                    state.panel.tasklist.click_window(id, seat);
-                                    let _ = state.conn.flush();
-                                }
-                            }
-                            Some(BarHit::Tray { index, x: chip_x }) => {
-                                close_power_menu(state);
-                                match tray.get(index).and_then(|e| e.menu.clone()) {
-                                    Some(a)
-                                        if !state.menu.is_open()
-                                            || state.menu.anchor() != Some(&a) =>
-                                    {
-                                        state.menu.begin_open();
-                                        fetch = Some((a, chip_x));
-                                    }
-                                    Some(_) | None => state.menu.close(),
-                                }
-                            }
-                            Some(BarHit::Volume) => {
-                                state.menu.close();
-                                close_power_menu(state);
-                                if s.button == BTN_RIGHT {
-                                    sysinfo::adjust_volume(None);
-                                    state.sys.volume = sysinfo::read_volume();
-                                    state.panel.dirty = true;
-                                } else if s.button == 0 || s.button == BTN_LEFT {
-                                    power_menu::spawn_detached("pavucontrol", &[]);
-                                }
-                            }
-                            Some(BarHit::Network) => {
-                                state.menu.close();
-                                close_power_menu(state);
-                                power_menu::spawn_detached("nm-connection-editor", &[]);
-                            }
-                            Some(BarHit::Power) => {
-                                state.menu.close();
-                                if state.power_open {
-                                    close_power_menu(state);
-                                } else {
-                                    open_power_menu(state);
-                                }
-                            }
-                            None => {
-                                state.menu.close();
-                                close_power_menu(state);
-                            }
-                        }
-                    }
-                    _ => {}
-                },
-                PointerTarget::Other => {}
-            }
-        }
-        if let Some((a, x)) = fetch {
-            state
-                .menu_handle
-                .request_fetch(state.menu.generation(), a.clone());
-            state.pending = Some((a, x));
-        }
+    pointer_dispatch::handle_pointer_samples(state, now);
+    reconcile_notify_popup(state);
+    reconcile_power_popup(state);
+    reconcile_popover_popup(state, now);
+
+    // Lifecycle check.
+    if let Some(res) = step_lifecycle(state) {
+        return res;
     }
 
-    // Reconcile notification toast popup.
+    reconcile_menu_popup(state);
+    sync_backdrop(state);
+
+    // Panel bar repaint gate.
+    let clock =
+        glass_ui::time::format_panel_clock(now, state.runtime.hour12, &state.runtime.timezone);
+    let second_changed = clock != state.drawn_clock;
+    let buffer_free = crate::has_free_slot(&state.panel);
+    if crate::redraw_due(state.panel.dirty, second_changed, buffer_free) && state.panel.size.0 > 0 {
+        state.bar_zones = crate::draw_glass(state, &clock)?;
+        state.drawn_clock = clock;
+        state.panel.dirty = false;
+    }
+    Ok(())
+}
+
+fn step_lifecycle(state: &mut PanelLoop) -> Option<Result<(), String>> {
+    let busy = state.notifyd.busy();
+    let dt = state.lifecycle_now.elapsed();
+    state.lifecycle_now = Instant::now();
+    let mut events = vec![lifecycle::Event::Tick(dt)];
+    if busy != state.last_busy {
+        state.last_busy = busy;
+        events.push(if busy {
+            lifecycle::Event::WorkArrived
+        } else {
+            lifecycle::Event::WorkDrained
+        });
+    }
+    for ev in events {
+        let t = lifecycle::step(state.phase, ev);
+        for eff in &t.effects {
+            eprintln!("m0-panel: LIFECYCLE {}", lifecycle::effect_token(eff));
+        }
+        state.phase = t.phase;
+    }
+    if state.notifyd.take_bus_lost() {
+        let t = lifecycle::step(state.phase, lifecycle::Event::Disconnected);
+        for eff in &t.effects {
+            eprintln!("m0-panel: LIFECYCLE {}", lifecycle::effect_token(eff));
+        }
+        return Some(Err("session bus lost".to_string()));
+    }
+    if let lifecycle::Phase::Exited(reason) = state.phase {
+        eprintln!("m0-panel: LIFECYCLE exit={}", reason.token());
+        state.quit = Some(Ok(()));
+        return Some(Ok(()));
+    }
+    None
+}
+
+fn reconcile_notify_popup(state: &mut PanelLoop) {
     if state.notifyd.take_dirty() {
+        if matches!(state.popover, Some(PopoverKind::NotifyCenter)) {
+            state.popover_dirty = true;
+        }
         state.notify_view = if state.notifyd.serving() {
             state.notifyd.view()
         } else {
@@ -393,7 +389,6 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
         state.notify_popup_dirty = true;
     }
     if state.notify_popup_dirty {
-        // Recreate notification popup if a live font-size reload changed its desired size.
         if let Some(v) = &state.notify_view {
             let desired =
                 glass_render::glass_notify_size(&state.fonts, state.runtime.font_scale, v);
@@ -454,8 +449,9 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
             None => state.notify_popup_dirty = false,
         }
     }
+}
 
-    // Reconcile power menu popup.
+fn reconcile_power_popup(state: &mut PanelLoop) {
     if state.panel.power_popup.as_ref().is_some_and(|p| p.closed) {
         close_power_menu(state);
     }
@@ -493,41 +489,107 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
             None => state.power_popup_dirty = false,
         }
     }
+}
 
-    // Lifecycle check.
-    let busy = state.notifyd.busy();
-    let dt = state.lifecycle_now.elapsed();
-    state.lifecycle_now = Instant::now();
-    let mut events = vec![lifecycle::Event::Tick(dt)];
-    if busy != state.last_busy {
-        state.last_busy = busy;
-        events.push(if busy {
-            lifecycle::Event::WorkArrived
-        } else {
-            lifecycle::Event::WorkDrained
-        });
+fn reconcile_popover_popup(state: &mut PanelLoop, now: u64) {
+    if state.panel.popover_popup.as_ref().is_some_and(|p| p.closed) {
+        close_popover(state);
     }
-    for ev in events {
-        let t = lifecycle::step(state.phase, ev);
-        for eff in &t.effects {
-            eprintln!("m0-panel: LIFECYCLE {}", lifecycle::effect_token(eff));
+    if state
+        .panel
+        .popover_popup
+        .as_mut()
+        .is_some_and(|p| p.apply_pending())
+    {
+        state.popover_dirty = true;
+    }
+    if !state.popover_dirty {
+        return;
+    }
+    let Some(kind) = state.popover else {
+        state.popover_dirty = false;
+        return;
+    };
+    let history = if matches!(kind, PopoverKind::NotifyCenter) {
+        state.notifyd.history()
+    } else {
+        Vec::new()
+    };
+    let desired = popovers::popover_size(
+        kind,
+        state.runtime.font_scale,
+        history.len(),
+        &state.sys_detail,
+        state.audio_sinks.len(),
+        &state.net_detail,
+    );
+    if state
+        .panel
+        .popover_popup
+        .as_ref()
+        .is_some_and(|p| p.size != desired)
+    {
+        if let Some(p) = state.panel.popover_popup.take() {
+            p.destroy();
         }
-        state.phase = t.phase;
-    }
-    if state.notifyd.take_bus_lost() {
-        let t = lifecycle::step(state.phase, lifecycle::Event::Disconnected);
-        for eff in &t.effects {
-            eprintln!("m0-panel: LIFECYCLE {}", lifecycle::effect_token(eff));
+        if let Ok(p) = popup::PopupSurface::new(
+            &state.panel.compositor,
+            &state.panel.shell,
+            &state.panel.shm,
+            &state.panel.blur,
+            state.runtime.glass.blur,
+            &state.qh,
+            popup::Placement::Popover,
+            state.runtime.bar_height,
+            state.runtime.popup_above,
+            desired,
+            state.panel.scale,
+        ) {
+            state.panel.popover_popup = Some(p);
         }
-        return Err("session bus lost".to_string());
     }
-    if let lifecycle::Phase::Exited(reason) = state.phase {
-        eprintln!("m0-panel: LIFECYCLE exit={}", reason.token());
-        state.quit = Some(Ok(()));
-        return Ok(());
+    let today = glass_ui::time::current_date_parts(now, &state.runtime.timezone);
+    let view = PopoverView {
+        today,
+        history: &history,
+        dnd: state.notifyd.dnd(),
+        brightness: state.sys.brightness,
+        sys_detail: &state.sys_detail,
+        volume: state.sys.volume,
+        sinks: &state.audio_sinks,
+        net_detail: &state.net_detail,
+        hover: state.popover_hover,
+        zh: state.zh,
+        timezone: &state.runtime.timezone,
+    };
+    let painted = state.panel.popover_popup.as_mut().map(|p| {
+        p.draw(
+            &state.qh,
+            &popovers::paint_popover(
+                kind,
+                p.size.0,
+                p.size.1,
+                p.scale,
+                &state.runtime.glass,
+                state.runtime.corner_radius,
+                &state.fonts,
+                state.runtime.font_scale,
+                &view,
+            ),
+        )
+    });
+    match painted {
+        Some(Ok(true)) => state.popover_dirty = false,
+        Some(Ok(false)) => {}
+        Some(Err(e)) => {
+            eprintln!("m0-panel: POPOVER_DRAW_FAILED reason={e}");
+            state.popover_dirty = false;
+        }
+        None => state.popover_dirty = false,
     }
+}
 
-    // Reconcile tray menu popup.
+fn reconcile_menu_popup(state: &mut PanelLoop) {
     if state.panel.popup.as_ref().is_some_and(|p| p.closed) {
         state.menu.close();
     }
@@ -568,25 +630,9 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
             None => state.popup_dirty = false,
         }
     }
-
-    // Panel bar repaint gate.
-    let clock =
-        glass_ui::time::format_panel_clock(now, state.runtime.hour12, &state.runtime.timezone);
-    let second_changed = clock != state.drawn_clock;
-    let buffer_free = crate::has_free_slot(&state.panel);
-    if crate::redraw_due(state.panel.dirty, second_changed, buffer_free) && state.panel.size.0 > 0 {
-        state.bar_zones = crate::draw_glass(state, &clock)?;
-        state.drawn_clock = clock;
-        state.panel.dirty = false;
-    }
-    Ok(())
 }
 
-fn hit_at(zones: &[glass_render::BarZone], x: u32) -> Option<&glass_render::BarZone> {
-    zones.iter().find(|z| x >= z.x && x < z.x + z.w)
-}
-
-fn open_power_menu(state: &mut PanelLoop) {
+pub(crate) fn open_power_menu(state: &mut PanelLoop) {
     close_power_menu(state);
     let size = power_menu::menu_size_for(state.runtime.font_scale);
     match popup::PopupSurface::new(
@@ -612,11 +658,83 @@ fn open_power_menu(state: &mut PanelLoop) {
     }
 }
 
-fn close_power_menu(state: &mut PanelLoop) {
+pub(crate) fn close_power_menu(state: &mut PanelLoop) {
     state.power_open = false;
     state.power_hover = None;
     state.power_popup_dirty = false;
     if let Some(p) = state.panel.power_popup.take() {
         p.destroy();
+    }
+}
+
+pub(crate) fn open_popover(state: &mut PanelLoop, kind: PopoverKind) {
+    close_popover(state);
+    let hist_len = if matches!(kind, PopoverKind::NotifyCenter) {
+        state.notifyd.history().len()
+    } else {
+        0
+    };
+    let size = popovers::popover_size(
+        kind,
+        state.runtime.font_scale,
+        hist_len,
+        &state.sys_detail,
+        state.audio_sinks.len(),
+        &state.net_detail,
+    );
+    match popup::PopupSurface::new(
+        &state.panel.compositor,
+        &state.panel.shell,
+        &state.panel.shm,
+        &state.panel.blur,
+        state.runtime.glass.blur,
+        &state.qh,
+        popup::Placement::Popover,
+        state.runtime.bar_height,
+        state.runtime.popup_above,
+        size,
+        state.panel.scale,
+    ) {
+        Ok(p) => {
+            state.panel.popover_popup = Some(p);
+            state.popover = Some(kind);
+            state.popover_hover = None;
+            state.popover_dirty = true;
+        }
+        Err(e) => eprintln!("m0-panel: POPOVER_FAILED reason={e}"),
+    }
+}
+
+pub(crate) fn close_popover(state: &mut PanelLoop) {
+    state.popover = None;
+    state.popover_hover = None;
+    state.popover_dirty = false;
+    if let Some(p) = state.panel.popover_popup.take() {
+        p.destroy();
+    }
+}
+
+/// Keep the invisible click-catcher backdrop mapped iff any interactive popup is open
+/// so clicking anywhere on the desktop wallpaper or another window dismisses it.
+fn sync_backdrop(state: &mut PanelLoop) {
+    let needs_backdrop = state.panel.popover_popup.is_some()
+        || state.panel.power_popup.is_some()
+        || state.panel.popup.is_some();
+    if !needs_backdrop || state.panel.backdrop.as_ref().is_some_and(|b| b.closed) {
+        state.panel.backdrop = None;
+        return;
+    }
+    if state.panel.backdrop.is_none() {
+        if let Ok(b) = crate::backdrop::BackdropSurface::new(
+            &state.panel.compositor,
+            &state.panel.shell,
+            &state.panel.shm,
+            state.panel.viewporter.as_ref(),
+            &state.qh,
+            state.runtime.bar_height,
+            state.runtime.popup_above,
+        ) {
+            state.panel.backdrop = Some(b);
+        }
     }
 }

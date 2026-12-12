@@ -10,7 +10,8 @@ rm -rf src "$V"
 mkdir -p src/.cargo
 tar xf ~/incoming/src.tar -C src
 tar xzf ~/incoming/"$V".tar.gz
-cat > src/.cargo/config.toml <<CFG
+printf '\n' >> src/.cargo/config.toml
+cat >> src/.cargo/config.toml <<CFG
 [source.crates-io]
 replace-with = "vendored-sources"
 

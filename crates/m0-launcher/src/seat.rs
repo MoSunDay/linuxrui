@@ -88,6 +88,7 @@ impl KeyboardHandler for App {
         _keysyms: &[Keysym],
     ) {
         self.keyboard_focus = true;
+        self.focus_dirty = true;
         self.last_input_serial = Some(serial);
     }
 
@@ -100,6 +101,7 @@ impl KeyboardHandler for App {
         _serial: u32,
     ) {
         self.keyboard_focus = false;
+        self.focus_dirty = true;
     }
 
     fn press_key(
@@ -123,6 +125,10 @@ impl KeyboardHandler for App {
         }
         if raw_sym == xkeysym::key::ISO_Left_Tab {
             self.key_queue.push(crate::keys::KeyAction::Up);
+            return;
+        }
+        // Do not type characters when Ctrl/Alt/Super shortcut chords are held.
+        if self.modifiers.ctrl || self.modifiers.alt || self.modifiers.logo {
             return;
         }
         // Forward real printable UTF-8 text from wl_keyboard to Slint's search box.
@@ -150,9 +156,10 @@ impl KeyboardHandler for App {
         _qh: &QueueHandle<Self>,
         _keyboard: &wl_keyboard::WlKeyboard,
         _serial: u32,
-        _modifiers: smithay_client_toolkit::seat::keyboard::Modifiers,
+        modifiers: smithay_client_toolkit::seat::keyboard::Modifiers,
         _layout: u32,
     ) {
+        self.modifiers = modifiers;
     }
 }
 

@@ -222,6 +222,27 @@ impl<'a> Canvas<'a> {
         }
     }
 
+    /// Render a borderless full-bleed frosted-glass bar surface (smooth vertical
+    /// tint without any white top/bottom edge lines).
+    pub fn fill_glass_bar(&mut self, x: i32, y: i32, w: u32, h: u32, pal: &GlassPalette) {
+        if w == 0 || h == 0 {
+            return;
+        }
+        let x0 = x.max(0);
+        let y0 = y.max(0);
+        let x1 = (x + w as i32).min(self.width as i32);
+        let y1 = (y + h as i32).min(self.height as i32);
+        let inv_h = 1.0 / (h.max(1) as f32);
+        for py in y0..y1 {
+            let t = ((py - y) as f32 * inv_h).clamp(0.0, 1.0);
+            let sheen = (1.0 - t * 2.0).clamp(0.0, 1.0);
+            let row_col = lerp_rgba(pal.surface, pal.surface_top, sheen * 0.45);
+            for px in x0..x1 {
+                self.blend_px(px, py, row_col, 255);
+            }
+        }
+    }
+
     /// Render a [`ShapedText`] run at `(x, y)` (top-left of line box).
     pub fn draw_shaped(&mut self, x: i32, y: i32, shaped: &ShapedText, color: Rgba) {
         for glyph in &shaped.glyphs {
@@ -398,6 +419,85 @@ impl<'a> Canvas<'a> {
                     }
                 }
             }
+        }
+    }
+
+    /// Draw a notification bell icon inside `(x, y, size, size)`, with an
+    /// optional diagonal slash when Do-Not-Disturb is active.
+    pub fn draw_bell_icon(&mut self, x: i32, y: i32, size: u32, dnd: bool, color: Rgba) {
+        let s = size as f32;
+        let cx = x as f32 + s * 0.5;
+        let top_y = y as f32 + s * 0.16;
+        let body_h = s * 0.54;
+        let body_w = (s * 0.54).max(4.0);
+        self.fill_rounded_rect(
+            (cx - body_w * 0.5).round() as i32,
+            top_y.round() as i32,
+            body_w.round() as u32,
+            body_h.round() as u32,
+            body_w * 0.45,
+            color,
+        );
+        let lip_w = (s * 0.72).max(6.0);
+        let lip_h = (s * 0.12).max(2.0);
+        let lip_y = top_y + body_h - lip_h * 0.5;
+        self.fill_rounded_rect(
+            (cx - lip_w * 0.5).round() as i32,
+            lip_y.round() as i32,
+            lip_w.round() as u32,
+            lip_h.round() as u32,
+            lip_h * 0.5,
+            color,
+        );
+        let clapper_w = (s * 0.22).max(2.0);
+        self.fill_rounded_rect(
+            (cx - clapper_w * 0.5).round() as i32,
+            (lip_y + lip_h + 1.0).round() as i32,
+            clapper_w.round() as u32,
+            (s * 0.14).max(2.0).round() as u32,
+            clapper_w * 0.5,
+            color,
+        );
+        if dnd {
+            self.draw_line(
+                x as f32 + s * 0.16,
+                y as f32 + s * 0.16,
+                x as f32 + s * 0.84,
+                y as f32 + s * 0.84,
+                (s * 0.10).max(1.6),
+                Rgba::rgb(248, 113, 113),
+            );
+        }
+    }
+
+    /// Draw a sun/brightness icon inside `(x, y, size, size)`.
+    pub fn draw_sun_icon(&mut self, x: i32, y: i32, size: u32, color: Rgba) {
+        let s = size as f32;
+        let cx = x as f32 + s * 0.5;
+        let cy = y as f32 + s * 0.5;
+        let r = (s * 0.22).max(2.0);
+        self.fill_rounded_rect(
+            (cx - r).round() as i32,
+            (cy - r).round() as i32,
+            (r * 2.0).round() as u32,
+            (r * 2.0).round() as u32,
+            r,
+            color,
+        );
+        let inner = s * 0.32;
+        let outer = s * 0.45;
+        let thick = (s * 0.08).max(1.3);
+        for k in 0..8 {
+            let ang = (k as f32) * std::f32::consts::FRAC_PI_4;
+            let (sa, ca) = ang.sin_cos();
+            self.draw_line(
+                cx + ca * inner,
+                cy + sa * inner,
+                cx + ca * outer,
+                cy + sa * outer,
+                thick,
+                color,
+            );
         }
     }
 

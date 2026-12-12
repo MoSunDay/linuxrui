@@ -15,9 +15,16 @@
 
 pub mod blur;
 pub mod canvas;
+pub mod font_catalog;
 pub mod font_sync;
+pub mod fontconfig_xml;
 pub mod fonts;
 pub mod icons;
 pub mod palette;
 pub mod sysinfo;
+pub mod sysinfo_extra;
+pub mod sysinfo_net;
+pub mod sysinfo_netmon;
+pub mod theme_sync;
 pub mod time;
+pub mod xwayland_dpi;

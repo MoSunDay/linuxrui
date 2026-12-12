@@ -26,12 +26,14 @@ const POPUP_RIGHT_MARGIN_PX: i32 = 12;
 /// Where a popup sits relative to the bar's horizontal span.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Placement {
-    /// Left-pinned, `x` logical pixels from the output's left edge.
-    BelowChip { x: u32 },
+    /// Left-pinned at `x` logical px, clamped so the popup fits inside `bar_width`.
+    BelowChip { x: u32, bar_width: u32 },
     /// Right-pinned notification toast.
     BelowRightEdge,
     /// Right-pinned session / power dropdown menu.
     PowerMenu,
+    /// Right-pinned interactive popover (calendar / notification center / brightness / sys / vol / net).
+    Popover,
 }
 
 impl Placement {
@@ -40,6 +42,7 @@ impl Placement {
             Placement::BelowChip { .. } => "m0-menu",
             Placement::BelowRightEdge => "m0-notify",
             Placement::PowerMenu => "m0-power",
+            Placement::Popover => "m0-popover",
         }
     }
 }
@@ -75,10 +78,16 @@ impl PopupSurface {
         scale: u32,
     ) -> Result<Self, String> {
         let surface = compositor.create_surface(qh);
+        let layer_level = match placement {
+            Placement::BelowRightEdge => Layer::Top,
+            Placement::BelowChip { .. } | Placement::PowerMenu | Placement::Popover => {
+                Layer::Overlay
+            }
+        };
         let layer = layer_shell.create_layer_surface(
             qh,
             surface.clone(),
-            Layer::Top,
+            layer_level,
             Some(placement.namespace()),
             None,
         );
@@ -89,8 +98,16 @@ impl PopupSurface {
             (Anchor::TOP, vertical_offset, 0)
         };
         let (anchor, right_m, left_m) = match placement {
-            Placement::BelowChip { x } => (Anchor::LEFT | v_anchor, 0, x as i32),
-            Placement::BelowRightEdge | Placement::PowerMenu => {
+            Placement::BelowChip { x, bar_width } => {
+                let max_x = if bar_width > size.0 + POPUP_RIGHT_MARGIN_PX as u32 {
+                    bar_width - size.0 - POPUP_RIGHT_MARGIN_PX as u32
+                } else {
+                    x
+                };
+                let clamped = x.min(max_x).max(POPUP_RIGHT_MARGIN_PX as u32);
+                (Anchor::LEFT | v_anchor, 0, clamped as i32)
+            }
+            Placement::BelowRightEdge | Placement::PowerMenu | Placement::Popover => {
                 (Anchor::RIGHT | v_anchor, POPUP_RIGHT_MARGIN_PX, 0)
             }
         };

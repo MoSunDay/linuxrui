@@ -26,6 +26,9 @@ pub fn edits_to_config(base: &Config, edits: &Edits) -> Config {
     cfg.appearance.blur = edits.blur;
     cfg.appearance.opacity = edits.opacity;
     cfg.appearance.corner_radius_px = edits.corner_radius;
+    cfg.appearance.font_family = edits.font_family.clone();
+    cfg.appearance.font_cjk_family = edits.font_cjk_family.clone();
+    cfg.appearance.font_mono_family = edits.font_mono_family.clone();
     cfg.appearance.font_size_pt = edits.font_size;
     cfg.panel.height_px = edits.panel_height;
     cfg.panel.position = edits.panel_position;
@@ -95,6 +98,9 @@ mod tests {
             blur: true,
             opacity: 80,
             corner_radius: 12,
+            font_family: "Inter".into(),
+            font_cjk_family: "Noto Sans CJK SC DemiLight".into(),
+            font_mono_family: "Maple Mono Normal NF CN".into(),
             font_size: 12,
             panel_height: 40,
             panel_position: PanelPosition::Bottom,
@@ -115,6 +121,9 @@ mod tests {
         let cfg = edits_to_config(&base, &edits());
         assert_eq!(cfg.schema_version, base.schema_version);
         assert_eq!(cfg.appearance.theme, config_core::ThemePreference::Dark);
+        assert_eq!(cfg.appearance.font_family, "Inter");
+        assert_eq!(cfg.appearance.font_cjk_family, "Noto Sans CJK SC DemiLight");
+        assert_eq!(cfg.appearance.font_mono_family, "Maple Mono Normal NF CN");
         assert_eq!(cfg.panel.height_px, 40);
         assert_eq!(cfg.panel.position, PanelPosition::Bottom);
         assert!(cfg.clock.hour12);

@@ -75,8 +75,20 @@ impl FontStack {
             // validates the face + exposes its collection index) without
             // copying the bytes.
             db.load_font_source(Source::Binary(data.clone()));
-            for face in db.faces() {
-                if let Some(loaded) = load_face(data.clone(), face.index) {
+            // Prefer Simplified Chinese (SC) faces inside CJK `.ttc` collections
+            // so Han glyphs render with authentic SC forms instead of JP/KR defaults.
+            let mut face_order: Vec<(u8, u32)> = db
+                .faces()
+                .map(|face| {
+                    let is_sc = face.families.iter().any(|(fam, _)| {
+                        fam.ends_with(" SC") || fam.contains(" SC ") || fam.contains("CJK SC")
+                    });
+                    (u8::from(!is_sc), face.index)
+                })
+                .collect();
+            face_order.sort_by_key(|&(prio, idx)| (prio, idx));
+            for (_, idx) in face_order {
+                if let Some(loaded) = load_face(data.clone(), idx) {
                     faces.push(loaded);
                 }
             }

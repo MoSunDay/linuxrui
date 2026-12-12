@@ -2404,6 +2404,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "m0-decor-core"
+version = "0.1.0"
+dependencies = [
+ "config-core",
+ "glass-ui",
+ "text-core",
+]
+
+[[package]]
 name = "m0-launcher"
 version = "0.1.0"
 dependencies = [
@@ -2430,6 +2439,7 @@ dependencies = [
  "desktop-entry",
  "glass-ui",
  "launch-core",
+ "libc",
  "smithay-client-toolkit",
  "text-core",
  "tokio",

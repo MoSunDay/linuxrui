@@ -10,17 +10,80 @@ const MAX_ICON_BYTES: u64 = 1024 * 1024;
 const MAX_CACHE_ENTRIES: usize = 256;
 
 /// Decoded straight-RGBA8888 icon at a target square pixel size.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RgbaIcon {
     pub width: u32,
     pub height: u32,
     pub rgba: Vec<u8>,
 }
 
+/// Bilinear downscale/upscale an [`RgbaIcon`] to fit inside `target_px × target_px`.
+pub fn resize_icon(src: &RgbaIcon, target_px: u32) -> RgbaIcon {
+    let target = target_px.clamp(8, 128);
+    if src.width == 0 || src.height == 0 || (src.width == target && src.height == target) {
+        return src.clone();
+    }
+    let mut out = vec![0u8; (target * target * 4) as usize];
+    let sx = src.width as f32 / target as f32;
+    let sy = src.height as f32 / target as f32;
+    for dy in 0..target {
+        let fy = ((dy as f32 + 0.5) * sy - 0.5).clamp(0.0, (src.height - 1) as f32);
+        let y0 = fy.floor() as u32;
+        let y1 = (y0 + 1).min(src.height - 1);
+        let wy = fy - y0 as f32;
+        for dx in 0..target {
+            let fx = ((dx as f32 + 0.5) * sx - 0.5).clamp(0.0, (src.width - 1) as f32);
+            let x0 = fx.floor() as u32;
+            let x1 = (x0 + 1).min(src.width - 1);
+            let wx = fx - x0 as f32;
+            let sample = |x: u32, y: u32| -> [f32; 4] {
+                let i = ((y * src.width + x) * 4) as usize;
+                if i + 3 >= src.rgba.len() {
+                    return [0.0; 4];
+                }
+                let a = src.rgba[i + 3] as f32 / 255.0;
+                [
+                    src.rgba[i] as f32 * a,
+                    src.rgba[i + 1] as f32 * a,
+                    src.rgba[i + 2] as f32 * a,
+                    a,
+                ]
+            };
+            let c00 = sample(x0, y0);
+            let c10 = sample(x1, y0);
+            let c01 = sample(x0, y1);
+            let c11 = sample(x1, y1);
+            let w00 = (1.0 - wx) * (1.0 - wy);
+            let w10 = wx * (1.0 - wy);
+            let w01 = (1.0 - wx) * wy;
+            let w11 = wx * wy;
+            let a = (c00[3] * w00 + c10[3] * w10 + c01[3] * w01 + c11[3] * w11).clamp(0.0, 1.0);
+            let di = ((dy * target + dx) * 4) as usize;
+            if a > 1e-4 {
+                out[di] = ((c00[0] * w00 + c10[0] * w10 + c01[0] * w01 + c11[0] * w11) / a)
+                    .round()
+                    .clamp(0.0, 255.0) as u8;
+                out[di + 1] = ((c00[1] * w00 + c10[1] * w10 + c01[1] * w01 + c11[1] * w11) / a)
+                    .round()
+                    .clamp(0.0, 255.0) as u8;
+                out[di + 2] = ((c00[2] * w00 + c10[2] * w10 + c01[2] * w01 + c11[2] * w11) / a)
+                    .round()
+                    .clamp(0.0, 255.0) as u8;
+                out[di + 3] = (a * 255.0).round().clamp(0.0, 255.0) as u8;
+            }
+        }
+    }
+    RgbaIcon {
+        width: target,
+        height: target,
+        rgba: out,
+    }
+}
+
 /// Bounded icon theme resolver and decoded-bitmap cache.
 pub struct IconCache {
-    themes: Vec<String>,
-    roots: Vec<PathBuf>,
+    small_dirs: Vec<PathBuf>,
+    large_dirs: Vec<PathBuf>,
     cache: HashMap<(String, u32), Option<RgbaIcon>>,
 }
 
@@ -33,29 +96,32 @@ impl IconCache {
                 themes.push("Papirus".to_string());
             }
         }
-        for fallback in [
-            "Papirus-Dark",
-            "Papirus",
-            "Adwaita",
-            "hicolor",
-            "elementary-xfce-dark",
-            "elementary-xfce",
-        ] {
+        for fallback in ["Papirus-Dark", "Papirus", "Adwaita", "hicolor"] {
             if !themes.iter().any(|t| t == fallback) {
                 themes.push(fallback.to_string());
             }
         }
         let mut roots = Vec::new();
         if let Some(home) = std::env::var_os("HOME") {
-            roots.push(PathBuf::from(&home).join(".local/share/icons"));
-            roots.push(PathBuf::from(home).join(".icons"));
+            let h = PathBuf::from(&home);
+            roots.push(h.join(".local/share/icons"));
+            roots.push(h.join(".icons"));
+            roots.push(h.join(".local/zed.app/share/icons"));
         }
         roots.push(PathBuf::from("/usr/local/share/icons"));
         roots.push(PathBuf::from("/usr/share/icons"));
-        roots.push(PathBuf::from("/usr/share/pixmaps"));
+
+        let small_sizes: &[&str] = &[
+            "24x24", "22x22", "32x32", "48x48", "scalable", "16x16", "64x64", "24", "32", "48",
+        ];
+        let large_sizes: &[&str] = &[
+            "48x48", "32x32", "scalable", "64x64", "128x128", "24x24", "48", "32", "64",
+        ];
+        let small_dirs = collect_existing_icon_dirs(&themes, &roots, small_sizes);
+        let large_dirs = collect_existing_icon_dirs(&themes, &roots, large_sizes);
         Self {
-            themes,
-            roots,
+            small_dirs,
+            large_dirs,
             cache: HashMap::new(),
         }
     }
@@ -89,61 +155,73 @@ impl IconCache {
             .or_else(|| name.strip_suffix(".svg"))
             .unwrap_or(name);
 
-        let size_dirs: &[&str] = if size <= 24 {
-            &[
-                "24x24", "22x22", "32x32", "48x48", "scalable", "16x16", "64x64", "24", "32", "48",
-            ]
+        let search_dirs = if size <= 24 {
+            &self.small_dirs
         } else {
-            &[
-                "48x48", "32x32", "scalable", "64x64", "128x128", "24x24", "48", "32", "64",
-            ]
+            &self.large_dirs
         };
-        let categories = [
-            "apps",
-            "status",
-            "actions",
-            "categories",
-            "devices",
-            "places",
-            "panel",
-            "mimetypes",
-        ];
-
-        for theme in &self.themes {
-            for root in &self.roots {
-                let theme_dir = root.join(theme);
-                if !theme_dir.is_dir() {
-                    continue;
-                }
-                for sdir in size_dirs {
-                    for cat in categories {
-                        // Standard: <theme>/<size>/<cat>/<name>.{svg,png}
-                        for ext in ["png", "svg"] {
-                            let cand = theme_dir.join(sdir).join(cat).join(format!("{stem}.{ext}"));
-                            if cand.is_file() {
-                                return Some(cand);
-                            }
-                        }
-                        // Alt layout (elementary-xfce): <theme>/<cat>/<size>/<name>.{svg,png}
-                        for ext in ["png", "svg"] {
-                            let cand = theme_dir.join(cat).join(sdir).join(format!("{stem}.{ext}"));
-                            if cand.is_file() {
-                                return Some(cand);
-                            }
-                        }
-                    }
-                }
+        let png_name = format!("{stem}.png");
+        let svg_name = format!("{stem}.svg");
+        for dir in search_dirs {
+            let png = dir.join(&png_name);
+            if png.is_file() {
+                return Some(png);
             }
-        }
-        // Fallback: /usr/share/pixmaps/<name>.{png,svg}
-        for ext in ["png", "svg"] {
-            let cand = Path::new("/usr/share/pixmaps").join(format!("{stem}.{ext}"));
-            if cand.is_file() {
-                return Some(cand);
+            let svg = dir.join(&svg_name);
+            if svg.is_file() {
+                return Some(svg);
             }
         }
         None
     }
+}
+
+fn collect_existing_icon_dirs(
+    themes: &[String],
+    roots: &[PathBuf],
+    size_dirs: &[&str],
+) -> Vec<PathBuf> {
+    let categories = [
+        "apps",
+        "status",
+        "actions",
+        "categories",
+        "devices",
+        "places",
+        "panel",
+        "mimetypes",
+    ];
+    let mut out = Vec::new();
+    for theme in themes {
+        for root in roots {
+            let theme_dir = root.join(theme);
+            if !theme_dir.is_dir() {
+                continue;
+            }
+            for sdir in size_dirs {
+                let s_base = theme_dir.join(sdir);
+                if s_base.is_dir() {
+                    for cat in categories {
+                        let cand = s_base.join(cat);
+                        if cand.is_dir() {
+                            out.push(cand);
+                        }
+                    }
+                }
+                for cat in categories {
+                    let cand = theme_dir.join(cat).join(sdir);
+                    if cand.is_dir() {
+                        out.push(cand);
+                    }
+                }
+            }
+        }
+    }
+    let pixmaps = PathBuf::from("/usr/share/pixmaps");
+    if pixmaps.is_dir() {
+        out.push(pixmaps);
+    }
+    out
 }
 
 /// Decode a PNG or SVG icon file into a `target × target` straight-RGBA8888 bitmap.

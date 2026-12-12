@@ -22,7 +22,7 @@ export component LauncherPopup inherits Window {
     default-font-family: root.font-family;
 
     // Theme + frosted glass + unified typography tokens pushed from Rust.
-    in-out property <string> font-family: "Noto Sans";
+    in-out property <string> font-family: "Inter";
     in-out property <length> font-body: 16px;
     in-out property <length> font-small: 13px;
     in-out property <length> font-title: 18px;
@@ -57,7 +57,11 @@ export component LauncherPopup inherits Window {
     callback dismiss();
     callback query-changed(string);
 
-    forward-focus: key-scope;
+    forward-focus: query-input;
+
+    public function focus-search() {
+        query-input.focus();
+    }
 
     private property <length> row-height: Math.max(50px, root.font-body + root.font-small + 24px);
     private property <length> row-stride: root.row-height + 4px;
@@ -203,6 +207,9 @@ export component LauncherPopup inherits Window {
                                 root.action-index = -1;
                                 list-scroll.content-y = 0px;
                                 root.query-changed(self.text);
+                            }
+                            accepted => {
+                                root.submit();
                             }
                         }
                     }
@@ -396,35 +403,6 @@ export component LauncherPopup inherits Window {
                     vertical-alignment: center;
                     overflow: elide;
                 }
-            }
-        }
-    }
-
-    key-scope := FocusScope {
-        forward-focus: query-input;
-        key-pressed(event) => {
-            if (event.text == Key.UpArrow) {
-                root.move-up();
-                accept
-            } else if (event.text == Key.DownArrow) {
-                root.move-down();
-                accept
-            } else if (event.text == Key.Return) {
-                root.submit();
-                accept
-            } else if (event.text == Key.Escape) {
-                root.escape();
-                accept
-            } else if (event.text == Key.RightArrow && root.action-index < 0
-                       && root.items.length > 0
-                       && root.items[root.selected-index].action-names.length > 0) {
-                root.action-index = 0;
-                accept
-            } else if (event.text == Key.LeftArrow && root.action-index >= 0) {
-                root.action-index = -1;
-                accept
-            } else {
-                reject
             }
         }
     }

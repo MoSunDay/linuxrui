@@ -70,6 +70,7 @@ pub struct TaskItem {
 
 impl TaskItem {
     /// Human-readable display label (title preferred when non-empty, else app_id).
+    #[allow(dead_code, reason = "retained for tooltip / accessibility parity")]
     pub fn display_label(&self) -> &str {
         if !self.title.trim().is_empty() {
             self.title.trim()
@@ -79,6 +80,49 @@ impl TaskItem {
             "Window"
         }
     }
+}
+
+/// True when a toplevel belongs to a background/system/helper process rather than
+/// a user-launched desktop application.
+pub fn is_system_task(app_id: &str, title: &str) -> bool {
+    let app = app_id.trim().to_ascii_lowercase();
+    let ttl = title.trim().to_ascii_lowercase();
+    if app.is_empty() && ttl.is_empty() {
+        return true;
+    }
+    let prefixes = [
+        "polkit",
+        "fcitx",
+        "ibus",
+        "nm-applet",
+        "blueman-applet",
+        "blueman-tray",
+        "update-notifier",
+        "xdg-desktop-portal",
+        "pinentry",
+        "gcr-prompter",
+        "xfce4-",
+        "xfdesktop",
+        "m0-panel",
+        "m0-launcher",
+        "at-spi",
+        "system-config-printer",
+        "org.freedesktop.policykit",
+        "org.freedesktop.notifications",
+    ];
+    prefixes
+        .iter()
+        .any(|p| app.starts_with(p) || ttl.starts_with(p))
+        || app == "applet.py"
+}
+
+/// Filter out OS/system background processes while preserving one taskbar entry
+/// per open user application window (XFCE-style window buttons).
+pub fn filter_user_windows(tasks: &[TaskItem]) -> Vec<&TaskItem> {
+    tasks
+        .iter()
+        .filter(|t| !is_system_task(&t.app_id, &t.title))
+        .collect()
 }
 
 impl Toplevel {
@@ -495,5 +539,31 @@ mod tests {
     fn disabled_tokens_are_log_stable() {
         assert_eq!(Disabled::NoProtocol.token(), "no-protocol");
         assert_eq!(Disabled::Finished.token(), "finished");
+    }
+
+    #[test]
+    fn user_window_filter_keeps_one_entry_per_window_and_drops_system_procs() {
+        let mk = |id: u64, app_id: &str, title: &str, activated: bool| TaskItem {
+            id,
+            app_id: app_id.into(),
+            title: title.into(),
+            activated,
+            minimized: false,
+        };
+        let tasks = vec![
+            mk(1, "polkit-gnome-authentication-agent-1", "Auth", false),
+            mk(2, "google-chrome", "Tab 1", true),
+            mk(3, "Google-chrome", "Tab 2", false),
+            mk(4, "nm-applet", "Network", false),
+            mk(5, "pcmanfm", "linuxrui", false),
+            mk(6, "xconsoler", "xconsoler", false),
+            mk(7, "fcitx", "fcitx", false),
+        ];
+        let wins = filter_user_windows(&tasks);
+        assert_eq!(wins.len(), 4);
+        assert_eq!(wins[0].id, 2);
+        assert_eq!(wins[1].id, 3);
+        assert_eq!(wins[2].id, 5);
+        assert_eq!(wins[3].id, 6);
     }
 }

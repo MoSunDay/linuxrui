@@ -28,10 +28,12 @@ pub fn launches(freq: &FrequencyTable, desktop_id: &str) -> u64 {
 /// Match strength; lower ordinal ranks first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum MatchTier {
-    /// Some field has a word starting with the query.
+    /// Some primary field has a word starting with the query.
     Prefix,
-    /// The query's characters appear in order inside some field.
+    /// The query's characters appear in order inside a primary field.
     Subsequence,
+    /// Case-insensitive substring match against comment, desktop_id, or exec basename.
+    Metadata,
 }
 
 /// Prefix at a word boundary: the query lowercased matches the start of any
@@ -59,6 +61,12 @@ fn subsequence(field: &str, query_lower: &str) -> bool {
     rest.is_empty()
 }
 
+fn exec_basename(exec: &str) -> &str {
+    let first = exec.split_whitespace().next().unwrap_or("");
+    let trimmed = first.trim_matches('"').trim_matches('\'');
+    trimmed.rsplit('/').next().unwrap_or(trimmed)
+}
+
 /// Best tier over all searchable fields of one row.
 fn tier_of(row: &AppRow, query_lower: &str) -> Option<MatchTier> {
     let mut fields: Vec<&str> = vec![row.name.as_str(), row.generic_name.as_str()];
@@ -68,6 +76,14 @@ fn tier_of(row: &AppRow, query_lower: &str) -> Option<MatchTier> {
     }
     if fields.iter().any(|f| subsequence(f, query_lower)) {
         return Some(MatchTier::Subsequence);
+    }
+    let id_stem = row.desktop_id.strip_suffix(".desktop").unwrap_or(&row.desktop_id);
+    let bin = exec_basename(&row.exec);
+    if row.comment.to_lowercase().contains(query_lower)
+        || id_stem.to_lowercase().contains(query_lower)
+        || bin.to_lowercase().contains(query_lower)
+    {
+        return Some(MatchTier::Metadata);
     }
     None
 }

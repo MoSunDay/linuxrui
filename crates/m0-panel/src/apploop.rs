@@ -25,12 +25,15 @@ use crate::glass_render::BarZone;
 use crate::lifecycle::Phase;
 use crate::menu_model::{MenuAnchor, MenuModel};
 use crate::notify_model::NotifyView;
+use crate::popover_worker::SysWorkerHandle;
+use crate::popovers::{PopoverAction, PopoverKind};
 use crate::reload::{ConfigWatch, PanelRuntime};
 use crate::state::PanelState;
 use crate::wake::WakeRx;
 use crate::{dbusmenu::MenuHandle, notifyd::NotifydHandle, sni::SniHandle};
 use glass_ui::icons::IconCache;
-use glass_ui::sysinfo::SysStatus;
+use glass_ui::sysinfo::{CpuSnapshot, SysStatus};
+use glass_ui::sysinfo_extra::{AudioSink, NetDetail, NetSnapshot, SysLoadDetail};
 use text_core::FontStack;
 
 use std::sync::Arc;
@@ -49,6 +52,7 @@ pub(crate) struct PanelLoop {
     pub(crate) watch: Option<ConfigWatch>,
     pub(crate) sni: SniHandle,
     pub(crate) menu_handle: MenuHandle,
+    pub(crate) sys_worker: SysWorkerHandle,
     pub(crate) menu: MenuModel,
     /// The (anchor, chip x) of the fetch currently in flight.
     pub(crate) pending: Option<(MenuAnchor, u32)>,
@@ -60,12 +64,23 @@ pub(crate) struct PanelLoop {
     pub(crate) power_open: bool,
     pub(crate) power_hover: Option<usize>,
     pub(crate) power_popup_dirty: bool,
+    pub(crate) popover: Option<PopoverKind>,
+    pub(crate) popover_hover: Option<PopoverAction>,
+    pub(crate) popover_dirty: bool,
+    pub(crate) sys_detail: SysLoadDetail,
+    pub(crate) audio_sinks: Vec<AudioSink>,
+    pub(crate) net_detail: NetDetail,
+    pub(crate) notify_badge_key: (usize, bool),
     pub(crate) bar_hover_x: Option<u32>,
     pub(crate) bar_zones: Vec<BarZone>,
     pub(crate) fonts: FontStack,
     pub(crate) icons: IconCache,
     pub(crate) sys: SysStatus,
+    pub(crate) cpu_prev: Option<CpuSnapshot>,
+    pub(crate) net_prev: Option<NetSnapshot>,
+    pub(crate) net_selected_iface: String,
     pub(crate) last_sys_poll: std::time::Instant,
+    pub(crate) last_sys_detail_poll: std::time::Instant,
     pub(crate) zh: bool,
     pub(crate) phase: Phase,
     pub(crate) last_busy: bool,
@@ -93,9 +108,12 @@ pub(crate) fn run(
         wake_rx,
     )?;
     while state.quit.is_none() && !state.panel.closed {
-        // The only periodic deadline: the next clock-text change (1 Hz in
-        // 24h mode, once a minute in 12h mode).
-        let timeout = next_clock_delay(state.runtime.hour12);
+        // Wake for clock ticks, 2s lightweight top-bar CPU/MEM/NET refresh,
+        // or 1 Hz live throughput while the System Monitor popover is open.
+        let mut timeout = next_clock_delay(state.runtime.hour12).min(Duration::from_secs(2));
+        if matches!(state.popover, Some(PopoverKind::SysLoad)) {
+            timeout = timeout.min(Duration::from_secs(1));
+        }
         if let Err(e) = event_loop.dispatch(Some(timeout), state) {
             let t = crate::lifecycle::step(state.phase, crate::lifecycle::Event::Disconnected);
             for eff in &t.effects {
@@ -157,13 +175,18 @@ fn install_sources(
             .insert_source(source, |_, _fd, state: &mut PanelLoop| {
                 if let Some(watch) = state.watch.as_mut() {
                     let prev_family = state.runtime.font_family.clone();
+                    let prev_cjk = state.runtime.font_cjk_family.clone();
                     let prev_icon_theme = state.runtime.icon_theme.clone();
                     crate::reload::poll_and_apply(watch, &mut state.runtime, &mut state.panel);
                     if state.panel.dirty {
-                        if state.runtime.font_family != prev_family {
-                            state.fonts =
-                                glass_ui::fonts::load_fonts_for_family(&state.runtime.font_family)
-                                    .0;
+                        if state.runtime.font_family != prev_family
+                            || state.runtime.font_cjk_family != prev_cjk
+                        {
+                            state.fonts = glass_ui::fonts::load_fonts_for_pair(
+                                &state.runtime.font_family,
+                                &state.runtime.font_cjk_family,
+                            )
+                            .0;
                         }
                         if state.runtime.icon_theme != prev_icon_theme {
                             state.icons = IconCache::new(&state.runtime.icon_theme);
@@ -176,6 +199,9 @@ fn install_sources(
                         }
                         if state.panel.power_popup.is_some() {
                             state.power_popup_dirty = true;
+                        }
+                        if state.panel.popover_popup.is_some() {
+                            state.popover_dirty = true;
                         }
                     }
                 }

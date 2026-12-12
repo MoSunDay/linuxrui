@@ -1,0 +1,204 @@
+/* M0 Frosted-Glass Login Theme for LightDM GTK Greeter (GTK 3)
+ * Matches m0-panel, m0-launcher, and m0-settings dark frosted-glass aesthetic
+ * with zero XFCE/Greybird chrome and crisp HiDPI typography.
+ */
+
+* {
+    outline-style: none;
+    outline-width: 0;
+}
+
+window,
+dialog {
+    color: #f2f5fa;
+    background-color: transparent;
+    font-family: "Inter", "Noto Sans CJK SC", sans-serif;
+}
+
+/* Top translucent glass bar (no white bottom/top border line) */
+#panel_window,
+#panel_window menubar {
+    background-color: rgba(14, 19, 30, 0.72);
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.0));
+    color: #f2f5fa;
+    border: none;
+    box-shadow: none;
+    padding: 2px 10px;
+}
+
+#panel_window menubar > menuitem {
+    color: #f2f5fa;
+    background-color: transparent;
+    border-radius: 8px;
+    padding: 5px 10px;
+    margin: 3px 3px;
+}
+
+#panel_window menubar > menuitem:hover,
+#panel_window menubar > menuitem:active {
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+}
+
+/* Floating frosted-glass dropdown menus (session / language / power) */
+menu,
+.menu,
+.context-menu {
+    background-color: rgba(18, 24, 38, 0.94);
+    color: #f2f5fa;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 12px;
+    padding: 6px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.50);
+}
+
+menu menuitem,
+.menu menuitem {
+    border-radius: 8px;
+    padding: 7px 14px;
+    color: #e8eef8;
+}
+
+menu menuitem:hover,
+.menu menuitem:hover {
+    background-color: rgba(82, 152, 248, 0.80);
+    color: #ffffff;
+}
+
+menu separator {
+    background-color: rgba(255, 255, 255, 0.10);
+    margin: 4px 8px;
+    min-height: 1px;
+}
+
+/* Main centered frosted-glass login card */
+#login_window,
+#shutdown_dialog,
+#restart_dialog {
+    background-color: rgba(16, 22, 34, 0.80);
+    background-image: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.07) 0%,
+        rgba(255, 255, 255, 0.02) 38%,
+        rgba(10, 14, 24, 0.10) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 18px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    padding: 22px 26px;
+}
+
+#content_frame {
+    padding: 14px 18px 8px 18px;
+    background: transparent;
+    border: none;
+}
+
+#buttonbox_frame {
+    padding: 10px 18px 16px 18px;
+    background: transparent;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Circular user avatar with subtle glass accent ring */
+#user_image {
+    padding: 4px;
+}
+
+#user_image_border {
+    border-radius: 999px;
+    border: 2px solid rgba(82, 152, 248, 0.65);
+    background-color: rgba(255, 255, 255, 0.06);
+    padding: 3px;
+}
+
+/* Username combo & password entry pills */
+entry,
+combobox button.combo {
+    background-color: rgba(255, 255, 255, 0.09);
+    background-image: none;
+    color: #f2f5fa;
+    caret-color: #5298f8;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    padding: 8px 12px;
+    min-height: 22px;
+    box-shadow: none;
+}
+
+entry:focus,
+combobox button.combo:focus,
+combobox button.combo:hover {
+    background-color: rgba(255, 255, 255, 0.13);
+    border-color: #5298f8;
+    box-shadow: 0 0 0 2px rgba(82, 152, 248, 0.28);
+}
+
+entry selection {
+    background-color: #5298f8;
+    color: #ffffff;
+}
+
+label {
+    color: #dce4f2;
+}
+
+#greeter_infobar,
+infobar {
+    background-color: rgba(248, 113, 113, 0.22);
+    border: 1px solid rgba(248, 113, 113, 0.55);
+    border-radius: 10px;
+    color: #fee2e2;
+    padding: 6px 12px;
+}
+
+/* Secondary / default buttons */
+button {
+    background-color: rgba(255, 255, 255, 0.10);
+    background-image: none;
+    color: #f2f5fa;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    padding: 8px 18px;
+    font-weight: 500;
+    box-shadow: none;
+}
+
+button:hover {
+    background-color: rgba(255, 255, 255, 0.18);
+    border-color: rgba(255, 255, 255, 0.26);
+}
+
+button:active {
+    background-color: rgba(255, 255, 255, 0.24);
+}
+
+/* Primary M0 accent Login button */
+#login_button,
+button.suggested-action {
+    background-color: #4285f4;
+    background-image: linear-gradient(180deg, #5298f8 0%, #3b7be8 100%);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    font-weight: 600;
+}
+
+#login_button:hover,
+button.suggested-action:hover {
+    background-color: #5a9eff;
+    background-image: linear-gradient(180deg, #68a8ff 0%, #4b8bf5 100%);
+}
+
+#login_button:active,
+button.suggested-action:active {
+    background-color: #3470d6;
+    background-image: none;
+}
+
+/* Scrollbar styling */
+scrollbar slider {
+    background-color: rgba(255, 255, 255, 0.24);
+    border-radius: 6px;
+    min-width: 6px;
+    min-height: 24px;
+}

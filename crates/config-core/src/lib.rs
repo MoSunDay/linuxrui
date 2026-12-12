@@ -38,6 +38,10 @@ pub const DEFAULT_CORNER_RADIUS_PX: u32 = 12;
 pub const FONT_SIZE_PT_RANGE: (u8, u8) = (8, 20);
 /// Default system UI font family (matches system `sans-serif`; CJK falls back via fontconfig).
 pub const DEFAULT_FONT_FAMILY: &str = "Noto Sans";
+/// Default Chinese (CJK) fallback font family.
+pub const DEFAULT_CJK_FONT_FAMILY: &str = "Noto Sans CJK SC DemiLight";
+/// Default monospace / terminal font family.
+pub const DEFAULT_MONO_FONT_FAMILY: &str = "DejaVu Sans Mono";
 /// Default unified UI font size in points (`12pt` = `16px` logical @ 96 DPI, matching `terminator-rust`).
 pub const DEFAULT_FONT_SIZE_PT: u8 = 12;
 
@@ -144,6 +148,8 @@ impl Default for AppearanceConfig {
             blur: true,
             corner_radius_px: DEFAULT_CORNER_RADIUS_PX,
             font_family: DEFAULT_FONT_FAMILY.to_string(),
+            font_cjk_family: DEFAULT_CJK_FONT_FAMILY.to_string(),
+            font_mono_family: DEFAULT_MONO_FONT_FAMILY.to_string(),
             font_size_pt: DEFAULT_FONT_SIZE_PT,
         }
     }
@@ -165,6 +171,10 @@ pub struct AppearanceConfig {
     pub corner_radius_px: u32,
     /// Unified UI font family shared across m0-shell, GTK, Qt, Wayfire, fcitx5.
     pub font_family: String,
+    /// Chinese / CJK fallback font family paired with `font_family`.
+    pub font_cjk_family: String,
+    /// Monospace / terminal font family synced to `foot`, GTK/X11, and fontconfig.
+    pub font_mono_family: String,
     /// Unified UI font size in points (`8..=20` @ 96 logical DPI).
     pub font_size_pt: u8,
 }
@@ -323,11 +333,23 @@ pub fn validate(cfg: &Config) -> Result<(), ConfigError> {
             ),
         });
     }
-    let fam = cfg.appearance.font_family.trim();
-    if fam.is_empty() || fam.chars().any(|c| c.is_control()) {
-        return Err(ConfigError::Invalid {
-            detail: "appearance.font_family must be non-empty without control characters".into(),
-        });
+    for (field, raw) in [
+        ("appearance.font_family", cfg.appearance.font_family.as_str()),
+        (
+            "appearance.font_cjk_family",
+            cfg.appearance.font_cjk_family.as_str(),
+        ),
+        (
+            "appearance.font_mono_family",
+            cfg.appearance.font_mono_family.as_str(),
+        ),
+    ] {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() || trimmed.chars().any(|c| c.is_control()) {
+            return Err(ConfigError::Invalid {
+                detail: format!("{field} must be non-empty without control characters"),
+            });
+        }
     }
     let (flo, fhi) = FONT_SIZE_PT_RANGE;
     if cfg.appearance.font_size_pt < flo || cfg.appearance.font_size_pt > fhi {

@@ -12,7 +12,7 @@
 //! wakeup only delays a repaint to the next clock tick, never hangs.
 
 use std::io::{Read, Write};
-use std::os::unix::io::AsFd;
+use std::os::unix::io::{AsFd, AsRawFd, RawFd};
 use std::os::unix::net::UnixStream;
 use std::sync::Arc;
 use std::time::Duration;
@@ -40,6 +40,11 @@ impl Waker {
     /// clone behind the `Arc`.
     pub fn wake(&self) {
         let _ = (&*self.0).write(&[1]);
+    }
+
+    /// Raw file descriptor of the wake writer for async-signal-safe `write(2)`.
+    pub fn raw_fd(&self) -> RawFd {
+        self.0.as_raw_fd()
     }
 }
 

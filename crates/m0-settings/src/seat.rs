@@ -162,7 +162,9 @@ impl PointerHandler for App {
                         self.pointer_queue.push(PointerInput::Scroll { x, y, dy });
                     }
                 }
-                PointerEventKind::Release { .. } => {}
+                PointerEventKind::Release { button, .. } => {
+                    self.pointer_queue.push(PointerInput::Release { button });
+                }
             }
         }
     }

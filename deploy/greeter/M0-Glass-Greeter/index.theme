@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=M0-Glass-Greeter
+Comment=M0 Frosted-Glass Dark Login Theme for LightDM GTK Greeter
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=M0-Glass-Greeter
+IconTheme=Papirus-Dark
+CursorTheme=Adwaita

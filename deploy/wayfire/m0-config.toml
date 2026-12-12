@@ -6,8 +6,10 @@ icon_theme = "Papirus-Dark"
 opacity = 78
 blur = true
 corner_radius_px = 12
-font_family = "Noto Sans"
-font_size_pt = 12
+font_family = "Inter"
+font_cjk_family = "Noto Sans CJK SC DemiLight"
+font_mono_family = "DejaVu Sans Mono"
+font_size_pt = 11
 
 [animation]
 enable_animations = true

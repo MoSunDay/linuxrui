@@ -71,10 +71,27 @@ pub fn locale_from(
         .and_then(value)
 }
 
-/// [`locale_from`] for the process environment.
+/// [`locale_from`] for the process environment, falling back to `$M0_LANG` or
+/// `$LANGUAGE` when `$LANG` is `C`/`C.UTF-8`/unset (common in Wayland sessions).
 pub fn env_locale() -> Option<String> {
-    let var = |k: &str| std::env::var(k).ok().map(|v| v.to_string());
+    let var = |k: &str| std::env::var(k).ok();
     let (all, messages, lang) = (var("LC_ALL"), var("LC_MESSAGES"), var("LANG"));
+    if let Some(loc) = locale_from(all.as_deref(), messages.as_deref(), lang.as_deref()) {
+        if !loc.starts_with("C.") && !loc.eq_ignore_ascii_case("c.utf8") {
+            return Some(loc);
+        }
+    }
+    if let Some(m0) = var("M0_LANG").map(|v| v.trim().to_string()).filter(|v| !v.is_empty()) {
+        return Some(m0);
+    }
+    if let Some(langs) = var("LANGUAGE") {
+        for part in langs.split(':') {
+            let p = part.trim();
+            if !p.is_empty() && p != "C" && p != "POSIX" && !p.starts_with("C.") {
+                return Some(p.to_string());
+            }
+        }
+    }
     locale_from(all.as_deref(), messages.as_deref(), lang.as_deref())
 }
 

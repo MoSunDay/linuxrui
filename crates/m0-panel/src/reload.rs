@@ -28,6 +28,7 @@ pub struct PanelRuntime {
     pub glass: GlassPalette,
     pub corner_radius: u32,
     pub font_family: String,
+    pub font_cjk_family: String,
     pub font_scale: FontScale,
     pub timezone: String,
     pub icon_theme: String,
@@ -119,6 +120,7 @@ impl PanelRuntime {
                 glass: theme::glass_from_config(&cfg.appearance),
                 corner_radius: cfg.appearance.corner_radius_px,
                 font_family: cfg.appearance.font_family.clone(),
+                font_cjk_family: cfg.appearance.font_cjk_family.clone(),
                 font_scale: FontScale::from_pt(cfg.appearance.font_size_pt),
                 timezone: cfg.clock.timezone.clone(),
                 icon_theme: cfg.appearance.icon_theme.clone(),
@@ -167,6 +169,7 @@ pub fn apply_reload(current: &mut PanelRuntime, new: Config) -> Vec<String> {
     current.glass = theme::glass_from_config(&new.appearance);
     current.corner_radius = new.appearance.corner_radius_px;
     current.font_family = new.appearance.font_family;
+    current.font_cjk_family = new.appearance.font_cjk_family;
     current.font_scale = FontScale::from_pt(new.appearance.font_size_pt);
     current.timezone = new.clock.timezone;
     current.icon_theme = new.appearance.icon_theme;

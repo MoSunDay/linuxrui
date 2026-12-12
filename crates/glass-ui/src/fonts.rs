@@ -55,9 +55,10 @@ impl Default for FontScale {
     }
 }
 
-/// Preferred font family tiers: CJK collection first (covers Han + Latin),
-/// then Latin Noto Sans, DejaVu Sans, Ubuntu, and Droid fallback.
-const FONT_TIERS: [&str; 5] = [
+/// Preferred font family tiers: Inter (SF Pro optical twin for Latin/digits)
+/// followed by CJK collection (PingFang-like DemiLight/Regular Han), then fallbacks.
+const FONT_TIERS: [&str; 6] = [
+    "Inter",
     "NotoSansCJK",
     "NotoSans",
     "DejaVuSans",
@@ -87,28 +88,26 @@ pub fn pick_fonts(dirs: &[PathBuf]) -> Vec<PathBuf> {
 /// Like [`pick_fonts`], optionally prioritizing files matching `family` (e.g. `"Ubuntu"`)
 /// before falling back through the CJK + Latin system tiers.
 pub fn pick_fonts_for_family(dirs: &[PathBuf], family: &str) -> Vec<PathBuf> {
+    pick_fonts_for_pair(dirs, family, "")
+}
+
+/// Scan `dirs` and prioritize both `ui_family` (Latin/UI) and `cjk_family` (Han/CJK)
+/// before falling back through the default CJK + Latin system tiers.
+pub fn pick_fonts_for_pair(dirs: &[PathBuf], ui_family: &str, cjk_family: &str) -> Vec<PathBuf> {
     let mut files = Vec::new();
     for dir in dirs {
         walk_fonts(dir, 0, &mut files);
     }
-    let normalized: String = family
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric())
-        .collect();
-    let mut tiers: Vec<String> = Vec::with_capacity(FONT_TIERS.len() + 1);
-    if !normalized.is_empty()
-        && !normalized.eq_ignore_ascii_case("NotoSans")
-        && !normalized.eq_ignore_ascii_case("NotoSansCJK")
-        && !normalized.eq_ignore_ascii_case("NotoSansCJKSC")
-    {
-        tiers.push(normalized);
-    }
+    let mut tiers: Vec<String> = Vec::with_capacity(FONT_TIERS.len() + 2);
+    push_family_tier(&mut tiers, ui_family);
+    push_family_tier(&mut tiers, cjk_family);
     for tier in FONT_TIERS {
         if !tiers.iter().any(|t| t.eq_ignore_ascii_case(tier)) {
             tiers.push(tier.to_string());
         }
     }
 
+    let cjk_prefers_regular = !cjk_family.trim().is_empty() && !cjk_family.contains("DemiLight");
     let mut picked: Vec<PathBuf> = Vec::new();
     for tier in &tiers {
         let mut candidates: Vec<(usize, String, PathBuf)> = files
@@ -119,7 +118,19 @@ pub fn pick_fonts_for_family(dirs: &[PathBuf], family: &str) -> Vec<PathBuf> {
                 if !tier_match(name, tier) {
                     return None;
                 }
-                let weight = FONT_MARKERS.iter().filter(|m| name.contains(*m)).count();
+                let mut weight = FONT_MARKERS.iter().filter(|m| name.contains(*m)).count();
+                // Prefer PingFang-like refined DemiLight weight for Noto Sans CJK when installed,
+                // unless the caller explicitly asked for a non-DemiLight CJK face.
+                if tier.eq_ignore_ascii_case("NotoSansCJK") {
+                    if !cjk_prefers_regular && name.contains("DemiLight") && !name.contains("Mono")
+                    {
+                        weight = 0;
+                    } else if weight == 0 {
+                        weight = 1;
+                    } else {
+                        weight += 1;
+                    }
+                }
                 Some((weight, name.to_string(), f.clone()))
             })
             .collect();
@@ -131,14 +142,47 @@ pub fn pick_fonts_for_family(dirs: &[PathBuf], family: &str) -> Vec<PathBuf> {
     picked
 }
 
+fn push_family_tier(tiers: &mut Vec<String>, family: &str) {
+    let normalized: String = family
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect();
+    if !normalized.is_empty()
+        && !normalized.eq_ignore_ascii_case("NotoSans")
+        && !normalized.eq_ignore_ascii_case("NotoSansCJK")
+        && !normalized.eq_ignore_ascii_case("NotoSansCJKSC")
+        && !tiers.iter().any(|t| t.eq_ignore_ascii_case(&normalized))
+    {
+        tiers.push(normalized);
+    }
+}
+
 /// Load a ready-to-use system [`FontStack`] covering CJK + Latin.
 pub fn load_system_fonts() -> (FontStack, Vec<PathBuf>) {
-    load_fonts_for_family("")
+    load_fonts_for_pair("", "")
 }
 
 /// Load a system [`FontStack`] honoring `family` when present, with CJK fallback.
 pub fn load_fonts_for_family(family: &str) -> (FontStack, Vec<PathBuf>) {
-    let paths = pick_fonts_for_family(&text_core::system_font_dirs(), family);
+    load_fonts_for_pair(family, "")
+}
+
+/// Load a system [`FontStack`] honoring exact `(ui_family, cjk_family)` via fontconfig
+/// lookup first, followed by filesystem tier fallbacks so CJK + Latin glyphs never tofu.
+pub fn load_fonts_for_pair(ui_family: &str, cjk_family: &str) -> (FontStack, Vec<PathBuf>) {
+    let mut paths: Vec<PathBuf> = Vec::new();
+    for fam in [ui_family, cjk_family] {
+        if let Some(p) = crate::font_catalog::resolve_font_file(fam) {
+            if !paths.contains(&p) {
+                paths.push(p);
+            }
+        }
+    }
+    for p in pick_fonts_for_pair(&text_core::system_font_dirs(), ui_family, cjk_family) {
+        if !paths.contains(&p) {
+            paths.push(p);
+        }
+    }
     let refs: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();
     (FontStack::from_paths(&refs), paths)
 }

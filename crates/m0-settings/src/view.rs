@@ -8,29 +8,35 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use glass_ui::canvas::Canvas;
 use glass_ui::fonts::{shape_elided, FontScale};
 use glass_ui::palette::{GlassPalette, Rgba};
 use text_core::{FontStack, ShapedText};
 
+pub use crate::paint::paint;
+
 use crate::messages::{t, Lang, MsgId};
 use crate::model::{
-    DiagRow, Page, RowKind, SettingsModel, FONT_SIZE_UI_MAX, FONT_SIZE_UI_MIN, HEIGHT_UI_MAX,
-    HEIGHT_UI_MIN, OPACITY_UI_MAX, OPACITY_UI_MIN, RADIUS_UI_MAX, RADIUS_UI_MIN,
+    is_font_row, is_slider_row, DiagRow, Page, RowKind, SettingsModel, FONT_SIZE_UI_MAX,
+    FONT_SIZE_UI_MIN, HEIGHT_UI_MAX, HEIGHT_UI_MIN, OPACITY_UI_MAX, OPACITY_UI_MIN, RADIUS_UI_MAX,
+    RADIUS_UI_MIN,
 };
 
 /// Window design size, logical px.
-pub const WINDOW_W: u32 = 590;
-pub const WINDOW_H: u32 = 656;
+pub const WINDOW_W: u32 = 620;
+pub const WINDOW_H: u32 = 772;
 
-/// Titlebar and row geometry (logical px).
-pub const TITLEBAR_H: u32 = 50;
-pub const ROW_H: u32 = 40;
-pub const HEADER_Y: u32 = 10;
-pub const ROWS_Y0: u32 = 60;
+/// Titlebar, Fonts card, and row geometry (logical px).
+pub const TITLEBAR_H: u32 = 46;
+pub const ROW_H: u32 = 34;
+pub const HEADER_Y: u32 = 9;
+pub const ROWS_Y0: u32 = 52;
+pub const FONT_GROUP_PAD_TOP: u32 = 6;
+pub const FONT_GROUP_HEADER_H: u32 = 24;
+pub const FONT_GROUP_PAD_BOTTOM: u32 = 6;
+pub const FONT_GROUP_GAP: u32 = 6;
 pub const PAD_X: u32 = 18;
 pub const VALUE_RIGHT_PAD: u32 = 22;
-pub const FOOTER_BOTTOM_PAD: u32 = 34;
+pub const FOOTER_BOTTOM_PAD: u32 = 30;
 pub const FLASH_MS: u64 = 1500;
 
 /// Legacy constants kept for view_tests parity.
@@ -38,12 +44,16 @@ pub const FLASH_MS: u64 = 1500;
 pub const FOCUS_BAR_W: u32 = 3;
 
 /// Hit-test target for pointer interaction (logical coordinates).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum HitTarget {
     TitlebarDrag,
     DiagButton,
     CloseButton,
-    Row { index: usize, right_half: bool },
+    Row {
+        index: usize,
+        right_half: bool,
+        slider_ratio: Option<f32>,
+    },
 }
 
 /// Interactive hover state carried by the event loop.
@@ -92,6 +102,9 @@ pub fn row_value(model: &SettingsModel, row: RowKind, lang: Lang) -> String {
         .to_string(),
         RowKind::Opacity => format!("{}%", model.edits.opacity),
         RowKind::CornerRadius => format!("{} px", model.edits.corner_radius),
+        RowKind::FontFamily => format!("‹ {} ›", model.edits.font_family),
+        RowKind::FontCjkFamily => format!("‹ {} ›", model.edits.font_cjk_family),
+        RowKind::FontMonoFamily => format!("‹ {} ›", model.edits.font_mono_family),
         RowKind::FontSize => format!("{} pt", model.edits.font_size),
         RowKind::PanelHeight => format!("{} px", model.edits.panel_height),
         RowKind::PanelPosition => t(
@@ -121,7 +134,11 @@ pub fn row_value(model: &SettingsModel, row: RowKind, lang: Lang) -> String {
             },
         )
         .to_string(),
-        RowKind::Audio | RowKind::Network => t(lang, MsgId::ValueOpen).to_string(),
+        RowKind::Display
+        | RowKind::Audio
+        | RowKind::Network
+        | RowKind::Bluetooth
+        | RowKind::TaskManager => t(lang, MsgId::ValueOpen).to_string(),
         RowKind::Save | RowKind::Quit => String::new(),
     }
 }
@@ -151,17 +168,66 @@ fn slider_ratio(model: &SettingsModel, row: RowKind) -> Option<f32> {
 }
 
 /// Close button rect `(x, y, size)` in logical px in the top-right titlebar.
-fn close_rect(width: u32) -> (u32, u32, u32) {
+pub(crate) fn close_rect(width: u32) -> (u32, u32, u32) {
     let sz = 28;
     (width.saturating_sub(14 + sz), (TITLEBAR_H - sz) / 2, sz)
 }
 
 /// Diagnostics toggle button rect `(x, y, w, h)` in logical px left of the close button.
-fn diag_rect(width: u32) -> (u32, u32, u32, u32) {
+pub(crate) fn diag_rect(width: u32) -> (u32, u32, u32, u32) {
     let (cx, _, _) = close_rect(width);
     let w = 72;
     let h = 26;
     (cx.saturating_sub(w + 8), (TITLEBAR_H - h) / 2, w, h)
+}
+
+/// Contiguous `(start_index, len)` of the grouped Fonts section in `rows`.
+pub fn font_group_span(rows: &[RowKind]) -> Option<(usize, usize)> {
+    let start = rows.iter().position(|r| is_font_row(*r))?;
+    let len = rows[start..].iter().take_while(|r| is_font_row(**r)).count();
+    (len > 0).then_some((start, len))
+}
+
+/// Logical `(x, y, w, h)` card bounds enclosing the grouped Fonts section.
+pub fn font_group_rect(rows: &[RowKind], width: u32) -> Option<(u32, u32, u32, u32)> {
+    let (start, len) = font_group_span(rows)?;
+    let y = ROWS_Y0 + (start as u32) * ROW_H + FONT_GROUP_PAD_TOP;
+    let h = FONT_GROUP_HEADER_H + (len as u32) * ROW_H + FONT_GROUP_PAD_BOTTOM;
+    Some((PAD_X, y, width.saturating_sub(PAD_X * 2), h))
+}
+
+/// Logical top `y` coordinate of row `index`, accounting for the Fonts card header & gaps.
+pub fn row_y(rows: &[RowKind], index: usize) -> u32 {
+    if let Some((start, len)) = font_group_span(rows) {
+        let group_y = ROWS_Y0 + (start as u32) * ROW_H + FONT_GROUP_PAD_TOP;
+        let group_h = FONT_GROUP_HEADER_H + (len as u32) * ROW_H + FONT_GROUP_PAD_BOTTOM;
+        if index < start {
+            ROWS_Y0 + (index as u32) * ROW_H
+        } else if index < start + len {
+            group_y + FONT_GROUP_HEADER_H + ((index - start) as u32) * ROW_H
+        } else {
+            group_y + group_h + FONT_GROUP_GAP + ((index - (start + len)) as u32) * ROW_H
+        }
+    } else {
+        ROWS_Y0 + (index as u32) * ROW_H
+    }
+}
+
+/// Logical `(track_x, track_w)` for numeric slider tracks.
+pub fn slider_track_x(width: u32, in_font_card: bool) -> (u32, u32) {
+    let inset = if in_font_card { 6 } else { 0 };
+    let track_w = 112;
+    let track_x = width.saturating_sub(VALUE_RIGHT_PAD + 84 + inset + track_w);
+    (track_x, track_w)
+}
+
+/// Normalized `0.0..=1.0` ratio for a logical `x` coordinate along a slider track.
+pub fn slider_ratio_for_x(width: u32, in_font_card: bool, x: f64) -> f32 {
+    let (tx, tw) = slider_track_x(width, in_font_card);
+    if tw == 0 {
+        return 0.0;
+    }
+    (((x - tx as f64) / tw as f64) as f32).clamp(0.0, 1.0)
 }
 
 /// Hit-test a surface-local logical pointer position against titlebar buttons and rows.
@@ -179,14 +245,29 @@ pub fn hit_test(width: u32, x: f64, y: f64, model: &SettingsModel) -> Option<Hit
         return Some(HitTarget::TitlebarDrag);
     }
     if model.page == Page::Settings && py >= ROWS_Y0 {
-        let idx = ((py - ROWS_Y0) / ROW_H) as usize;
-        if idx < model.rows.len() {
-            // Right 45% of a numeric row increments; left side decrements.
-            let right_half = px >= width * 55 / 100;
-            return Some(HitTarget::Row {
-                index: idx,
-                right_half,
-            });
+        for idx in 0..model.rows.len() {
+            let ry = row_y(&model.rows, idx);
+            if py >= ry && py < ry + ROW_H {
+                let row = model.rows[idx];
+                let slider_ratio = if is_slider_row(row) {
+                    let (tx, tw) = slider_track_x(width, is_font_row(row));
+                    let pad = 6;
+                    if px >= tx.saturating_sub(pad) && px <= tx + tw + pad {
+                        Some(slider_ratio_for_x(width, is_font_row(row), x))
+                    } else {
+                        None
+                    }
+                } else {
+                    None
+                };
+                // Right 45% of a numeric/selector row steps forward; left side steps backward.
+                let right_half = px >= width * 55 / 100;
+                return Some(HitTarget::Row {
+                    index: idx,
+                    right_half,
+                    slider_ratio,
+                });
+            }
         }
     }
     None
@@ -223,6 +304,9 @@ pub struct Frame {
     pub corner_radius: u32,
     pub header: PlacedLine,
     pub diag_btn: PlacedLine,
+    pub font_card: Option<(u32, u32, u32, u32)>,
+    pub font_card_title: Option<PlacedLine>,
+    pub font_card_sample: Option<PlacedLine>,
     pub rows: Vec<RowLayout>,
     pub footer: PlacedLine,
     pub flash: Option<PlacedLine>,
@@ -315,9 +399,40 @@ pub fn layout_rows_scaled(
         palette.text,
     );
 
+    let font_card = font_group_rect(&model.rows, width);
+    let (font_card_title, font_card_sample) = if let Some((gx, gy, gw, _)) = font_card {
+        let title_sh = shape_elided(
+            fonts,
+            t(lang, MsgId::SectionFonts),
+            font.small_px,
+            (gw * 45 / 100) * s,
+        );
+        let title_line = centered(
+            title_sh,
+            (gx + 10) * s,
+            gy * s,
+            FONT_GROUP_HEADER_H * s,
+            palette.accent,
+        );
+        let sample_sh = shape_elided(fonts, "Aa 汉字 0123", font.small_px, (gw * 45 / 100) * s);
+        let sample_x = (gx + gw).saturating_sub(10) * s;
+        let sample_line = centered(
+            sample_sh.clone(),
+            sample_x.saturating_sub(sample_sh.width_px),
+            gy * s,
+            FONT_GROUP_HEADER_H * s,
+            palette.text_muted,
+        );
+        (Some(title_line), Some(sample_line))
+    } else {
+        (None, None)
+    };
+
     let mut rows = Vec::new();
     for (index, &row) in model.rows.iter().enumerate() {
-        let y = (ROWS_Y0 + (index as u32) * ROW_H) * s;
+        let y = row_y(&model.rows, index) * s;
+        let in_font_card = is_font_row(row);
+        let inset_x = if in_font_card { 6 } else { 0 };
         let focused = index == model.focus;
         let is_save = row == RowKind::Save;
         let label_color = if is_save && focused {
@@ -336,25 +451,37 @@ pub fn layout_rows_scaled(
                 RowKind::Blur => MsgId::RowBlur,
                 RowKind::Opacity => MsgId::RowOpacity,
                 RowKind::CornerRadius => MsgId::RowCornerRadius,
+                RowKind::FontFamily => MsgId::RowFontFamily,
+                RowKind::FontCjkFamily => MsgId::RowFontCjk,
+                RowKind::FontMonoFamily => MsgId::RowFontMono,
                 RowKind::FontSize => MsgId::RowFontSize,
                 RowKind::PanelHeight => MsgId::RowHeight,
                 RowKind::PanelPosition => MsgId::RowPosition,
                 RowKind::Hour12 => MsgId::RowHour12,
                 RowKind::Animations => MsgId::RowAnimations,
+                RowKind::Display => MsgId::RowDisplay,
                 RowKind::Audio => MsgId::RowAudio,
                 RowKind::Network => MsgId::RowNetwork,
+                RowKind::Bluetooth => MsgId::RowBluetooth,
+                RowKind::TaskManager => MsgId::RowTaskManager,
                 RowKind::Save => MsgId::RowSave,
                 RowKind::Quit => MsgId::RowQuit,
             },
         );
-        let max_lbl_w = if slider_ratio(model, row).is_some() {
-            bw * 44 / 100
+        let is_font_picker = matches!(
+            row,
+            RowKind::FontFamily | RowKind::FontCjkFamily | RowKind::FontMonoFamily
+        );
+        let max_lbl_w = if is_font_picker {
+            bw * 34 / 100
+        } else if slider_ratio(model, row).is_some() {
+            bw * 42 / 100
         } else {
-            bw * 60 / 100
+            bw * 58 / 100
         };
         let label = centered(
             shape_elided(fonts, label_text, font.body_px, max_lbl_w),
-            (PAD_X + 10) * s,
+            (PAD_X + 10 + inset_x) * s,
             y,
             ROW_H * s,
             label_color,
@@ -363,8 +490,13 @@ pub fn layout_rows_scaled(
         let value = if value_text.is_empty() {
             None
         } else {
-            let shaped = fonts.shape(&value_text, font.body_px);
-            let x = bw.saturating_sub((VALUE_RIGHT_PAD + 8) * s + shaped.width_px);
+            let max_val_w = if is_font_picker {
+                bw * 54 / 100
+            } else {
+                bw * 36 / 100
+            };
+            let shaped = shape_elided(fonts, &value_text, font.body_px, max_val_w);
+            let x = bw.saturating_sub((VALUE_RIGHT_PAD + 8 + inset_x) * s + shaped.width_px);
             let vcol = if focused {
                 palette.accent
             } else {
@@ -411,6 +543,9 @@ pub fn layout_rows_scaled(
         corner_radius,
         header,
         diag_btn,
+        font_card,
+        font_card_title,
+        font_card_sample,
         rows,
         footer,
         flash,
@@ -506,164 +641,11 @@ fn layout_diag(
         corner_radius,
         header,
         diag_btn,
+        font_card: None,
+        font_card_title: None,
+        font_card_sample: None,
         rows,
         footer,
         flash: None,
-    }
-}
-
-/// Rasterize [`Frame`] into a premultiplied `Argb8888` buffer sized
-/// `(frame.width * frame.scale) * (frame.height * frame.scale) * 4`.
-pub fn paint(frame: &Frame, hover: HoverState, buf: &mut [u8]) {
-    let s = frame.scale.clamp(1, 4);
-    let bw = frame.width * s;
-    let bh = frame.height * s;
-    if buf.len() < (bw as usize) * (bh as usize) * 4 {
-        return;
-    }
-    let pal = &frame.palette;
-    let mut c = Canvas::new(buf, bw, bh);
-    c.clear_transparent();
-    c.fill_glass_surface(0, 0, bw, bh, (frame.corner_radius * s) as f32, pal);
-
-    // CSD Titlebar divider
-    c.fill_rect(
-        (12 * s) as i32,
-        (TITLEBAR_H * s) as i32,
-        bw.saturating_sub(24 * s),
-        s,
-        pal.border,
-    );
-
-    // Diagnostics pill button
-    let (dx, dy, dw, dh) = diag_rect(frame.width);
-    c.fill_rounded_rect(
-        (dx * s) as i32,
-        (dy * s) as i32,
-        dw * s,
-        dh * s,
-        (7 * s) as f32,
-        if hover.diag {
-            pal.pill_hover
-        } else {
-            pal.pill_bg
-        },
-    );
-    c.draw_shaped(
-        frame.diag_btn.x as i32,
-        frame.diag_btn.y as i32,
-        &frame.diag_btn.shaped,
-        frame.diag_btn.color,
-    );
-
-    // Close button (`×`)
-    let (cx, cy, csz) = close_rect(frame.width);
-    let close_bg = if hover.close {
-        Rgba::new(pal.danger.r, pal.danger.g, pal.danger.b, 210)
-    } else {
-        pal.pill_bg
-    };
-    c.fill_rounded_rect(
-        (cx * s) as i32,
-        (cy * s) as i32,
-        csz * s,
-        csz * s,
-        (csz * s) as f32 * 0.5,
-        close_bg,
-    );
-    c.draw_close_icon(
-        (cx * s) as i32,
-        (cy * s) as i32,
-        csz * s,
-        if hover.close {
-            pal.text_on_accent
-        } else {
-            pal.text_muted
-        },
-    );
-
-    // Rows
-    for row in &frame.rows {
-        let row_x = (PAD_X * s) as i32;
-        let row_w = bw.saturating_sub(PAD_X * 2 * s);
-        let row_h = ROW_H.saturating_sub(4) * s;
-        let row_y = row.y as i32 + (2 * s) as i32;
-        let is_hover = hover.row == Some(row.index);
-        let is_save = row.kind == Some(RowKind::Save);
-
-        if is_save {
-            let bg = if row.focused || is_hover {
-                pal.accent_soft
-            } else {
-                pal.pill_active
-            };
-            c.fill_rounded_rect(row_x, row_y, row_w, row_h, (9 * s) as f32, bg);
-            c.stroke_rounded_rect(
-                row_x,
-                row_y,
-                row_w,
-                row_h,
-                (9 * s) as f32,
-                s as f32,
-                pal.accent.with_alpha(150),
-            );
-        } else if row.focused {
-            c.fill_rounded_rect(row_x, row_y, row_w, row_h, (9 * s) as f32, pal.pill_active);
-            c.fill_rounded_rect(
-                row_x + (2 * s) as i32,
-                row_y + (6 * s) as i32,
-                3 * s,
-                row_h.saturating_sub(12 * s),
-                1.5 * s as f32,
-                pal.accent,
-            );
-        } else if is_hover {
-            c.fill_rounded_rect(row_x, row_y, row_w, row_h, (9 * s) as f32, pal.pill_hover);
-        } else if row.kind.is_some() {
-            c.fill_rounded_rect(row_x, row_y, row_w, row_h, (9 * s) as f32, pal.pill_bg);
-        }
-
-        // Visual slider track for numeric rows (Opacity / CornerRadius / FontSize / PanelHeight)
-        if let Some(ratio) = row.slider {
-            let track_w = 100 * s;
-            let track_h = 6 * s;
-            let track_x = (bw.saturating_sub((VALUE_RIGHT_PAD + 94) * s + track_w)) as i32;
-            let track_y = row_y + ((row_h.saturating_sub(track_h)) / 2) as i32;
-            c.fill_rounded_rect(
-                track_x,
-                track_y,
-                track_w,
-                track_h,
-                (3 * s) as f32,
-                pal.pill_bg,
-            );
-            let fill_w = ((track_w as f32) * ratio).round().max((6 * s) as f32) as u32;
-            c.fill_rounded_rect(
-                track_x,
-                track_y,
-                fill_w.min(track_w),
-                track_h,
-                (3 * s) as f32,
-                pal.accent,
-            );
-        }
-    }
-
-    // Draw all text runs cleanly on top.
-    for line in frame
-        .rows
-        .iter()
-        .flat_map(|r| [Some(&r.label), r.value.as_ref()].into_iter().flatten())
-        .chain(
-            [
-                Some(&frame.header),
-                Some(&frame.footer),
-                frame.flash.as_ref(),
-            ]
-            .into_iter()
-            .flatten(),
-        )
-    {
-        c.draw_shaped(line.x as i32, line.y as i32, &line.shaped, line.color);
     }
 }

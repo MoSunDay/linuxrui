@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 use zbus::blocking::Connection;
 
 use crate::notify_launch;
-use crate::notify_model::{CloseReason, ModelEvent, NotifyModel, NotifyView, Verdict};
+use crate::notify_model::{CloseReason, HistoryItem, ModelEvent, NotifyModel, NotifyView, Verdict};
 use crate::notifyd_iface::{emit_closed, emit_invoked, NotificationsIface};
 use crate::wake::Waker;
 
@@ -173,6 +173,32 @@ impl NotifydHandle {
     /// Set once an emission failed after ownership: session bus gone.
     pub fn take_bus_lost(&self) -> bool {
         self.shared.bus_lost.swap(false, Ordering::SeqCst)
+    }
+
+    pub fn dnd(&self) -> bool {
+        self.shared.model.lock().unwrap().dnd()
+    }
+
+    pub fn toggle_dnd(&self) -> bool {
+        let now = self.shared.model.lock().unwrap().toggle_dnd();
+        self.shared.publish();
+        now
+    }
+
+    pub fn history(&self) -> Vec<HistoryItem> {
+        self.shared.model.lock().unwrap().history().to_vec()
+    }
+
+    pub fn unread(&self) -> usize {
+        self.shared.model.lock().unwrap().unread()
+    }
+
+    pub fn mark_read(&self) {
+        self.shared.model.lock().unwrap().mark_read();
+    }
+
+    pub fn clear_history(&self) {
+        self.shared.model.lock().unwrap().clear_history();
     }
 }
 

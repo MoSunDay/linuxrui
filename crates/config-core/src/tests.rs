@@ -31,6 +31,8 @@ fn sample() -> Config {
             blur: true,
             corner_radius_px: 12,
             font_family: "Noto Sans".into(),
+            font_cjk_family: "Noto Sans CJK SC DemiLight".into(),
+            font_mono_family: "DejaVu Sans Mono".into(),
             font_size_pt: 12,
         },
         animation: AnimationConfig {
@@ -253,6 +255,18 @@ fn out_of_range_values_are_invalid() {
     ));
     let mut cfg = sample();
     cfg.appearance.font_family = "Bad\nFont".into();
+    assert!(matches!(
+        crate::validate(&cfg).unwrap_err(),
+        ConfigError::Invalid { .. }
+    ));
+    let mut cfg = sample();
+    cfg.appearance.font_cjk_family = "  ".into();
+    assert!(matches!(
+        crate::validate(&cfg).unwrap_err(),
+        ConfigError::Invalid { .. }
+    ));
+    let mut cfg = sample();
+    cfg.appearance.font_mono_family = "Bad\tMono".into();
     assert!(matches!(
         crate::validate(&cfg).unwrap_err(),
         ConfigError::Invalid { .. }

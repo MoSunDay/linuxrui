@@ -1,0 +1,13 @@
+[Unit]
+Description=fcitx5 input method (ior host, Wayland + X11 session-aware)
+After=dbus.socket graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/m0-fcitx5-launch
+Restart=always
+RestartSec=1
+TimeoutStartSec=45
+
+[Install]
+WantedBy=default.target

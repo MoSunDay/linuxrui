@@ -8,6 +8,7 @@ use glass_ui::fonts::FontScale;
 pub enum PowerAction {
     Settings,
     Lock,
+    Suspend,
     Logout,
     Reboot,
     Shutdown,
@@ -34,6 +35,12 @@ pub const POWER_ITEMS: &[PowerMenuItem] = &[
         action: PowerAction::Lock,
         label_en: "Lock Screen",
         label_zh: "锁定屏幕",
+        danger: false,
+    },
+    PowerMenuItem {
+        action: PowerAction::Suspend,
+        label_en: "Suspend",
+        label_zh: "挂起休眠",
         danger: false,
     },
     PowerMenuItem {
@@ -104,14 +111,34 @@ pub fn prefer_zh() -> bool {
     false
 }
 
-/// Spawn a detached background desktop utility without blocking the panel loop.
+/// Spawn a detached background desktop utility without blocking or leaving zombies.
+///
+/// Uses a short-lived `/bin/sh` double-fork (`"$@" &`) whose immediate exit is
+/// synchronously reaped via `.status()`, reparenting the launched process to init
+/// without touching `SIGCHLD` (which would break `Command::output()` with `ECHILD`).
 pub fn spawn_detached(program: &str, args: &[&str]) {
-    let _ = Command::new(program)
+    let _ = Command::new("/bin/sh")
+        .args(["-c", "\"$@\" </dev/null >/dev/null 2>&1 &", "_"])
+        .arg(program)
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .spawn();
+        .status();
+}
+
+/// Open an interactive terminal monitor (`top`) without pulling in XFCE tools.
+pub fn spawn_terminal_monitor() {
+    spawn_detached(
+        "sh",
+        &[
+            "-c",
+            "if command -v btop >/dev/null 2>&1; then cmd=btop; elif command -v htop >/dev/null 2>&1; then cmd=htop; else cmd=top; fi; \
+             if command -v foot >/dev/null 2>&1; then exec foot -T 'System Monitor' $cmd; \
+             elif [ -x \"$HOME/.local/bin/terminator-rust\" ]; then exec \"$HOME/.local/bin/terminator-rust\"; \
+             else exec xterm -e $cmd; fi",
+        ],
+    );
 }
 
 /// Execute the selected session/power action.
@@ -119,6 +146,7 @@ pub fn execute(action: PowerAction) {
     match action {
         PowerAction::Settings => spawn_detached("m0-settings", &[]),
         PowerAction::Lock => spawn_detached("swaylock", &["-f", "-c", "121620"]),
+        PowerAction::Suspend => spawn_detached("systemctl", &["suspend"]),
         PowerAction::Logout => {
             if let Ok(session_id) = std::env::var("XDG_SESSION_ID") {
                 if !session_id.is_empty() {

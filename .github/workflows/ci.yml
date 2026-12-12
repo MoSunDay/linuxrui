@@ -1,4 +1,4 @@
-# CI (plan §10.2) — pinned toolchain via rust-toolchain.toml (1.97.1),
+# CI (plan §10.2) — pinned toolchain via rust-toolchain.toml (1.100.1),
 # everything --locked. Host jobs cover what a container can honestly
 # prove; the fixed Debian 12 / Fedora 43 VM packaging + acceptance runs
 # are driven by scripts/m4/ on the maintainer harness (see
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.97.1"
+          toolchain: "1.100.1"
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - name: system packages (pkg-config build deps + headless harness)
@@ -53,7 +53,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.97.1"
+          toolchain: "1.100.1"
       - name: cargo tree record (§10.2)
         run: |
           cargo tree --locked -e features,normal,build \
@@ -85,7 +85,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          toolchain: "1.97.1"
+          toolchain: "1.100.1"
       - uses: Swatinem/rust-cache@v2
       - name: system packages (pkg-config build deps)
         run: |

@@ -115,6 +115,11 @@ pub fn run(options: RunOptions) -> Result<i32, String> {
             POPUP_W, POPUP_H,
         )));
     ui.show().map_err(|e| e.to_string())?;
+    // MinimalSoftwareWindow starts inactive with no focused item; activate it
+    // and focus `query-input` immediately so typing searches right away.
+    app.window
+        .dispatch_event(slint::platform::WindowEvent::WindowActiveChanged(true));
+    ui.invoke_focus_search();
     println!("SURFACE_MODE={}", options.mode.name());
 
     // Fail fast on bad --inject-keys / --inject-text specs and log both
@@ -197,6 +202,12 @@ pub fn run(options: RunOptions) -> Result<i32, String> {
         tick(&mut app, &options, &mut injection, &mut watch);
         quit = app.quit;
     }
+    // Unmap the overlay surface immediately so keyboard focus returns to the
+    // newly launched app (e.g. Firefox) in <1ms without any visual freeze.
+    glass_ui::blur::BlurManager::clear(&mut app.surface_blur);
+    app.surface.attach(None, 0, 0);
+    app.surface.commit();
+    let _ = app.conn.flush();
     // Owner cleanup (§5.3): release the singleton key on clean exit; a
     // crashed owner is detected by the next invocation's connect probe.
     if let Some(owner) = &app.singleton_owner {
@@ -207,7 +218,16 @@ pub fn run(options: RunOptions) -> Result<i32, String> {
     if let Some(registration) = &app.dbus_name {
         dbus_name::release(registration);
     }
-    let reaped = app.reaper.drain(REAP_TIMEOUT);
+    // Only block on child exit during scripted acceptance harnesses (--inject-*);
+    // interactive GUI launches (Firefox, Chrome, etc.) stay alive and must NEVER
+    // stall launcher exit for 3 seconds.
+    let scripted = !options.inject_spec.is_empty() || !options.inject_text.is_empty();
+    let reaped = if scripted {
+        app.reaper.drain(REAP_TIMEOUT)
+    } else {
+        app.reaper.poll();
+        true
+    };
     println!("{}", app.reaper.summary_line());
     println!("REAPED_ALL={}", reaped);
     Ok(quit.unwrap_or(0))
@@ -310,17 +330,34 @@ fn tick(
         }
     }
 
-    for action in app.take_keys() {
-        let text = keys::slint_text(action);
+    if app.focus_dirty {
+        app.focus_dirty = false;
         app.window
-            .dispatch_event(slint::platform::WindowEvent::KeyPressed { text });
+            .dispatch_event(slint::platform::WindowEvent::WindowActiveChanged(
+                app.keyboard_focus,
+            ));
+        if app.keyboard_focus {
+            if let Some(ui) = app.ui.upgrade() {
+                ui.invoke_focus_search();
+            }
+        }
     }
-    for chunk in app.take_text() {
+
+    let pending_keys = app.take_keys();
+    let pending_text = app.take_text();
+    if !pending_keys.is_empty() || !pending_text.is_empty() {
+        app.window
+            .dispatch_event(slint::platform::WindowEvent::WindowActiveChanged(true));
+        if let Some(ui) = app.ui.upgrade() {
+            ui.invoke_focus_search();
+        }
+    }
+    for action in pending_keys {
+        dispatch_key_text(app, keys::slint_text(action));
+    }
+    for chunk in pending_text {
         for ch in chunk.chars() {
-            app.window
-                .dispatch_event(slint::platform::WindowEvent::KeyPressed {
-                    text: slint::SharedString::from(ch),
-                });
+            dispatch_key_text(app, slint::SharedString::from(ch));
         }
     }
     for ev in app.take_pointer_events() {
@@ -328,18 +365,19 @@ fn tick(
     }
     sync_ime(app);
 
-    match ui_state::take(&app.ui_hub) {
-        Some(UiAction::Dismiss) => match app.session.ime.on_dismiss() {
-            ime::DismissOutcome::CommitPreedit => sync_ime(app),
-            ime::DismissOutcome::ClosePopup => app.request_quit(0),
-        },
-        Some(UiAction::Activate(index)) => match app.session.ime.on_submit() {
-            ime::SubmitOutcome::CommitPreedit => sync_ime(app),
-            ime::SubmitOutcome::LaunchSelection => activate(app, index),
-        },
-        Some(UiAction::ActivateAction { row, action }) => activate_action(app, row, action),
-        Some(UiAction::QueryChanged(query)) => apply_query(app, &query),
-        None => {}
+    for action in ui_state::drain(&app.ui_hub) {
+        match action {
+            UiAction::Dismiss => match app.session.ime.on_dismiss() {
+                ime::DismissOutcome::CommitPreedit => sync_ime(app),
+                ime::DismissOutcome::ClosePopup => app.request_quit(0),
+            },
+            UiAction::Activate(index) => match app.session.ime.on_submit() {
+                ime::SubmitOutcome::CommitPreedit => sync_ime(app),
+                ime::SubmitOutcome::LaunchSelection => activate(app, index),
+            },
+            UiAction::ActivateAction { row, action } => activate_action(app, row, action),
+            UiAction::QueryChanged(query) => apply_query(app, &query),
+        }
     }
 
     // Focus loss (§6.1): only an actual true->false transition counts
@@ -436,7 +474,9 @@ fn dispatch_script_step(app: &mut App, step: Step) {
 
 fn dispatch_key_text(app: &App, text: slint::SharedString) {
     app.window
-        .dispatch_event(slint::platform::WindowEvent::KeyPressed { text });
+        .dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
+    app.window
+        .dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
 }
 
 /// Re-rank on query change and push the filtered model to the UI.
@@ -522,6 +562,7 @@ fn begin_launch(
             let seat = app.seat.clone();
             app.activation
                 .begin_request(serial, plan, &surface, seat.as_ref(), &app.qh);
+            let _ = app.conn.flush();
             println!("TOKEN_REQUESTED serial={serial}");
         }
         TokenDecision::Omit { reason } => {

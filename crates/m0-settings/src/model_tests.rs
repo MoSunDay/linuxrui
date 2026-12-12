@@ -29,14 +29,22 @@ fn row_idx(kind: RowKind) -> usize {
 }
 
 #[test]
-fn rows_include_glass_controls_with_save_before_quit() {
+fn rows_include_glass_controls_and_grouped_fonts_with_save_before_quit() {
     let rows = default_rows();
-    assert_eq!(rows.len(), 13);
+    assert_eq!(rows.len(), 19);
     assert_eq!(rows[0], RowKind::Theme);
     assert_eq!(rows[1], RowKind::Blur);
     assert_eq!(rows[2], RowKind::Opacity);
     assert_eq!(rows[3], RowKind::CornerRadius);
-    assert_eq!(rows[4], RowKind::FontSize);
+    // All four font settings are grouped contiguously together.
+    assert_eq!(rows[4], RowKind::FontFamily);
+    assert_eq!(rows[5], RowKind::FontCjkFamily);
+    assert_eq!(rows[6], RowKind::FontMonoFamily);
+    assert_eq!(rows[7], RowKind::FontSize);
+    assert!(rows[4..=7].iter().all(|r| is_font_row(*r)));
+    assert!(rows.contains(&RowKind::Display));
+    assert!(rows.contains(&RowKind::Bluetooth));
+    assert!(rows.contains(&RowKind::TaskManager));
     assert_eq!(rows[rows.len() - 2], RowKind::Save);
     assert_eq!(rows[rows.len() - 1], RowKind::Quit);
 }
@@ -91,6 +99,21 @@ fn blur_opacity_and_radius_edit_cleanly() {
     assert_eq!(m3.edits.corner_radius, 14);
     assert_eq!(tokens(&e3), vec!["SETTINGS_EDIT row=radius value=14"]);
 
+    m.focus = row_idx(RowKind::FontFamily);
+    let (m_ui, e_ui) = press(&m, Key::Right);
+    assert_ne!(m_ui.edits.font_family, m.edits.font_family);
+    assert!(tokens(&e_ui)[0].starts_with("SETTINGS_EDIT row=font_family value="));
+
+    m.focus = row_idx(RowKind::FontCjkFamily);
+    let (m_cjk, e_cjk) = press(&m, Key::Enter);
+    assert_ne!(m_cjk.edits.font_cjk_family, m.edits.font_cjk_family);
+    assert!(tokens(&e_cjk)[0].starts_with("SETTINGS_EDIT row=font_cjk_family value="));
+
+    m.focus = row_idx(RowKind::FontMonoFamily);
+    let (m_mono, e_mono) = press(&m, Key::Left);
+    assert_ne!(m_mono.edits.font_mono_family, m.edits.font_mono_family);
+    assert!(tokens(&e_mono)[0].starts_with("SETTINGS_EDIT row=font_mono_family value="));
+
     m.focus = row_idx(RowKind::FontSize);
     let (m4, e4) = press(&m, Key::Right);
     assert_eq!(m4.edits.font_size, config_core::DEFAULT_FONT_SIZE_PT + 1);
@@ -110,9 +133,27 @@ fn mouse_click_activates_toggles_and_steps_sliders() {
     assert!(!m1.edits.blur);
     let (m2, _) = click_row(&m, row_idx(RowKind::Opacity), false);
     assert_eq!(m2.edits.opacity, m.edits.opacity - OPACITY_STEP);
+    let (m_font_next, _) = click_row(&m, row_idx(RowKind::FontFamily), true);
+    assert_ne!(m_font_next.edits.font_family, m.edits.font_family);
+    let (m_font_back, _) = click_row(&m_font_next, row_idx(RowKind::FontFamily), false);
+    assert_eq!(m_font_back.edits.font_family, m.edits.font_family);
+    let (m_op0, e_op0) = set_slider_ratio(&m, row_idx(RowKind::Opacity), 0.0);
+    assert_eq!(m_op0.edits.opacity, OPACITY_UI_MIN);
+    assert_eq!(tokens(&e_op0), vec!["SETTINGS_EDIT row=opacity value=30"]);
+    let (m_op1, e_op1) = set_slider_ratio(&m_op0, row_idx(RowKind::Opacity), 1.0);
+    assert_eq!(m_op1.edits.opacity, OPACITY_UI_MAX);
+    assert_eq!(tokens(&e_op1), vec!["SETTINGS_EDIT row=opacity value=100"]);
+    let (m_fs, _) = set_slider_ratio(&m, row_idx(RowKind::FontSize), 0.5);
+    assert_eq!(m_fs.edits.font_size, 14);
     let (m3, e3) = click_row(&m, row_idx(RowKind::Audio), true);
     assert_eq!(m3.focus, row_idx(RowKind::Audio));
     assert!(e3.contains(&Effect::Launch("pavucontrol")));
+    let (_, e4) = click_row(&m, row_idx(RowKind::Display), true);
+    assert!(e4.contains(&Effect::Launch("wdisplays")));
+    let (_, e5) = click_row(&m, row_idx(RowKind::Bluetooth), true);
+    assert!(e5.contains(&Effect::Launch("blueman-manager")));
+    let (_, e6) = click_row(&m, row_idx(RowKind::TaskManager), true);
+    assert!(e6.contains(&Effect::Launch("m0-sysmon")));
 }
 
 #[test]

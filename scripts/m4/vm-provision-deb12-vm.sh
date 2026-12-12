@@ -11,7 +11,7 @@ sudo apt-get install -y --no-install-recommends \
   linux-perf bpftrace curl ca-certificates xz-utils git rsync
 if [ ! -x "$HOME/.cargo/bin/rustc" ]; then
   curl -sSf https://sh.rustup.rs | sh -s -- -y \
-    --default-toolchain 1.97.1 --profile minimal
+    --default-toolchain 1.100.1 --profile minimal
 fi
 . "$HOME/.cargo/env"
 rustc --version

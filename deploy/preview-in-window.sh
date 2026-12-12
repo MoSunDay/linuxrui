@@ -52,7 +52,7 @@ fi
 
 cat > "$TMP/wayfire.ini" <<EOF
 [core]
-plugins = alpha animate autostart blur command decoration expo fast-switcher foreign-toplevel grid gtk-shell move place resize switcher wm-actions xdg-activation
+plugins = alpha animate autostart blur command expo fast-switcher foreign-toplevel grid gtk-shell m0-decor move place resize switcher window-rules wm-actions xdg-activation
 close_top_view = <alt> KEY_F4 | <super> KEY_Q
 preferred_decoration_mode = server
 xwayland = false
@@ -61,27 +61,35 @@ background_color = \#0d1220ff
 [output:X11-1]
 scale = 1.5
 
+[input]
+cursor_theme = Adwaita
+cursor_size = 24
+
 [blur]
 method = kawase
-kawase_offset = 4.5
-kawase_degrade = 2
-kawase_iterations = 3
-saturation = 1.18
-blur_by_default = type is "toplevel" | type is "panel" | type is "overlay" | app_id is "m0-panel" | app_id is "m0-launcher" | app_id is "m0-menu" | app_id is "m0-notify" | app_id is "m0-power" | app_id is "m0-settings" | app_id is "foot"
+kawase_offset = 2.0
+kawase_degrade = 6
+kawase_iterations = 2
+saturation = 1.0
+blur_by_default = (type is "toplevel" | type is "panel" | type is "overlay" | type is "popup" | type is "menu" | app_id is "m0-panel" | app_id is "m0-launcher" | app_id is "m0-menu" | app_id is "m0-notify" | app_id is "m0-power" | app_id is "m0-popover" | app_id is "m0-settings" | app_id is "foot") & !(app_id is "m0-dismiss" | app_id is "wechat" | app_id is "WeChatAppEx" | app_id is "WeChatAppEx.real")
 
-[decoration]
-font = Noto Sans
-title_height = 24
+[workarounds]
+dynamic_repaint_delay = true
+
+[m0-decor]
+title_height = 28
 border_size = 2
-button_order = minimize maximize close
-active_color = \#161c28cc
-inactive_color = \#121620a8
+font_size = 13
+dark = true
+opacity = 78
+blur = true
+icon_theme = Papirus-Dark
 ignore_views = app_id is "m0-settings" | app_id is "m0-launcher"
 
 [animate]
-open_animation = zoom
+open_animation = fade
 close_animation = fade
-duration = 160
+duration = 90
 enabled_for = type is "toplevel"
 
 [place]
@@ -101,6 +109,9 @@ minimize = <alt> KEY_F9 | <super> KEY_H
 activate = <alt> KEY_TAB
 activate_backward = <alt> <shift> KEY_TAB
 
+[window-rules]
+rule_glass_alpha = on created if type is "toplevel" & !(app_id is "foot" | app_id is "m0-settings" | app_id is "m0-launcher" | app_id is "terminator-rust" | app_id is "mpv" | app_id is "vlc" | app_id is "wechat" | app_id is "WeChatAppEx" | app_id is "WeChatAppEx.real") then set alpha 0.87
+
 [command]
 binding_launcher = <alt> KEY_F2 | <super> KEY_R
 command_launcher = $RELEASE_DIR/m0-launcher --toggle --close-on-focus-loss
@@ -108,12 +119,25 @@ binding_terminal = <ctrl> <alt> KEY_T | <super> KEY_T | <super> KEY_ENTER
 command_terminal = $TERM_CMD
 binding_settings = <super> KEY_S
 command_settings = $RELEASE_DIR/m0-settings
+binding_taskmgr = <ctrl> <shift> KEY_ESC
+command_taskmgr = pkill -USR1 -x m0-panel
+binding_files = <super> KEY_E | <super> KEY_F
+command_files = /usr/local/bin/m0-file-manager
+binding_copyq_menu = <alt> KEY_S
+command_copyq_menu = copyq -s m0preview menu
+binding_copyq_toggle = <super> KEY_V
+command_copyq_toggle = copyq -s m0preview toggle
+binding_displays = <super> KEY_P | KEY_SWITCHVIDEOMODE
+command_displays = wdisplays
+binding_power_menu = <ctrl> <alt> KEY_DELETE
+command_power_menu = pkill -USR2 -x m0-panel
 
 [autostart]
 autostart_wf_shell = false
 wallpaper = swaybg -i $TMP/m0/wallpaper.png -m fill
 panel = $RELEASE_DIR/m0-panel
 ime = sh -c 'command -v fcitx5 >/dev/null && sleep 0.3 && exec env -u DISPLAY fcitx5 >$TMP/fcitx5.log 2>&1'
+copyq = sh -c 'command -v copyq >/dev/null && sleep 1.0 && exec copyq -s m0preview'
 terminal = sh -c 'sleep 0.6; exec $TERM_CMD'
 settings = sh -c 'sleep 1.0; exec $RELEASE_DIR/m0-settings'
 welcome = sh -c 'sleep 1.8; gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications --method org.freedesktop.Notifications.Notify "M0 Preview" 0 "" "毛玻璃沙箱已就绪 (Papirus + terminator-rust + IOR)" "已启用 Papirus 图标、隐藏 XFCE 项、加载 terminator-rust 与 fcitx5/IOR Wayland 输入法。" "[\"dismiss\", \"知道了\"]" "{}" 15000 >/dev/null 2>&1 || true'
@@ -164,6 +188,7 @@ dbus-run-session -- env \
     DISPLAY="$DISPLAY" \
     XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}" \
     WLR_BACKENDS=x11 \
+    XDG_SESSION_TYPE="wayland" \
     XDG_CURRENT_DESKTOP="m0-wayfire" \
     XDG_DATA_DIRS="$XDG_DATA_DIRS" \
     XDG_RUNTIME_DIR="$TMP/run" \
@@ -174,6 +199,8 @@ dbus-run-session -- env \
     M0_FONT_SYNC="files-only" \
     M0_LANG="zh_CN" \
     M0_TERMINAL="foot -c $TMP/foot/foot.ini -e" \
+    XCURSOR_THEME=Adwaita \
+    XCURSOR_SIZE=24 \
     QT_QPA_PLATFORMTHEME=gtk3 \
     QT_IM_MODULE=fcitx \
     XMODIFIERS="@im=fcitx" \

@@ -47,6 +47,7 @@ launch-core = { path = "../launch-core" }
 config-core = { path = "../config-core" }
 text-core = { path = "../text-core" }
 glass-ui = { path = "../glass-ui" }
+libc = { workspace = true }
 
 # T4.2 harness client: a deterministic xdg toplevel the tasklist can track.
 [[bin]]

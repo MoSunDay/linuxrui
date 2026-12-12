@@ -14,7 +14,13 @@ use smithay_client_toolkit::reexports::client::globals::registry_queue_init;
 use wayland_client::protocol::wl_shm;
 use wayland_client::Connection;
 
+mod backdrop;
+mod glass_popups;
 mod glass_render;
+mod pointer_dispatch;
+mod popover_actions;
+mod popover_worker;
+mod popovers;
 mod power_menu;
 #[allow(dead_code, reason = "legacy bitmap render kept for unit test parity")]
 mod render;
@@ -55,8 +61,64 @@ mod notifyd_iface;
 
 use state::{BufferSlot, PanelState};
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::Arc;
+
+static POWER_SIGNAL_PENDING: AtomicBool = AtomicBool::new(false);
+static SYSLOAD_SIGNAL_PENDING: AtomicBool = AtomicBool::new(false);
+static SIGNAL_WAKE_FD: AtomicI32 = AtomicI32::new(-1);
+
+extern "C" fn handle_sigusr1(_sig: libc::c_int) {
+    SYSLOAD_SIGNAL_PENDING.store(true, Ordering::SeqCst);
+    let fd = SIGNAL_WAKE_FD.load(Ordering::Acquire);
+    if fd >= 0 {
+        let byte: u8 = 1;
+        // SAFETY: `write(2)` on a non-blocking socketpair fd is async-signal-safe.
+        unsafe {
+            let _ = libc::write(fd, (&byte as *const u8).cast(), 1);
+        }
+    }
+}
+
+extern "C" fn handle_sigusr2(_sig: libc::c_int) {
+    POWER_SIGNAL_PENDING.store(true, Ordering::SeqCst);
+    let fd = SIGNAL_WAKE_FD.load(Ordering::Acquire);
+    if fd >= 0 {
+        let byte: u8 = 1;
+        // SAFETY: `write(2)` on a non-blocking socketpair fd is async-signal-safe.
+        unsafe {
+            let _ = libc::write(fd, (&byte as *const u8).cast(), 1);
+        }
+    }
+}
+
+fn install_signals(wake_fd: i32) {
+    SIGNAL_WAKE_FD.store(wake_fd, Ordering::Release);
+    // SAFETY: async-signal-safe handlers writing only an atomic bool and 1 byte to a non-blocking fd.
+    // Note: intentionally do NOT ignore SIGCHLD (SIG_IGN/SA_NOCLDWAIT breaks Command::output() with ECHILD);
+    // detached children are double-forked in `power_menu::spawn_detached` so zero zombies occur.
+    unsafe {
+        let mut sa_usr1: libc::sigaction = std::mem::zeroed();
+        sa_usr1.sa_sigaction = handle_sigusr1 as *const () as usize;
+        sa_usr1.sa_flags = libc::SA_RESTART;
+        libc::sigemptyset(&mut sa_usr1.sa_mask);
+        libc::sigaction(libc::SIGUSR1, &sa_usr1, std::ptr::null_mut());
+
+        let mut sa_usr2: libc::sigaction = std::mem::zeroed();
+        sa_usr2.sa_sigaction = handle_sigusr2 as *const () as usize;
+        sa_usr2.sa_flags = libc::SA_RESTART;
+        libc::sigemptyset(&mut sa_usr2.sa_mask);
+        libc::sigaction(libc::SIGUSR2, &sa_usr2, std::ptr::null_mut());
+    }
+}
+
+pub(crate) fn take_power_signal() -> bool {
+    POWER_SIGNAL_PENDING.swap(false, Ordering::SeqCst)
+}
+
+pub(crate) fn take_sysload_signal() -> bool {
+    SYSLOAD_SIGNAL_PENDING.swap(false, Ordering::SeqCst)
+}
 
 /// Panel height in logical pixels; the width follows the output.
 /// Documentation/fallback only since T5.1 — a loaded config file's
@@ -155,12 +217,16 @@ fn run() -> Result<(), String> {
     // T6.5 (plan §9.2 idle): workers publish first, then wake the loop
     // through one socketpair — no polling anywhere on the panel path.
     let (wake, wake_rx) = wake::pair().map_err(|e| format!("wake socket: {e}"))?;
+    install_signals(wake.raw_fd());
     let sni = sni::spawn(wake.clone());
     let menu_handle = dbusmenu::spawn(wake.clone());
+    let sys_worker = popover_worker::spawn(wake.clone());
     let notifyd = notifyd::spawn(wake);
 
-    let (fonts, _font_paths) = glass_ui::fonts::load_fonts_for_family(&runtime.font_family);
+    let (fonts, _font_paths) =
+        glass_ui::fonts::load_fonts_for_pair(&runtime.font_family, &runtime.font_cjk_family);
     let icons = glass_ui::icons::IconCache::new(&runtime.icon_theme);
+    let cpu_prev = glass_ui::sysinfo::read_cpu_snapshot();
     let sys = glass_ui::sysinfo::sample_sys_status(true);
     let zh = power_menu::prefer_zh();
 
@@ -172,6 +238,7 @@ fn run() -> Result<(), String> {
         watch,
         sni,
         menu_handle,
+        sys_worker,
         menu: menu_model::MenuModel::default(),
         pending: None,
         popup_dirty: false,
@@ -182,12 +249,28 @@ fn run() -> Result<(), String> {
         power_open: false,
         power_hover: None,
         power_popup_dirty: false,
+        popover: None,
+        popover_hover: None,
+        popover_dirty: false,
+        sys_detail: glass_ui::sysinfo_extra::SysLoadDetail::default(),
+        audio_sinks: Vec::new(),
+        net_detail: glass_ui::sysinfo_extra::NetDetail::default(),
+        notify_badge_key: (0, false),
         bar_hover_x: None,
         bar_zones: Vec::new(),
         fonts,
         icons,
         sys,
+        cpu_prev,
+        net_prev: Some(glass_ui::sysinfo_extra::read_net_snapshot(
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0),
+        )),
+        net_selected_iface: glass_ui::sysinfo_extra::load_selected_iface(),
         last_sys_poll: std::time::Instant::now(),
+        last_sys_detail_poll: std::time::Instant::now(),
         zh,
         phase: lifecycle::Phase::Panel,
         last_busy: false,
@@ -195,7 +278,9 @@ fn run() -> Result<(), String> {
         drawn_clock: String::new(),
         quit: None,
     };
-    apploop::run(&mut state, event_queue, wake_rx)?;
+    let loop_res = apploop::run(&mut state, event_queue, wake_rx);
+    SIGNAL_WAKE_FD.store(-1, Ordering::Release);
+    loop_res?;
 
     // The compositor closed the bar (or the session ended): an external
     // shutdown of this instance — the supervisor may restart it through
@@ -354,6 +439,8 @@ pub(crate) fn draw_glass(
         &tray,
         &state.sys,
         clock,
+        state.notifyd.unread(),
+        state.notifyd.dnd(),
         state.bar_hover_x,
         state.zh,
         state.runtime.popup_above,

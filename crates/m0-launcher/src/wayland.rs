@@ -115,6 +115,10 @@ pub struct App {
     pub keyboard_focus: bool,
     /// Previous tick's focus state; detects true->false focus loss.
     pub had_keyboard_focus: bool,
+    /// Set whenever wl_keyboard enter/leave fires so Slint window active + focus sync.
+    pub focus_dirty: bool,
+    /// Current keyboard modifier mask (prevents Ctrl/Alt/Super chords from inserting text).
+    pub modifiers: smithay_client_toolkit::seat::keyboard::Modifiers,
     /// Wayland text-input-v3 manager & per-seat handle (real fcitx5 / ibus IME).
     pub text_input_mgr: Option<ZwpTextInputManagerV3>,
     pub text_input: Option<ZwpTextInputV3>,
@@ -231,6 +235,8 @@ impl App {
             text_queue: Vec::new(),
             keyboard_focus: false,
             had_keyboard_focus: false,
+            focus_dirty: false,
+            modifiers: smithay_client_toolkit::seat::keyboard::Modifiers::default(),
             text_input_mgr,
             text_input,
             ime_pending_preedit: None,

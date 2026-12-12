@@ -14,12 +14,13 @@ members = [
     "crates/text-core",
     "crates/m0-settings",
     "crates/glass-ui",
+    "crates/m0-decor-core",
 ]
 
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 license = "MIT"
 
 # Shared dependency versions; crates reference these with `workspace = true`.
@@ -69,10 +70,11 @@ slint = { version = "=1.18.1", default-features = false, features = ["std", "bac
 slint-build = { version = "=1.18.1" }
 
 # Release profile for the lightweight footprint goal: record all knobs explicitly.
-# opt-level 3 + thin LTO keeps build times sane while shrinking/cross-cranking hot paths;
-# single codegen unit maximizes what LTO can see; strip removes symbol bloat from binaries.
+# opt-level "z" + fat LTO + panic = "abort" + single codegen unit maximize dead-code
+# elimination and shrink release binaries; strip removes symbol and debug bloat.
 [profile.release]
-opt-level = 3
-lto = "thin"
+opt-level = "z"
+lto = "fat"
 codegen-units = 1
+panic = "abort"
 strip = "symbols"

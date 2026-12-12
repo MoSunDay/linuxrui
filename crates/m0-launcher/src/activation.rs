@@ -26,7 +26,7 @@ use crate::wayland::App;
 
 /// How long a launch may wait for the compositor's `done` event before
 /// giving up and starting the target tokenless.
-pub const TOKEN_DEADLINE: Duration = Duration::from_millis(400);
+pub const TOKEN_DEADLINE: Duration = Duration::from_millis(120);
 
 /// Decision for the next launch, pure over the availability inputs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

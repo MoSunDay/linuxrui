@@ -233,6 +233,36 @@ fn view_shows_newest_notification() {
     assert_eq!(m.view().unwrap().summary, "New");
 }
 
+#[test]
+fn dnd_suppresses_toast_view_while_keeping_history_and_unread() {
+    let mut m = NotifyModel::default();
+    assert!(!m.dnd());
+    assert!(m.toggle_dnd());
+    assert!(m.dnd());
+
+    let (id, _, v) = m.notify(":1.1", 0, "Silent", "Stored in center", &[], None, -1);
+    assert_eq!(id, 1);
+    assert!(v.contains(&Verdict::Added));
+    // Live toast suppressed while DND is enabled.
+    assert!(m.view().is_none());
+    // History & unread still recorded.
+    assert_eq!(m.unread(), 1);
+    assert_eq!(m.history().len(), 1);
+    assert_eq!(m.history()[0].summary, "Silent");
+
+    m.mark_read();
+    assert_eq!(m.unread(), 0);
+    assert_eq!(m.history().len(), 1);
+
+    // Disabling DND reveals active (unexpired) toast again.
+    assert!(!m.toggle_dnd());
+    assert_eq!(m.view().unwrap().summary, "Silent");
+
+    m.clear_history();
+    assert!(m.history().is_empty());
+    assert_eq!(m.unread(), 0);
+}
+
 mod render_notify {
     use crate::notify_model::NotifyView;
 

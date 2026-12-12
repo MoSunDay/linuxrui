@@ -11,11 +11,13 @@
 //! The bus glue (`notifyd.rs`) owns one instance behind a mutex and
 //! maps events/verdicts to D-Bus signals and log-stable tokens.
 
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Popup + store bounds (§9.3 notification row: truncate / drop / drop).
 pub const MAX_SUMMARY_BYTES: usize = 160;
 pub const MAX_BODY_BYTES: usize = 640;
+/// Maximum recent notifications kept in Notification Center history.
+pub const MAX_HISTORY: usize = 20;
 /// Maximum action pairs kept (bounded popup rows).
 pub const MAX_ACTIONS: usize = 3;
 /// Maximum simultaneously active notifications (global queue cap).
@@ -84,6 +86,15 @@ pub struct NotifyView {
     pub actions: Vec<(String, String)>,
 }
 
+/// One retained Notification Center history entry (survives toast expiry).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HistoryItem {
+    pub id: u32,
+    pub summary: String,
+    pub body: String,
+    pub timestamp_secs: u64,
+}
+
 /// Outward model events the caller maps to D-Bus signals / tokens.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModelEvent {
@@ -139,6 +150,12 @@ pub struct NotifyModel {
     next_id: u32,
     /// Newest last.
     items: Vec<Notification>,
+    /// Bounded notification history (newest first).
+    history: Vec<HistoryItem>,
+    /// Unread count since Notification Center was last opened.
+    unread: usize,
+    /// Do-Not-Disturb: records into history without showing live toast popups.
+    dnd: bool,
 }
 
 impl NotifyModel {
@@ -231,12 +248,33 @@ impl NotifyModel {
             verdicts.push(Verdict::RateDrop);
             return (id, Vec::new(), verdicts);
         }
+        let hist_entry = HistoryItem {
+            id,
+            summary: notification.summary.clone(),
+            body: notification.body.clone(),
+            timestamp_secs: SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0),
+        };
         match replaced {
-            Some(i) => self.items[i] = notification,
+            Some(i) => {
+                self.items[i] = notification;
+                if let Some(h) = self.history.iter_mut().find(|h| h.id == id) {
+                    *h = hist_entry;
+                } else {
+                    self.history.insert(0, hist_entry);
+                }
+            }
             None => {
                 verdicts.push(Verdict::Added);
                 self.items.push(notification);
+                self.history.insert(0, hist_entry);
+                self.unread = self.unread.saturating_add(1).min(99);
             }
+        }
+        if self.history.len() > MAX_HISTORY {
+            self.history.truncate(MAX_HISTORY);
         }
         // Global cap: evict oldest with a diagnosable close.
         let mut events = Vec::new();
@@ -329,14 +367,43 @@ impl NotifyModel {
             .and_then(|n| n.desktop_entry.as_deref())
     }
 
-    /// Newest notification as a popup snapshot.
+    /// Newest notification as a popup snapshot (suppressed when Do-Not-Disturb is on).
     pub fn view(&self) -> Option<NotifyView> {
+        if self.dnd {
+            return None;
+        }
         self.items.last().map(|n| NotifyView {
             id: n.id,
             summary: n.summary.clone(),
             body: n.body.clone(),
             actions: n.actions.clone(),
         })
+    }
+
+    pub fn dnd(&self) -> bool {
+        self.dnd
+    }
+
+    pub fn toggle_dnd(&mut self) -> bool {
+        self.dnd = !self.dnd;
+        self.dnd
+    }
+
+    pub fn history(&self) -> &[HistoryItem] {
+        &self.history
+    }
+
+    pub fn unread(&self) -> usize {
+        self.unread
+    }
+
+    pub fn mark_read(&mut self) {
+        self.unread = 0;
+    }
+
+    pub fn clear_history(&mut self) {
+        self.history.clear();
+        self.unread = 0;
     }
 
     pub fn len(&self) -> usize {

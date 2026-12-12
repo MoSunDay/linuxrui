@@ -5,6 +5,7 @@
 //! they record an action here and the next tick executes it.
 
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::rc::Rc;
 
 use crate::ime::ImeGuard;
@@ -40,22 +41,36 @@ pub struct SessionState {
     pub config: config_core::Config,
 }
 
-/// Shared cell; cloned into slint callback closures.
+/// Shared FIFO queue; cloned into slint callback closures so rapid typing
+/// followed by Enter in the same tick never drops a `QueryChanged` event.
 #[derive(Debug, Default)]
 pub struct UiHub {
-    pub action: Option<UiAction>,
+    pub actions: VecDeque<UiAction>,
 }
 
 pub type SharedUiHub = Rc<RefCell<UiHub>>;
 
-/// Record an action, dropping stale ones (only the latest matters).
+/// Record an action (coalesces consecutive `QueryChanged` updates while
+/// preserving ordering relative to `Activate` / `Dismiss`).
 pub fn post(hub: &SharedUiHub, action: UiAction) {
-    hub.borrow_mut().action = Some(action);
+    let mut h = hub.borrow_mut();
+    if matches!(action, UiAction::QueryChanged(_))
+        && matches!(h.actions.back(), Some(UiAction::QueryChanged(_)))
+    {
+        h.actions.pop_back();
+    }
+    h.actions.push_back(action);
 }
 
-/// Take the pending action, if any.
+/// Drain all pending actions in FIFO order.
+pub fn drain(hub: &SharedUiHub) -> Vec<UiAction> {
+    hub.borrow_mut().actions.drain(..).collect()
+}
+
+/// Take the next pending action, if any.
+#[allow(dead_code)]
 pub fn take(hub: &SharedUiHub) -> Option<UiAction> {
-    hub.borrow_mut().action.take()
+    hub.borrow_mut().actions.pop_front()
 }
 
 pub fn shared() -> SharedUiHub {
@@ -67,12 +82,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn post_then_take_roundtrips_latest() {
+    fn post_then_drain_preserves_order_and_coalesces_queries() {
         let hub = shared();
         assert_eq!(take(&hub), None);
-        post(&hub, UiAction::Activate(2));
-        post(&hub, UiAction::Dismiss);
-        assert_eq!(take(&hub), Some(UiAction::Dismiss));
-        assert_eq!(take(&hub), None);
+        post(&hub, UiAction::QueryChanged("f".into()));
+        post(&hub, UiAction::QueryChanged("fi".into()));
+        post(&hub, UiAction::Activate(0));
+        assert_eq!(
+            drain(&hub),
+            vec![UiAction::QueryChanged("fi".into()), UiAction::Activate(0)]
+        );
+        assert!(drain(&hub).is_empty());
     }
 }

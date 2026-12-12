@@ -1,6 +1,7 @@
 //! Pure settings UI state + reducer (keyboard & mouse, schema-v3 frosted glass).
 
 use config_core::{Config, PanelPosition, ThemePreference};
+use glass_ui::font_catalog::{self, FontCatalog};
 
 /// One addressable settings row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -9,15 +10,40 @@ pub enum RowKind {
     Blur,
     Opacity,
     CornerRadius,
+    FontFamily,
+    FontCjkFamily,
+    FontMonoFamily,
     FontSize,
     PanelHeight,
     PanelPosition,
     Hour12,
     Animations,
+    Display,
     Audio,
     Network,
+    Bluetooth,
+    TaskManager,
     Save,
     Quit,
+}
+
+/// Whether `row` belongs to the grouped Fonts section card.
+pub fn is_font_row(row: RowKind) -> bool {
+    matches!(
+        row,
+        RowKind::FontFamily
+            | RowKind::FontCjkFamily
+            | RowKind::FontMonoFamily
+            | RowKind::FontSize
+    )
+}
+
+/// Whether `row` renders a draggable numeric slider track.
+pub fn is_slider_row(row: RowKind) -> bool {
+    matches!(
+        row,
+        RowKind::Opacity | RowKind::CornerRadius | RowKind::FontSize | RowKind::PanelHeight
+    )
 }
 
 /// Keys the UI understands (translated from keysyms in `input.rs`).
@@ -121,12 +147,15 @@ pub const FONT_SIZE_UI_MIN: u8 = config_core::FONT_SIZE_PT_RANGE.0;
 pub const FONT_SIZE_UI_MAX: u8 = config_core::FONT_SIZE_PT_RANGE.1;
 
 /// Editable schema-v3 fields exposed by the settings UI.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Edits {
     pub theme: ThemePreference,
     pub blur: bool,
     pub opacity: u8,
     pub corner_radius: u32,
+    pub font_family: String,
+    pub font_cjk_family: String,
+    pub font_mono_family: String,
     pub font_size: u8,
     pub panel_height: u32,
     pub panel_position: PanelPosition,
@@ -139,6 +168,7 @@ pub struct SettingsModel {
     pub focus: usize,
     pub rows: Vec<RowKind>,
     pub edits: Edits,
+    pub fonts: FontCatalog,
     pub page: Page,
     pub diag: Vec<DiagRow>,
     pub dirty: bool,
@@ -153,13 +183,19 @@ pub fn default_rows() -> Vec<RowKind> {
         R::Blur,
         R::Opacity,
         R::CornerRadius,
+        R::FontFamily,
+        R::FontCjkFamily,
+        R::FontMonoFamily,
         R::FontSize,
         R::PanelHeight,
         R::PanelPosition,
         R::Hour12,
         R::Animations,
+        R::Display,
         R::Audio,
         R::Network,
+        R::Bluetooth,
+        R::TaskManager,
         R::Save,
         R::Quit,
     ]
@@ -172,13 +208,19 @@ pub fn row_name(row: RowKind) -> &'static str {
         RowKind::Blur => "blur",
         RowKind::Opacity => "opacity",
         RowKind::CornerRadius => "radius",
+        RowKind::FontFamily => "font_family",
+        RowKind::FontCjkFamily => "font_cjk_family",
+        RowKind::FontMonoFamily => "font_mono_family",
         RowKind::FontSize => "font_size",
         RowKind::PanelHeight => "height",
         RowKind::PanelPosition => "position",
         RowKind::Hour12 => "hour12",
         RowKind::Animations => "animations",
+        RowKind::Display => "display",
         RowKind::Audio => "audio",
         RowKind::Network => "network",
+        RowKind::Bluetooth => "bluetooth",
+        RowKind::TaskManager => "task_manager",
         RowKind::Save => "save",
         RowKind::Quit => "quit",
     }
@@ -208,7 +250,17 @@ pub fn cycle_theme(theme: ThemePreference) -> ThemePreference {
     }
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn from_config(cfg: &Config) -> SettingsModel {
+    let catalog = font_catalog::default_catalog(
+        &cfg.appearance.font_family,
+        &cfg.appearance.font_cjk_family,
+        &cfg.appearance.font_mono_family,
+    );
+    from_config_with_catalog(cfg, catalog)
+}
+
+pub fn from_config_with_catalog(cfg: &Config, fonts: FontCatalog) -> SettingsModel {
     let position = match cfg.panel.position {
         PanelPosition::Bottom => PanelPosition::Bottom,
         _ => PanelPosition::Top,
@@ -221,12 +273,16 @@ pub fn from_config(cfg: &Config) -> SettingsModel {
             blur: cfg.appearance.blur,
             opacity: cfg.appearance.opacity,
             corner_radius: cfg.appearance.corner_radius_px,
+            font_family: cfg.appearance.font_family.clone(),
+            font_cjk_family: cfg.appearance.font_cjk_family.clone(),
+            font_mono_family: cfg.appearance.font_mono_family.clone(),
             font_size: cfg.appearance.font_size_pt,
             panel_height: cfg.panel.height_px,
             panel_position: position,
             hour12: cfg.clock.hour12,
             animations: cfg.animation.enable_animations,
         },
+        fonts,
         page: Page::Settings,
         diag: Vec::new(),
         dirty: false,
@@ -294,10 +350,87 @@ pub fn click_row(
     next.focus = row_index;
     let mut effects = Vec::new();
     match next.rows[row_index] {
-        RowKind::Opacity | RowKind::CornerRadius | RowKind::FontSize | RowKind::PanelHeight => {
+        RowKind::Opacity
+        | RowKind::CornerRadius
+        | RowKind::FontFamily
+        | RowKind::FontCjkFamily
+        | RowKind::FontMonoFamily
+        | RowKind::FontSize
+        | RowKind::PanelHeight => {
             step_numeric(&mut next, &mut effects, right_half);
         }
         _ => activate(&mut next, &mut effects),
+    }
+    (next, effects)
+}
+
+/// Directly set a numeric slider row from a normalized `0.0..=1.0` track ratio
+/// (used for direct slider clicks and smooth drag interactions).
+pub fn set_slider_ratio(
+    model: &SettingsModel,
+    row_index: usize,
+    ratio: f32,
+) -> (SettingsModel, Vec<Effect>) {
+    if model.page != Page::Settings || row_index >= model.rows.len() {
+        return (model.clone(), Vec::new());
+    }
+    let mut next = model.clone();
+    next.focus = row_index;
+    let r = ratio.clamp(0.0, 1.0);
+    let mut effects = Vec::new();
+    match next.rows[row_index] {
+        RowKind::Opacity => {
+            let span = f32::from(OPACITY_UI_MAX - OPACITY_UI_MIN);
+            let val = (f32::from(OPACITY_UI_MIN) + span * r).round() as u8;
+            let clamped = val.clamp(OPACITY_UI_MIN, OPACITY_UI_MAX);
+            if clamped != next.edits.opacity {
+                next.edits.opacity = clamped;
+                next.dirty = true;
+                effects.push(Effect::Token(format!(
+                    "SETTINGS_EDIT row=opacity value={clamped}"
+                )));
+            }
+        }
+        RowKind::CornerRadius => {
+            let span = (RADIUS_UI_MAX - RADIUS_UI_MIN) as f32;
+            let raw = (RADIUS_UI_MIN as f32 + span * r).round() as u32;
+            let snapped = ((raw + RADIUS_STEP / 2) / RADIUS_STEP) * RADIUS_STEP;
+            let clamped = snapped.clamp(RADIUS_UI_MIN, RADIUS_UI_MAX);
+            if clamped != next.edits.corner_radius {
+                next.edits.corner_radius = clamped;
+                next.dirty = true;
+                effects.push(Effect::Token(format!(
+                    "SETTINGS_EDIT row=radius value={clamped}"
+                )));
+            }
+        }
+        RowKind::FontSize => {
+            let span = f32::from(FONT_SIZE_UI_MAX - FONT_SIZE_UI_MIN);
+            let val = (f32::from(FONT_SIZE_UI_MIN) + span * r).round() as u8;
+            let clamped = val.clamp(FONT_SIZE_UI_MIN, FONT_SIZE_UI_MAX);
+            if clamped != next.edits.font_size {
+                next.edits.font_size = clamped;
+                next.dirty = true;
+                effects.push(Effect::Token(format!(
+                    "SETTINGS_EDIT row=font_size value={clamped}"
+                )));
+            }
+        }
+        RowKind::PanelHeight => {
+            let span = (HEIGHT_UI_MAX - HEIGHT_UI_MIN) as f32;
+            let raw = (HEIGHT_UI_MIN as f32 + span * r).round() as u32;
+            let offset = raw.saturating_sub(HEIGHT_UI_MIN);
+            let snapped = HEIGHT_UI_MIN + ((offset + HEIGHT_STEP / 2) / HEIGHT_STEP) * HEIGHT_STEP;
+            let clamped = snapped.clamp(HEIGHT_UI_MIN, HEIGHT_UI_MAX);
+            if clamped != next.edits.panel_height {
+                next.edits.panel_height = clamped;
+                next.dirty = true;
+                effects.push(Effect::Token(format!(
+                    "SETTINGS_EDIT row=height value={clamped}"
+                )));
+            }
+        }
+        _ => {}
     }
     (next, effects)
 }
@@ -364,6 +497,10 @@ fn activate(next: &mut SettingsModel, effects: &mut Vec<Effect>) {
                 on_off(next.edits.animations)
             )));
         }
+        RowKind::Display => {
+            effects.push(Effect::Token("SETTINGS_LAUNCH target=wdisplays".into()));
+            effects.push(Effect::Launch("wdisplays"));
+        }
         RowKind::Audio => {
             effects.push(Effect::Token("SETTINGS_LAUNCH target=pavucontrol".into()));
             effects.push(Effect::Launch("pavucontrol"));
@@ -373,6 +510,19 @@ fn activate(next: &mut SettingsModel, effects: &mut Vec<Effect>) {
                 "SETTINGS_LAUNCH target=nm-connection-editor".into(),
             ));
             effects.push(Effect::Launch("nm-connection-editor"));
+        }
+        RowKind::Bluetooth => {
+            effects.push(Effect::Token(
+                "SETTINGS_LAUNCH target=blueman-manager".into(),
+            ));
+            effects.push(Effect::Launch("blueman-manager"));
+        }
+        RowKind::TaskManager => {
+            effects.push(Effect::Token("SETTINGS_LAUNCH target=m0-sysmon".into()));
+            effects.push(Effect::Launch("m0-sysmon"));
+        }
+        RowKind::FontFamily | RowKind::FontCjkFamily | RowKind::FontMonoFamily => {
+            step_numeric(next, effects, true);
         }
         RowKind::Save => {
             effects.push(Effect::Token("SETTINGS_SAVED".to_string()));
@@ -390,6 +540,38 @@ fn step_numeric(next: &mut SettingsModel, effects: &mut Vec<Effect>, up: bool) {
         return;
     };
     match row {
+        RowKind::FontFamily => {
+            let fam = font_catalog::cycle_family(&next.fonts.ui, &next.edits.font_family, up);
+            if fam != next.edits.font_family {
+                next.edits.font_family = fam.clone();
+                next.dirty = true;
+                effects.push(Effect::Token(format!(
+                    "SETTINGS_EDIT row=font_family value={fam}"
+                )));
+            }
+        }
+        RowKind::FontCjkFamily => {
+            let fam =
+                font_catalog::cycle_family(&next.fonts.cjk, &next.edits.font_cjk_family, up);
+            if fam != next.edits.font_cjk_family {
+                next.edits.font_cjk_family = fam.clone();
+                next.dirty = true;
+                effects.push(Effect::Token(format!(
+                    "SETTINGS_EDIT row=font_cjk_family value={fam}"
+                )));
+            }
+        }
+        RowKind::FontMonoFamily => {
+            let fam =
+                font_catalog::cycle_family(&next.fonts.mono, &next.edits.font_mono_family, up);
+            if fam != next.edits.font_mono_family {
+                next.edits.font_mono_family = fam.clone();
+                next.dirty = true;
+                effects.push(Effect::Token(format!(
+                    "SETTINGS_EDIT row=font_mono_family value={fam}"
+                )));
+            }
+        }
         RowKind::FontSize => {
             let raw = i32::from(next.edits.font_size)
                 + if up {

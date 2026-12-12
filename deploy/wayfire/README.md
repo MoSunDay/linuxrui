@@ -47,8 +47,11 @@ Set `font_size_pt` (default `12 pt` = `16 px` logical @ 96 DPI, matching `termin
 | `Alt+F2` / `Alt+F3` / `Super+R` / `Alt+F1` | Toggle `m0-launcher` |
 | `Ctrl+Alt+T` / `Super+T` / `Super+Enter` | Terminal (`terminator-rust`, fallback `foot`) |
 | `Super+E` / `Super+F` | Thunar file manager |
-| `Super+W` | Browser (Firefox) |
-| `Super+S` | `m0-settings` (Appearance & Unified Font Size) |
+| `Super+W` | Browser (Firefox, session-aware HiDPI launcher) |
+| `Super+S` | `m0-settings` (Appearance, Display, Audio, Network, Bluetooth, Task Manager) |
+| `Ctrl+Shift+Esc` | Task manager (`xfce4-taskmanager`) |
+| `Super+P` / `XF86Display` | Display & multi-monitor layout (`wdisplays`) |
+| `Ctrl+Alt+Delete` | Toggle Session & Power menu (Settings / Lock / Suspend / Logout / Reboot / Shutdown) |
 | `Super+L` / `Ctrl+Alt+L` | Lock screen (`swaylock`) |
 | `Ctrl+Alt+A` | Region screenshot to clipboard (`grim` + `slurp` + `wl-copy`) |
 | `Print` | Region screenshot saved to `~/Pictures/` |

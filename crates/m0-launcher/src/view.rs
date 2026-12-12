@@ -96,6 +96,9 @@ fn decode_slint_icon(cache: &mut IconCache, icon_name: Option<&str>) -> (slint::
     (slint::Image::from_rgba8(buf), true)
 }
 
+/// Maximum rendered rows per query so startup/typing never decodes 80+ icons upfront.
+const MAX_RENDERED_ROWS: usize = 24;
+
 /// Map filtered row indices to the UI model with cached freedesktop icons.
 pub fn launcher_items(
     rows: &[AppRow],
@@ -104,6 +107,7 @@ pub fn launcher_items(
 ) -> Vec<LauncherItem> {
     filtered
         .iter()
+        .take(MAX_RENDERED_ROWS)
         .filter_map(|i| rows.get(*i))
         .map(|row| {
             let (icon, has_icon) = decode_slint_icon(icons, row.icon.as_deref());
@@ -238,5 +242,32 @@ mod tests {
         let items = launcher_items(&rows, &[0, 99], &mut icons);
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].desktop_id.as_str(), "a");
+    }
+
+    #[test]
+    fn slint_search_input_accepts_typed_query_when_activated() {
+        use slint::ComponentHandle;
+        let window = crate::platform::new_window();
+        let _ = crate::platform::install(window.clone());
+        let rows = rows();
+        let hub = ui_state::shared();
+        let mut icons = IconCache::new("hicolor");
+        let ui = build_ui(&rows, &hub, &AppearanceConfig::default(), &mut icons).unwrap();
+        window.set_size(slint::WindowSize::Physical(slint::PhysicalSize::new(580, 490)));
+        ui.show().unwrap();
+        window.dispatch_event(slint::platform::WindowEvent::WindowActiveChanged(true));
+        ui.invoke_focus_search();
+        for ch in "ter".chars() {
+            let s = slint::SharedString::from(ch);
+            window.dispatch_event(slint::platform::WindowEvent::KeyPressed { text: s.clone() });
+            window.dispatch_event(slint::platform::WindowEvent::KeyReleased { text: s });
+        }
+        assert_eq!(ui.get_query_text().as_str(), "ter");
+        let actions = ui_state::drain(&hub);
+        assert_eq!(actions, vec![UiAction::QueryChanged("ter".into())]);
+        let filtered = filter_indices(&rows, "ter", &FrequencyTable::new());
+        apply_query(&ui, &rows, &filtered, &mut icons);
+        assert_eq!(ui.get_items().row_count(), 1);
+        assert_eq!(ui.get_items().row_data(0).unwrap().name.as_str(), "Terminal");
     }
 }

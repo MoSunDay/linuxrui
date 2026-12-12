@@ -1,0 +1,48 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="m0-decor">
+		<_short>M0 Frosted Glass Decoration</_short>
+		<_long>Self-contained Rust + Wayfire frosted-glass window decoration with centered titles and macOS-style buttons.</_long>
+		<category>Effects</category>
+		<option name="title_height" type="int">
+			<_short>Title bar height</_short>
+			<_long>Logical height of the frosted-glass title bar in pixels.</_long>
+			<default>28</default>
+		</option>
+		<option name="border_size" type="int">
+			<_short>Border size</_short>
+			<_long>Logical thickness of the window frame border in pixels.</_long>
+			<default>2</default>
+		</option>
+		<option name="font_size" type="int">
+			<_short>Title font size</_short>
+			<_long>Logical pixel size of the centered title text.</_long>
+			<default>13</default>
+		</option>
+		<option name="dark" type="bool">
+			<_short>Dark glass theme</_short>
+			<_long>Use dark frosted-glass titlebar palette when true, light frosted-glass when false.</_long>
+			<default>true</default>
+		</option>
+		<option name="opacity" type="int">
+			<_short>Glass opacity percent</_short>
+			<_long>Base glass tint opacity (30-100).</_long>
+			<default>78</default>
+		</option>
+		<option name="blur" type="bool">
+			<_short>Translucent blur</_short>
+			<_long>Render translucent titlebar so Wayfire Kawase blur shines through.</_long>
+			<default>true</default>
+		</option>
+		<option name="icon_theme" type="string">
+			<_short>Icon theme</_short>
+			<_long>Icon theme name for left-aligned application icons.</_long>
+			<default>Papirus-Dark</default>
+		</option>
+		<option name="ignore_views" type="string">
+			<_short>Ignored views</_short>
+			<_long>Views matching this Wayfire matcher expression will not be decorated.</_long>
+			<default>none</default>
+		</option>
+	</plugin>
+</wayfire>

@@ -98,6 +98,63 @@ pub fn format_panel_clock(unix_secs: u64, hour12: bool, timezone: &str) -> Strin
     }
 }
 
+/// Return current calendar/clock parts respecting `timezone` ("UTC" vs local).
+pub fn current_date_parts(unix_secs: u64, timezone: &str) -> ClockParts {
+    if timezone.eq_ignore_ascii_case("UTC") {
+        utc_parts(unix_secs)
+    } else {
+        local_parts(unix_secs)
+    }
+}
+
+/// True when `year` is a Gregorian leap year.
+pub fn is_leap_year(year: i32) -> bool {
+    (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
+}
+
+/// Number of days in Gregorian `year`/`month` (`month` in `1..=12`).
+pub fn days_in_month(year: i32, month: u32) -> u32 {
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if is_leap_year(year) {
+                29
+            } else {
+                28
+            }
+        }
+        _ => 30,
+    }
+}
+
+/// Howard Hinnant's days-from-civil (days since 1970-01-01).
+pub fn days_from_civil(year: i32, month: u32, day: u32) -> i64 {
+    let y = i64::from(year) - if month <= 2 { 1 } else { 0 };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = (y - era * 400) as u64;
+    let m = u64::from(month);
+    let d = u64::from(day);
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe as i64 - 719_468
+}
+
+/// Weekday of the 1st of `year`/`month`, with Monday = 0 .. Sunday = 6.
+pub fn first_weekday_mon0(year: i32, month: u32) -> u32 {
+    let days = days_from_civil(year, month, 1);
+    // 1970-01-01 was Thursday -> Mon=0 gives 3.
+    ((days + 3).rem_euclid(7)) as u32
+}
+
+/// Shift `(year, month)` by `delta` months (`delta` may be negative).
+pub fn shift_month(year: i32, month: u32, delta: i32) -> (i32, u32) {
+    let total = year * 12 + (month as i32 - 1) + delta;
+    let ny = total.div_euclid(12);
+    let nm = (total.rem_euclid(12) + 1) as u32;
+    (ny, nm)
+}
+
 /// Howard Hinnant's civil-from-days algorithm (days since 1970-01-01).
 fn civil_from_days(z: i64) -> (i32, u32, u32) {
     let z = z + 719_468;
@@ -136,5 +193,16 @@ mod tests {
         assert!(p.hour < 24);
         assert!(p.minute < 60);
         assert!(p.second < 60);
+    }
+
+    #[test]
+    fn calendar_math_matches_known_dates() {
+        assert_eq!(days_in_month(2024, 2), 29);
+        assert_eq!(days_in_month(2026, 2), 28);
+        assert_eq!(days_in_month(2026, 12), 31);
+        // 2026-12-01 is Tuesday (Mon=0 -> 1).
+        assert_eq!(first_weekday_mon0(2026, 12), 1);
+        assert_eq!(shift_month(2026, 12, 1), (2027, 1));
+        assert_eq!(shift_month(2026, 1, -1), (2025, 12));
     }
 }
