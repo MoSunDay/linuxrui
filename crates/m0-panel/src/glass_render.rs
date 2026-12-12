@@ -78,6 +78,9 @@ pub fn paint_glass_bar(
     c.fill_glass_bar(0, 0, bw, bh, pal);
 
     let f = font.scaled(s);
+    // Unified primary bar text size shared across Clock, Apps, Battery/Brightness,
+    // Volume %, CPU/MEM %, and Window Tabs for visual alignment.
+    let bar_text_px = f.body_px;
     let bar_pad_x = 10 * s;
     let pill_gap = 6 * s;
     let pill_pad_x = 10 * s;
@@ -96,7 +99,7 @@ pub fn paint_glass_bar(
     // 1. Left: Apps launcher pill
     // ------------------------------------------------------------------
     let apps_label = if zh { "应用" } else { "Apps" };
-    let apps_shaped = fonts.shape(apps_label, f.body_px);
+    let apps_shaped = fonts.shape(apps_label, bar_text_px);
     let apps_w = pill_pad_x + icon_sz + 6 * s + apps_shaped.width_px + pill_pad_x;
     let apps_x = bar_pad_x;
     let apps_bg = if hovered(apps_x, apps_w) {
@@ -156,7 +159,7 @@ pub fn paint_glass_bar(
     }
 
     // Clock pill (clickable -> Calendar popover)
-    let clock_shaped = fonts.shape(clock, f.body_px);
+    let clock_shaped = fonts.shape(clock, bar_text_px);
     let clock_w = clock_shaped.width_px + pill_pad_x * 2;
     if right_cursor > left_start + clock_w {
         right_cursor -= clock_w;
@@ -238,7 +241,7 @@ pub fn paint_glass_bar(
         } else {
             format!("{}%", bat.percent)
         };
-        let shaped = fonts.shape(&bat_text, f.body_px);
+        let shaped = fonts.shape(&bat_text, bar_text_px);
         let bat_w = shaped.width_px + pill_pad_x * 2;
         if right_cursor > left_start + bat_w {
             right_cursor -= bat_w;
@@ -273,7 +276,7 @@ pub fn paint_glass_bar(
         }
     } else if let Some(br) = sys.brightness {
         let br_text = format!("{br}%");
-        let shaped = fonts.shape(&br_text, f.body_px);
+        let shaped = fonts.shape(&br_text, bar_text_px);
         let br_w = pill_pad_x + icon_sz + 5 * s + shaped.width_px + pill_pad_x;
         if right_cursor > left_start + br_w {
             right_cursor -= br_w;
@@ -332,7 +335,7 @@ pub fn paint_glass_bar(
     let vol_shaped = if vol_label.is_empty() {
         None
     } else {
-        Some(fonts.shape(&vol_label, f.body_px))
+        Some(fonts.shape(&vol_label, bar_text_px))
     };
     let vol_w = match &vol_shaped {
         Some(sh) => pill_pad_x + icon_sz + 5 * s + sh.width_px + pill_pad_x,
@@ -354,7 +357,8 @@ pub fn paint_glass_bar(
         c.draw_volume_icon(ix, icon_y, icon_sz, vol_muted, pal.text);
         if let Some(sh) = &vol_shaped {
             let ty = pill_y + ((pill_h.saturating_sub(sh.height_px)) / 2) as i32;
-            c.draw_shaped(ix + (icon_sz + 5 * s) as i32, ty, sh, pal.text_muted);
+            let vol_col = if vol_muted { pal.text_muted } else { pal.text };
+            c.draw_shaped(ix + (icon_sz + 5 * s) as i32, ty, sh, vol_col);
         }
         zones.push(BarZone {
             x: right_cursor / s,
@@ -367,7 +371,7 @@ pub fn paint_glass_bar(
     // System Load pill (CPU / MEM / NET micro-bars + percentages; click -> System Monitor popover)
     if let Some(load) = sys.load {
         let load_label = format!("CPU {:>2}% · MEM {:>2}%", load.cpu_pct, load.mem_pct);
-        let load_sh = fonts.shape(&load_label, f.small_px);
+        let load_sh = fonts.shape(&load_label, bar_text_px);
         let bar_w = 4 * s;
         let bar_gap = 2 * s;
         let bar_h = pill_h.saturating_sub(10 * s).max(12 * s);
@@ -428,7 +432,7 @@ pub fn paint_glass_bar(
             } else if load.cpu_pct >= 75 || load.mem_pct >= 80 {
                 pal.warning
             } else {
-                pal.text_muted
+                pal.text
             };
             let ty = pill_y + ((pill_h.saturating_sub(load_sh.height_px)) / 2) as i32;
             c.draw_shaped((bx0 + bars_w + 6 * s) as i32, ty, &load_sh, text_col);
@@ -496,7 +500,7 @@ pub fn paint_glass_bar(
     if !user_wins.is_empty() && avail_w >= pill_h {
         let count = user_wins.len() as u32;
         let total_gaps = pill_gap.saturating_mul(count.saturating_sub(1));
-        let max_tab_w = 185 * s;
+        let max_tab_w = 200 * s;
         let min_tab_w = 96 * s;
         let tab_w = (avail_w.saturating_sub(total_gaps) / count)
             .min(max_tab_w)
@@ -562,7 +566,7 @@ pub fn paint_glass_bar(
             let max_text_w = (x + tab_w).saturating_sub(text_x + pad_x);
             if max_text_w >= 16 * s {
                 let label = win.display_label();
-                let sh = shape_elided(fonts, label, f.small_px, max_text_w);
+                let sh = shape_elided(fonts, label, bar_text_px, max_text_w);
                 let ty = pill_y + ((pill_h.saturating_sub(sh.height_px)) / 2) as i32;
                 let ink = if win.activated {
                     pal.text
