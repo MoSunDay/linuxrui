@@ -24,7 +24,7 @@ die() { echo "pkg-build: $*" >&2; exit 2; }
 stage_payload() {  # <stage-root> <binaries-dir> — install shared manifest
   local stage=$1 bindir=$2 rel src
   while IFS= read -r rel; do
-    src=$(m4_pkg_file_source "$bindir" "$REPO/deploy/packaging" "$rel")
+    src=$(m4_pkg_file_source "$bindir" "$REPO/deploy/packaging" "$REPO/deploy/wayfire" "$rel")
     install -D -m"$(m4_pkg_file_mode "$rel")" "$src" "$stage/$rel"
   done < <(m4_pkg_files)
 }
@@ -99,6 +99,7 @@ HINT
       --define "m0_release $relno" \
       --define "m0_bindir $bindir_abs" \
       --define "m0_packdir $REPO/deploy/packaging" \
+      --define "m0_wayfiredir $REPO/deploy/wayfire" \
       --define "m0_license $REPO/LICENSE"
   )
   built=$(find "$top/RPMS" -type f -name '*.rpm')

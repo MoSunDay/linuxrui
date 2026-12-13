@@ -11,6 +11,7 @@ set -euo pipefail
 # m0-settings so no harness/doc reference churns.
 M4_PKG_NAME=m0-shell
 M4_PKG_BINARIES="m0-launcher m0-panel m0-settings"
+M4_PKG_SCRIPTS="m0-glass-session m0-panel-supervisor m0-session-ready"
 
 # ---- version policy (single source; rationale in deploy/README.md) ----
 # Resolution order for the package version:
@@ -56,26 +57,40 @@ m4_pkg_arch_rpm() { printf 'x86_64\n'; }  # pinned via BuildArch in the spec
 # for the staging loop (pkg-build.sh) and the coverage assertions
 # (pkg-verify.sh); format-specific license/doc extras are separate.
 m4_pkg_files() {
-  local b
+  local b s
   for b in $M4_PKG_BINARIES; do
     printf 'usr/bin/%s\n' "$b"
     printf 'usr/share/icons/hicolor/scalable/apps/%s.svg\n' "$b"
   done
+  for s in $M4_PKG_SCRIPTS; do
+    printf 'usr/bin/%s\n' "$s"
+  done
   printf '%s\n' \
     usr/share/applications/m0-settings.desktop \
-    usr/share/dbus-1/services/org.freedesktop.Notifications.service
+    usr/share/dbus-1/services/org.freedesktop.Notifications.service \
+    usr/share/wayland-sessions/m0-glass.desktop \
+    usr/share/xdg-desktop-portal/m0-wayfire-portals.conf \
+    usr/share/m0-shell/wayfire.ini \
+    usr/share/m0-shell/m0-config.toml \
+    usr/share/m0-shell/wallpaper.png
 }
 
 m4_pkg_deb_extra_files() { printf 'usr/share/doc/m0-shell/copyright\n'; }
 m4_pkg_rpm_extra_files() { printf 'usr/share/licenses/m0-shell/LICENSE\n'; }
 
-m4_pkg_file_source() {  # <binaries-dir> <packaging-dir> <rel> -> repo path
-  local bindir=$1 packdir=$2 rel=$3 base=${rel##*/}
+m4_pkg_file_source() {  # <binaries-dir> <packaging-dir> <wayfire-dir> <rel> -> repo path
+  local bindir=$1 packdir=$2 wfdir=$3 rel=$4 base=${rel##*/}
   case "$rel" in
-    usr/bin/*)                   printf '%s/%s\n' "$bindir" "$base" ;;
-    usr/share/icons/*)           printf '%s/icons/%s\n' "$packdir" "$base" ;;
-    usr/share/applications/*)    printf '%s/desktop/%s\n' "$packdir" "$base" ;;
-    usr/share/dbus-1/services/*) printf '%s/dbus/%s\n' "$packdir" "$base" ;;
+    usr/bin/m0-glass-session)      printf '%s/m0-glass-session.sh\n' "$wfdir" ;;
+    usr/bin/m0-panel-supervisor)   printf '%s/m0-panel-supervisor.sh\n' "$wfdir" ;;
+    usr/bin/m0-session-ready)      printf '%s/m0-session-ready.sh\n' "$wfdir" ;;
+    usr/bin/*)                     printf '%s/%s\n' "$bindir" "$base" ;;
+    usr/share/icons/*)             printf '%s/icons/%s\n' "$packdir" "$base" ;;
+    usr/share/applications/*)      printf '%s/desktop/%s\n' "$packdir" "$base" ;;
+    usr/share/dbus-1/services/*)   printf '%s/dbus/%s\n' "$packdir" "$base" ;;
+    usr/share/wayland-sessions/*)  printf '%s/wayland-sessions/%s\n' "$packdir" "$base" ;;
+    usr/share/xdg-desktop-portal/*) printf '%s/%s\n' "$wfdir" "$base" ;;
+    usr/share/m0-shell/*)          printf '%s/%s\n' "$wfdir" "$base" ;;
     *) echo "m4_pkg_file_source: unmapped path '$rel'" >&2; return 2 ;;
   esac
 }

@@ -34,6 +34,9 @@ scripts; it is not a release.
 | `packaging/desktop/m0-settings.desktop` | the one menu entry (moved from `deploy/m0-settings.desktop`, now with `Icon=m0-settings`) |
 | `packaging/icons/m0-{launcher,panel,settings}.svg` | three **original** 48x48 SVGs (own flat geometry, ScalableMate spirit; not derived from any existing icon set) → `/usr/share/icons/hicolor/scalable/apps/` |
 | `packaging/dbus/org.freedesktop.Notifications.service` | session-bus activation file → `/usr/share/dbus-1/services/`, `Exec=/usr/bin/m0-panel` (ADR 0009: the panel hosts Notifications in-process) |
+| `packaging/wayland-sessions/m0-glass.desktop` | Wayfire frosted-glass session entry → `/usr/share/wayland-sessions/` (`Exec=/usr/bin/m0-glass-session`, `DesktopNames=m0-wayfire`) |
+| `wayfire/{m0-glass-session,m0-panel-supervisor,m0-session-ready}.sh` | session launcher, bounded panel restart supervisor, and sequenced portal/IME init hook → `/usr/bin/` |
+| `wayfire/{m0-wayfire-portals.conf,wayfire.ini,m0-config.toml,wallpaper.png}` | portal routing (`Screenshot`/`Screencast=wlr`) → `/usr/share/xdg-desktop-portal/`, plus default seed configs & wallpaper → `/usr/share/m0-shell/` |
 | `sway-autostart-example` | compositor snippet for the PRIMARY reference startup path |
 | `labwc-autostart-example` | secondary compositor snippet (packaging-era addition for the rpm/Fedora audience) |
 
@@ -138,3 +141,11 @@ preview a future version with `PKG_VER=<X.Y.Z>`. Packaging release is
   `docs/evidence/0027-v1.3.0-m4-release/`). Publisher ruling: **deb-only**
   — the deb is the release artifact, the rpm (still a cross-build) is
   archive only. Tag `v1.3.0-m4` → `9211c90`.
+- Status (v1.4.0-glass packaging refresh, 2026-12-13): updated
+  `packaging/deb/control`, `packaging/rpm/m0-shell.spec`,
+  `packaging/wayland-sessions/m0-glass.desktop`, and `scripts/m4/pkg-*.sh`
+  to bundle `crates/glass-ui`-backed release binaries (zero new `DT_NEEDED`
+  shlibs) together with the M0 Wayfire session scripts, portal routing, and
+  Schema v3 seed configs/wallpaper (17 shipped entries, `.deb`/`.rpm`
+  manifest parity verified). Local host `PKG_VER=1.4.0` build +
+  `pkg-verify.sh deb` PASS (`m0-shell_1.4.0-1_amd64.deb`, 6.9 MB).

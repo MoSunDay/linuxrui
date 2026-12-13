@@ -6,8 +6,9 @@
 # Depends rationale (re-check at VM packaging time, plan §10.2):
 # `dpkg-deb --build` does not run dpkg-shlibdeps, so no automatic
 # soname dependencies are generated. This static line covers the
-# DT_NEEDED closure observed on the release binaries so far
-# (libm/libpthread/libdl fold into libc6 on glibc >= 2.34;
+# DT_NEEDED closure observed on the v1.4.0-glass release binaries
+# (crates/glass-ui uses pure-Rust SDF/resvg/png/ab_glyph, adding zero
+# new shared-library deps; libm/libpthread/libdl fold into libc6 >= 2.34;
 # libgcc_s rides in transitively via libc6 -> libgcc-s1).
 # 2.36 = the Debian 12 build-VM glibc (§9.1 fixed environment).
 # pkg-build.sh prints the live closure of whatever it stages, so the
@@ -18,9 +19,12 @@ Architecture: @PKG_ARCH@
 Section: x11
 Priority: optional
 Depends: libc6 (>= 2.36), libxkbcommon0, libfontconfig1
+Recommends: wayfire, xdg-desktop-portal-wlr, fonts-noto-cjk, papirus-icon-theme
 Maintainer: m0-shell maintainers <m0-shell@packages.invalid>
-Description: Lightweight Wayland desktop shell: panel, launcher, settings
- Three Wayland-native desktop components from one package: the resident
- layer-shell panel (tasklist, SNI tray, org.freedesktop.Notifications),
- a compositor-hotkey application launcher, and the settings app.
- Pure-Rust UI stack, no GTK.
+Description: Lightweight frosted-glass Wayland desktop shell (panel, launcher, settings, Wayfire session)
+ Three Wayland-native frosted-glass desktop components plus the M0 Wayfire
+ session assets from one package: the resident layer-shell panel (tasklist,
+ SNI tray with live blinking, DBusMenu, native popovers, and
+ org.freedesktop.Notifications), the Slint application launcher, the
+ settings center, and the m0-glass Wayfire session launcher/supervisor/portal
+ configuration. Pure-Rust UI stack (glass-ui), zero X11 client libraries, no GTK.

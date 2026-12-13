@@ -56,20 +56,52 @@ verify_coverage() {  # <raw-listing> <rel> <want-ls-mode|-> <format>
 }
 
 verify_extracted_content() {  # <extracted-root>
-  local x=$1 d vrc svc
+  local x=$1 d b s vrc svc ws portals cfg
   for d in "$x"/usr/share/applications/*.desktop; do
     vrc=0; desktop-file-validate "$d" || vrc=$?
     check "desktop-file-validate $(basename "$d")" "$vrc"
   done
+  ws="$x/usr/share/wayland-sessions/m0-glass.desktop"
+  # Display-manager session entries legitimately use DesktopNames= (freedesktop
+  # DM spec), which desktop-file-validate (application-entry spec) rejects.
+  # Validate all non-DesktopNames keys with desktop-file-validate and assert
+  # the required session keys directly.
+  vrc=0
+  grep -vx 'DesktopNames=.*' "$ws" > "$x/.m0-glass-appcheck.desktop" \
+    && desktop-file-validate "$x/.m0-glass-appcheck.desktop" || vrc=$?
+  rm -f "$x/.m0-glass-appcheck.desktop"
+  check "desktop-file-validate wayland-sessions/m0-glass.desktop (excluding DM DesktopNames)" "$vrc"
+  vrc=0; grep -qx 'Exec=/usr/bin/m0-glass-session' "$ws" || vrc=$?
+  check "wayland-session Exec=/usr/bin/m0-glass-session" "$vrc"
+  vrc=0; grep -qx 'DesktopNames=m0-wayfire' "$ws" || vrc=$?
+  check "wayland-session DesktopNames=m0-wayfire" "$vrc"
+  portals="$x/usr/share/xdg-desktop-portal/m0-wayfire-portals.conf"
+  vrc=0; grep -qx 'org.freedesktop.impl.portal.Screenshot=wlr' "$portals" || vrc=$?
+  check "portals Screenshot=wlr" "$vrc"
+  vrc=0; grep -qx 'org.freedesktop.impl.portal.Screencast=wlr' "$portals" || vrc=$?
+  check "portals Screencast=wlr" "$vrc"
+  cfg="$x/usr/share/m0-shell/m0-config.toml"
+  vrc=0; grep -qx 'schema_version = 3' "$cfg" || vrc=$?
+  check "seed m0-config.toml schema_version = 3" "$vrc"
+  vrc=0
+  [ "$(head -c8 "$x/usr/share/m0-shell/wallpaper.png" | od -An -tx1 | tr -d ' \n')" = "89504e470d0a1a0a" ] || vrc=$?
+  check "wallpaper.png is a valid PNG" "$vrc"
   svc="$x/usr/share/dbus-1/services/org.freedesktop.Notifications.service"
   vrc=0; grep -qx 'Name=org.freedesktop.Notifications' "$svc" || vrc=$?
   check "dbus service Name=org.freedesktop.Notifications" "$vrc"
   vrc=0; grep -qx 'Exec=/usr/bin/m0-panel' "$svc" || vrc=$?
   check "dbus service Exec=/usr/bin/m0-panel (ADR 0009 host)" "$vrc"
-  for d in "$x"/usr/bin/m0-*; do
+  for b in $M4_PKG_BINARIES; do
+    d="$x/usr/bin/$b"
     vrc=0
     [ "$(head -c4 "$d" | od -An -tx1 | tr -d ' \n')" = "7f454c46" ] || vrc=$?
-    check "$(basename "$d") is an ELF binary" "$vrc"
+    check "$b is an ELF binary" "$vrc"
+  done
+  for s in $M4_PKG_SCRIPTS; do
+    d="$x/usr/bin/$s"
+    vrc=0
+    head -n1 "$d" | grep -q '^#!' && bash -n "$d" || vrc=$?
+    check "$s is a valid executable shell script" "$vrc"
   done
 }
 
@@ -99,7 +131,8 @@ verify_deb() {  # <pkg-file>
   x=$(mktemp -d "${TMPDIR:-/tmp}/m0-shell-verify.XXXXXX")
   ( trap 'rm -rf "$x"' EXIT
     dpkg-deb -x "$pkg" "$x"
-    verify_extracted_content "$x" )
+    verify_extracted_content "$x"
+    exit "$FAIL" ) || FAIL=1
 }
 
 verify_rpm() {  # <pkg-file>
