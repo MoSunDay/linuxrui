@@ -191,8 +191,16 @@ fn sender_matching_resolves_well_known_items_and_reaps_by_unique_owner() {
 #[test]
 fn blank_blink_burst_latches_continuously_until_window_activated_or_tray_clicked() {
     let mut m = SniModel::default();
-    m.register("org.kde.StatusNotifierItem-3059-1".into(), ITEM_DEFAULT_PATH.into(), Some(":1.73".into()));
-    m.patch_id("org.kde.StatusNotifierItem-3059-1", ITEM_DEFAULT_PATH, "wechat".into());
+    m.register(
+        "org.kde.StatusNotifierItem-3059-1".into(),
+        ITEM_DEFAULT_PATH.into(),
+        Some(":1.73".into()),
+    );
+    m.patch_id(
+        "org.kde.StatusNotifierItem-3059-1",
+        ITEM_DEFAULT_PATH,
+        "wechat".into(),
+    );
     let green = solid_icon(7, 193, 96, 255);
     let transparent = solid_icon(0, 0, 0, 0);
 
@@ -242,12 +250,39 @@ fn pixmap_oscillation_latches_while_fcitx_icon_name_switch_never_latches() {
     let green = solid_icon(7, 193, 96, 255);
     let red_badge = solid_icon(240, 40, 40, 255);
 
-    m.patch_icon_at(":1.73", ITEM_DEFAULT_PATH, String::new(), None, Some(green.clone()), 1_000);
+    m.patch_icon_at(
+        ":1.73",
+        ITEM_DEFAULT_PATH,
+        String::new(),
+        None,
+        Some(green.clone()),
+        1_000,
+    );
     assert!(!m.has_attention_item());
-    m.patch_icon_at(":1.73", ITEM_DEFAULT_PATH, String::new(), None, Some(red_badge), 5_000);
-    assert!(!m.has_attention_item(), "single non-blank change alone does not latch");
-    m.patch_icon_at(":1.73", ITEM_DEFAULT_PATH, String::new(), None, Some(green), 5_500);
-    assert!(m.has_attention_item(), "A -> B -> A within 2.5s latches continuous blink");
+    m.patch_icon_at(
+        ":1.73",
+        ITEM_DEFAULT_PATH,
+        String::new(),
+        None,
+        Some(red_badge),
+        5_000,
+    );
+    assert!(
+        !m.has_attention_item(),
+        "single non-blank change alone does not latch"
+    );
+    m.patch_icon_at(
+        ":1.73",
+        ITEM_DEFAULT_PATH,
+        String::new(),
+        None,
+        Some(green),
+        5_500,
+    );
+    assert!(
+        m.has_attention_item(),
+        "A -> B -> A within 2.5s latches continuous blink"
+    );
     assert!(m.clear_attention(":1.73", ITEM_DEFAULT_PATH, 6_000));
     assert!(!m.has_attention_item());
 
@@ -255,14 +290,28 @@ fn pixmap_oscillation_latches_while_fcitx_icon_name_switch_never_latches() {
     m.register(":1.49".into(), ITEM_DEFAULT_PATH.into(), None);
     m.patch_id(":1.49", ITEM_DEFAULT_PATH, "Fcitx".into());
     m.patch_icon_at(":1.49", ITEM_DEFAULT_PATH, "ior".into(), None, None, 10_000);
-    m.patch_icon_at(":1.49", ITEM_DEFAULT_PATH, "input-keyboard".into(), None, None, 10_300);
+    assert!(
+        !m.items()[1].had_icon,
+        "unresolved theme icon_name alone must not lock blank icon slot"
+    );
+    m.patch_icon_at(
+        ":1.49",
+        ITEM_DEFAULT_PATH,
+        "input-keyboard".into(),
+        None,
+        None,
+        10_300,
+    );
     m.patch_icon_at(":1.49", ITEM_DEFAULT_PATH, "ior".into(), None, None, 10_600);
     assert!(!m.has_attention_item());
 }
 
 #[test]
 fn status_needs_attention_and_desktop_notification_latch_until_window_opened() {
-    assert_eq!(SniStatus::parse("NeedsAttention"), SniStatus::NeedsAttention);
+    assert_eq!(
+        SniStatus::parse("NeedsAttention"),
+        SniStatus::NeedsAttention
+    );
     assert_eq!(SniStatus::parse("passive"), SniStatus::Passive);
     assert_eq!(SniStatus::parse("Active"), SniStatus::Active);
 

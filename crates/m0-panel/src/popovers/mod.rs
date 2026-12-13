@@ -276,14 +276,45 @@ mod tests {
                 secured: true,
             }],
         };
-        let cal_sz = popover_size(PopoverKind::Calendar { year: 2026, month: 12 }, font, 0, &sys, 0, &net);
+        let cal_sz = popover_size(
+            PopoverKind::Calendar {
+                year: 2026,
+                month: 12,
+            },
+            font,
+            0,
+            &sys,
+            0,
+            &net,
+        );
         assert_eq!(
-            hit_test(PopoverKind::Calendar { year: 2026, month: 12 }, cal_sz, font, &sys, 0, &net, 20.0, 24.0),
+            hit_test(
+                PopoverKind::Calendar {
+                    year: 2026,
+                    month: 12
+                },
+                cal_sz,
+                font,
+                &sys,
+                0,
+                &net,
+                20.0,
+                24.0
+            ),
             Some(PopoverAction::CalendarPrev)
         );
 
         let vol_sz = popover_size(PopoverKind::Volume, font, 0, &sys, 2, &net);
-        let vol_hit = hit_test(PopoverKind::Volume, vol_sz, font, &sys, 2, &net, (vol_sz.0 / 2) as f64, 65.0);
+        let vol_hit = hit_test(
+            PopoverKind::Volume,
+            vol_sz,
+            font,
+            &sys,
+            2,
+            &net,
+            (vol_sz.0 / 2) as f64,
+            65.0,
+        );
         assert!(matches!(vol_hit, Some(PopoverAction::VolumeSet(_))));
 
         let net_sz = popover_size(PopoverKind::Network, font, 0, &sys, 0, &net);
@@ -295,17 +326,40 @@ mod tests {
             dnd: false,
             brightness: Some(70),
             sys_detail: &sys,
-            volume: Some(VolumeStatus { percent: 60, muted: false }),
+            volume: Some(VolumeStatus {
+                percent: 60,
+                muted: false,
+            }),
             sinks: &[],
             net_detail: &net,
             hover: None,
             zh: true,
             timezone: "local",
         };
-        let buf = paint_popover(PopoverKind::Network, net_sz.0, net_sz.1, 1, &pal, 12, &fonts, font, &view);
+        let buf = paint_popover(
+            PopoverKind::Network,
+            net_sz.0,
+            net_sz.1,
+            1,
+            &pal,
+            12,
+            &fonts,
+            font,
+            &view,
+        );
         assert_eq!(buf.len(), (net_sz.0 * net_sz.1 * 4) as usize);
         let sys_sz = popover_size(PopoverKind::SysLoad, font, 0, &sys, 0, &net);
-        let buf2 = paint_popover(PopoverKind::SysLoad, sys_sz.0, sys_sz.1, 1, &pal, 12, &fonts, font, &view);
+        let buf2 = paint_popover(
+            PopoverKind::SysLoad,
+            sys_sz.0,
+            sys_sz.1,
+            1,
+            &pal,
+            12,
+            &fonts,
+            font,
+            &view,
+        );
         assert_eq!(buf2.len(), (sys_sz.0 * sys_sz.1 * 4) as usize);
     }
 }

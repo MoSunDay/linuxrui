@@ -77,12 +77,18 @@ fn find_icon_in_theme_path(theme_path: &str, icon_name: &str) -> Option<PathBuf>
         base.join("hicolor/32x32/apps").join(format!("{stem}.png")),
         base.join("hicolor/24x24/apps").join(format!("{stem}.png")),
         base.join("hicolor/22x22/apps").join(format!("{stem}.png")),
-        base.join("hicolor/scalable/apps").join(format!("{stem}.svg")),
-        base.join("hicolor/48x48/status").join(format!("{stem}.png")),
-        base.join("hicolor/32x32/status").join(format!("{stem}.png")),
-        base.join("hicolor/24x24/status").join(format!("{stem}.png")),
-        base.join("hicolor/22x22/status").join(format!("{stem}.png")),
-        base.join("hicolor/scalable/status").join(format!("{stem}.svg")),
+        base.join("hicolor/scalable/apps")
+            .join(format!("{stem}.svg")),
+        base.join("hicolor/48x48/status")
+            .join(format!("{stem}.png")),
+        base.join("hicolor/32x32/status")
+            .join(format!("{stem}.png")),
+        base.join("hicolor/24x24/status")
+            .join(format!("{stem}.png")),
+        base.join("hicolor/22x22/status")
+            .join(format!("{stem}.png")),
+        base.join("hicolor/scalable/status")
+            .join(format!("{stem}.svg")),
     ];
     candidates.into_iter().find(|p| p.is_file())
 }

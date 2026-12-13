@@ -21,9 +21,7 @@ use smithay_client_toolkit::{
     delegate_seat, delegate_shm, delegate_touch, registry_handlers,
 };
 use wayland_client::globals::GlobalList;
-use wayland_client::protocol::{
-    wl_buffer, wl_output, wl_pointer, wl_seat, wl_surface, wl_touch,
-};
+use wayland_client::protocol::{wl_buffer, wl_output, wl_pointer, wl_seat, wl_surface, wl_touch};
 use wayland_client::{Connection, QueueHandle};
 
 use crate::tasklist::TasklistState;
@@ -606,11 +604,7 @@ impl PanelState {
     fn target_for_surface(&self, surface: &wl_surface::WlSurface) -> PointerTarget {
         if *surface == self.surface {
             PointerTarget::Bar
-        } else if self
-            .popup
-            .as_ref()
-            .is_some_and(|p| *surface == p.surface)
-        {
+        } else if self.popup.as_ref().is_some_and(|p| *surface == p.surface) {
             PointerTarget::Menu
         } else if self
             .notify_popup

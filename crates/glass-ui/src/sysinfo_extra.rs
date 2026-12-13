@@ -9,8 +9,8 @@ pub use crate::sysinfo_net::{
     connect_wifi_ssid, parse_nmcli_wifi, read_net_detail, set_wifi_enabled, NetDetail, WifiNetwork,
 };
 pub use crate::sysinfo_netmon::{
-    compute_net_rate, format_net_rate, list_monitor_ifaces, load_selected_iface,
-    read_net_snapshot, save_selected_iface, NetSnapshot,
+    compute_net_rate, format_net_rate, list_monitor_ifaces, load_selected_iface, read_net_snapshot,
+    save_selected_iface, NetSnapshot,
 };
 
 /// Lightweight process summary read directly from `/proc/<pid>`.
@@ -115,11 +115,11 @@ pub fn parse_meminfo_detail(text: &str) -> Option<(u32, u32, u8, u32, u32, u8)> 
     let used = mem_total.saturating_sub(avail);
     let mem_pct = ((used.saturating_mul(100) + mem_total / 2) / mem_total).min(100) as u8;
     let s_used = swap_total.saturating_sub(swap_free.min(swap_total));
-    let swap_pct = if swap_total > 0 {
-        ((s_used.saturating_mul(100) + swap_total / 2) / swap_total).min(100) as u8
-    } else {
-        0
-    };
+    let swap_pct = s_used
+        .saturating_mul(100)
+        .saturating_add(swap_total / 2)
+        .checked_div(swap_total)
+        .map_or(0, |v| v.min(100) as u8);
     Some((
         (used / 1024) as u32,
         (mem_total / 1024) as u32,

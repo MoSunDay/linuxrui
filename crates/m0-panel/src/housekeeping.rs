@@ -30,11 +30,8 @@ fn monotonic_ms() -> u64 {
 
 fn sample_bar_net_pct(state: &mut PanelLoop) -> u8 {
     let cur = sysinfo_extra::read_net_snapshot(monotonic_ms());
-    let rate = sysinfo_extra::compute_net_rate(
-        state.net_prev.as_ref(),
-        &cur,
-        &state.net_selected_iface,
-    );
+    let rate =
+        sysinfo_extra::compute_net_rate(state.net_prev.as_ref(), &cur, &state.net_selected_iface);
     state.net_prev = Some(cur);
     rate.bar_pct
 }

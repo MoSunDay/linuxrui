@@ -392,11 +392,7 @@ mod tests {
                     vec![("label".into(), Value::new("显示/隐藏(_S)"))],
                     vec![],
                 ),
-                layout_item(
-                    4,
-                    vec![("label".into(), Value::new("a__b"))],
-                    vec![],
-                ),
+                layout_item(4, vec![("label".into(), Value::new("a__b"))], vec![]),
             ],
         );
         let rows = parse_layout_root(&root).unwrap();

@@ -177,14 +177,7 @@ pub fn paint_glass_bar(
         } else {
             pal.pill_bg
         };
-        c.fill_rounded_rect(
-            right_cursor as i32,
-            pill_y,
-            clock_w,
-            pill_h,
-            pill_r,
-            bg,
-        );
+        c.fill_rounded_rect(right_cursor as i32, pill_y, clock_w, pill_h, pill_r, bg);
         let cy = pill_y + ((pill_h.saturating_sub(clock_shaped.height_px)) / 2) as i32;
         c.draw_shaped(
             (right_cursor + pill_pad_x) as i32,
@@ -266,14 +259,7 @@ pub fn paint_glass_bar(
             } else {
                 pal.pill_bg
             };
-            c.fill_rounded_rect(
-                right_cursor as i32,
-                pill_y,
-                bat_w,
-                pill_h,
-                pill_r,
-                bg,
-            );
+            c.fill_rounded_rect(right_cursor as i32, pill_y, bat_w, pill_h, pill_r, bg);
             let ty = pill_y + ((pill_h.saturating_sub(shaped.height_px)) / 2) as i32;
             c.draw_shaped((right_cursor + pill_pad_x) as i32, ty, &shaped, color);
             zones.push(BarZone {
@@ -401,17 +387,13 @@ pub fn paint_glass_bar(
             let mut draw_bar = |idx: u32, pct: u8, col: Rgba| {
                 let bx = (bx0 + idx * (bar_w + bar_gap)) as i32;
                 c.fill_rounded_rect(bx, by0, bar_w, bar_h, bar_r, pal.border);
-                let fill = ((bar_h as u64 * u64::from(pct.min(100))) / 100)
-                    .max(if pct > 0 { (2 * s) as u64 } else { 0 }) as u32;
+                let fill = ((bar_h as u64 * u64::from(pct.min(100))) / 100).max(if pct > 0 {
+                    (2 * s) as u64
+                } else {
+                    0
+                }) as u32;
                 if fill > 0 {
-                    c.fill_rounded_rect(
-                        bx,
-                        by0 + (bar_h - fill) as i32,
-                        bar_w,
-                        fill,
-                        bar_r,
-                        col,
-                    );
+                    c.fill_rounded_rect(bx, by0 + (bar_h - fill) as i32, bar_w, fill, bar_r, col);
                 }
             };
             let cpu_col = if load.cpu_pct >= 90 {
@@ -471,12 +453,14 @@ pub fn paint_glass_bar(
         } else {
             base_icon.clone()
         };
-        let attention_icon =
-            resolve_tray_icon(icons, &item.attention_icon_name, &item.attention_icon_pixmap);
+        let attention_icon = resolve_tray_icon(
+            icons,
+            &item.attention_icon_name,
+            &item.attention_icon_pixmap,
+        );
         let overlay_icon =
             resolve_tray_icon(icons, &item.overlay_icon_name, &item.overlay_icon_pixmap);
-        let needs_attention =
-            item.status == SniStatus::NeedsAttention || item.latched_attention;
+        let needs_attention = item.status == SniStatus::NeedsAttention || item.latched_attention;
         let (shown_icon, attention_highlight) = if needs_attention {
             if tray_blink_on {
                 (attention_icon.or(visible_base), true)
@@ -667,10 +651,14 @@ fn resolve_app_icon(
     let stripped = lower.strip_suffix(".desktop").unwrap_or(&lower);
     let tail = stripped.rsplit('.').next().unwrap_or(stripped);
     let alias = match stripped {
-        "terminator-rust" | "alacritty" | "kitty" | "wezterm" | "org.wezfurlong.wezterm"
-        | "xconsoler" | "xcbar" | "xterm" => {
-            Some("utilities-terminal")
-        }
+        "terminator-rust"
+        | "alacritty"
+        | "kitty"
+        | "wezterm"
+        | "org.wezfurlong.wezterm"
+        | "xconsoler"
+        | "xcbar"
+        | "xterm" => Some("utilities-terminal"),
         "foot" => Some("foot"),
         "pcmanfm" | "org.gnome.nautilus" | "nemo" | "thunar" => Some("system-file-manager"),
         "google-chrome" | "google-chrome-stable" | "com.google.chrome" => Some("google-chrome"),
@@ -724,70 +712,5 @@ fn app_monogram(app_id: &str, title: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use glass_ui::fonts::FontScale;
-    use glass_ui::palette::GlassPalette;
-
-    fn mk_tray(icon_pixmap: Option<RgbaIcon>, had_icon: bool, status: SniStatus) -> TrayEntry {
-        TrayEntry {
-            bus_name: "org.kde.StatusNotifierItem-3059-1".into(),
-            path: "/StatusNotifierItem".into(),
-            id: "wechat".into(),
-            label: "wechat".into(),
-            status,
-            latched_attention: false,
-            icon_name: String::new(),
-            icon_pixmap: icon_pixmap.clone(),
-            fallback_icon_name: String::new(),
-            fallback_icon_pixmap: icon_pixmap,
-            attention_icon_name: String::new(),
-            attention_icon_pixmap: None,
-            overlay_icon_name: String::new(),
-            overlay_icon_pixmap: None,
-            had_icon,
-            item_is_menu: false,
-            menu: None,
-        }
-    }
-
-    #[test]
-    fn tray_blink_off_empty_icon_preserves_slot_width_and_changes_pixels() {
-        let pal = GlassPalette::from_params(config_core::ThemePreference::Dark, 85, true);
-        let (fonts, _) = glass_ui::fonts::load_fonts_for_pair("", "");
-        let font = FontScale::from_pt(11);
-        let mut icons = IconCache::new("hicolor");
-        let sys = SysStatus::default();
-        let green = RgbaIcon {
-            width: 16,
-            height: 16,
-            rgba: [0x07, 0xc1, 0x60, 0xff].repeat(16 * 16),
-        };
-        let on_item = [mk_tray(Some(green.clone()), true, SniStatus::Active)];
-        let off_item = [mk_tray(None, true, SniStatus::Active)];
-
-        let (px_on, z_on) = paint_glass_bar(
-            800, 42, 1, &pal, &fonts, font, &mut icons, &[], &on_item, &sys, "21:20", 0, false,
-            None, true, false, true,
-        );
-        let (px_off, z_off) = paint_glass_bar(
-            800, 42, 1, &pal, &fonts, font, &mut icons, &[], &off_item, &sys, "21:20", 0, false,
-            None, true, false, true,
-        );
-        let tray_on = z_on.iter().find(|z| matches!(z.hit, BarHit::Tray { .. })).unwrap();
-        let tray_off = z_off.iter().find(|z| matches!(z.hit, BarHit::Tray { .. })).unwrap();
-        assert_eq!((tray_on.x, tray_on.w), (tray_off.x, tray_off.w));
-        assert_ne!(px_on, px_off);
-
-        let attn = [mk_tray(Some(green), true, SniStatus::NeedsAttention)];
-        let (px_a_on, _) = paint_glass_bar(
-            800, 42, 1, &pal, &fonts, font, &mut icons, &[], &attn, &sys, "21:20", 0, false,
-            None, true, false, true,
-        );
-        let (px_a_off, _) = paint_glass_bar(
-            800, 42, 1, &pal, &fonts, font, &mut icons, &[], &attn, &sys, "21:20", 0, false,
-            None, true, false, false,
-        );
-        assert_ne!(px_a_on, px_a_off);
-    }
-}
+#[path = "glass_render_tests.rs"]
+mod tests;

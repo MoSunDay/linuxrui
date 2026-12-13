@@ -114,6 +114,8 @@ fn layout_item(
     Value::Structure(structure)
 }
 
+type LayoutReply = (u32, (i32, HashMap<String, OwnedValue>, Vec<OwnedValue>));
+
 #[zbus::interface(interface = "com.canonical.dbusmenu")]
 impl MenuServer {
     /// GetLayout(parentId, recursionDepth, propertyNames) ->
@@ -124,7 +126,7 @@ impl MenuServer {
         _parent_id: i32,
         _recursion_depth: i32,
         _property_names: Vec<&str>,
-    ) -> zbus::fdo::Result<(u32, (i32, HashMap<String, OwnedValue>, Vec<OwnedValue>))> {
+    ) -> zbus::fdo::Result<LayoutReply> {
         let mut root_props = HashMap::new();
         root_props.insert(
             "children-display".to_string(),

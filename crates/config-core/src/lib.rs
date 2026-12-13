@@ -334,7 +334,10 @@ pub fn validate(cfg: &Config) -> Result<(), ConfigError> {
         });
     }
     for (field, raw) in [
-        ("appearance.font_family", cfg.appearance.font_family.as_str()),
+        (
+            "appearance.font_family",
+            cfg.appearance.font_family.as_str(),
+        ),
         (
             "appearance.font_cjk_family",
             cfg.appearance.font_cjk_family.as_str(),

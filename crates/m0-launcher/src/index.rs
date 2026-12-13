@@ -81,7 +81,10 @@ pub fn env_locale() -> Option<String> {
             return Some(loc);
         }
     }
-    if let Some(m0) = var("M0_LANG").map(|v| v.trim().to_string()).filter(|v| !v.is_empty()) {
+    if let Some(m0) = var("M0_LANG")
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+    {
         return Some(m0);
     }
     if let Some(langs) = var("LANGUAGE") {

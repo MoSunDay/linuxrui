@@ -3,8 +3,7 @@
 use std::path::PathBuf;
 
 use crate::font_catalog::{
-    cycle_family, parse_cjk_families, parse_mono_families, parse_ui_families,
-    select_best_font_file,
+    cycle_family, parse_cjk_families, parse_mono_families, parse_ui_families, select_best_font_file,
 };
 
 #[test]
@@ -23,9 +22,14 @@ fn parsers_filter_noise_and_keep_priority_order_and_current() {
         "Noto Sans CJK JP\nNoto Sans CJK SC\nNoto Sans CJK SC DemiLight\nNoto Sans CJK SC Black\nNoto Serif CJK SC\n",
         "Noto Sans CJK SC DemiLight",
     );
-    assert_eq!(&cjk[..2], &["Noto Sans CJK SC DemiLight", "Noto Sans CJK SC"]);
+    assert_eq!(
+        &cjk[..2],
+        &["Noto Sans CJK SC DemiLight", "Noto Sans CJK SC"]
+    );
     assert!(cjk.contains(&"Noto Serif CJK SC".to_string()));
-    assert!(!cjk.iter().any(|f| f.contains("CJK JP") || f.contains("Black")));
+    assert!(!cjk
+        .iter()
+        .any(|f| f.contains("CJK JP") || f.contains("Black")));
 
     let mono = parse_mono_families(
         "DejaVu Sans Mono\nMaple Mono Normal NF CN\nNoto Color Emoji\nUbuntu Mono\n",

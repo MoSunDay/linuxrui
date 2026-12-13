@@ -259,7 +259,9 @@ mod tests {
             .collect();
         let all_idx: Vec<usize> = (0..twenty_four.len()).collect();
         apply_query(&ui, &twenty_four, &all_idx, &mut icons);
-        window.set_size(slint::WindowSize::Physical(slint::PhysicalSize::new(580, 490)));
+        window.set_size(slint::WindowSize::Physical(slint::PhysicalSize::new(
+            580, 490,
+        )));
         ui.show().unwrap();
         let mut frame = vec![crate::pixels::ArgbPixel::TRANSPARENT; 580 * 490];
         let drew = window.draw_if_needed(|renderer| {
@@ -299,6 +301,9 @@ mod tests {
         let filtered = filter_indices(&rows, "ter", &FrequencyTable::new());
         apply_query(&ui, &rows, &filtered, &mut icons);
         assert_eq!(ui.get_items().row_count(), 1);
-        assert_eq!(ui.get_items().row_data(0).unwrap().name.as_str(), "Terminal");
+        assert_eq!(
+            ui.get_items().row_data(0).unwrap().name.as_str(),
+            "Terminal"
+        );
     }
 }

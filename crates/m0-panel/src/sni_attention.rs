@@ -100,14 +100,23 @@ mod tests {
 
     #[test]
     fn wechat_matches_across_sni_wayland_and_localized_titles() {
-        assert!(app_identifiers_match(&["wechat", "wechat"], &["wechat", "微信"]));
+        assert!(app_identifiers_match(
+            &["wechat", "wechat"],
+            &["wechat", "微信"]
+        ));
         assert!(app_identifiers_match(&["wechat", ""], &["", "微信"]));
         assert!(app_identifiers_match(
             &["wechat", "wechat"],
             &["WeChat", "/opt/wechat/icon.png", "wechat.desktop"]
         ));
-        assert!(!app_identifiers_match(&["Fcitx", "输入法"], &["wechat", "微信"]));
-        assert!(!app_identifiers_match(&["CopyQ_copyq", "CopyQ"], &["wechat", "微信"]));
+        assert!(!app_identifiers_match(
+            &["Fcitx", "输入法"],
+            &["wechat", "微信"]
+        ));
+        assert!(!app_identifiers_match(
+            &["CopyQ_copyq", "CopyQ"],
+            &["wechat", "微信"]
+        ));
     }
 
     #[test]
@@ -120,6 +129,9 @@ mod tests {
             &["CopyQ_copyq", "CopyQ"],
             &["copyq", "CopyQ"]
         ));
-        assert!(!app_identifiers_match(&["Fcitx", "输入法"], &["foot", "foot"]));
+        assert!(!app_identifiers_match(
+            &["Fcitx", "输入法"],
+            &["foot", "foot"]
+        ));
     }
 }

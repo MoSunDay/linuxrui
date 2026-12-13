@@ -79,7 +79,14 @@ pub extern "C" fn m0_decor_hit_test(
 
 /// Render titlebar into a newly allocated premultiplied BGRA buffer; caller frees via
 /// `m0_decor_free_buf(ptr, len)`.
+///
+/// # Safety
+///
+/// `title`, `app_id`, and `icon_theme` must each be either null or a valid NUL-terminated C
+/// string for the duration of this call. `out_len` must be either null or a valid, writable,
+/// properly aligned pointer to `usize`.
 #[no_mangle]
+#[allow(clippy::too_many_arguments)]
 pub unsafe extern "C" fn m0_decor_render_titlebar(
     title: *const c_char,
     app_id: *const c_char,
@@ -129,6 +136,12 @@ pub unsafe extern "C" fn m0_decor_render_titlebar(
     ptr
 }
 
+/// Free a pixel buffer previously returned by [`m0_decor_render_titlebar`].
+///
+/// # Safety
+///
+/// `ptr` and `len` must either represent a null/empty buffer or be the exact pointer and byte
+/// length returned by a prior call to [`m0_decor_render_titlebar`] that has not yet been freed.
 #[no_mangle]
 pub unsafe extern "C" fn m0_decor_free_buf(ptr: *mut u8, len: usize) {
     if !ptr.is_null() && len > 0 {

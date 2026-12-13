@@ -97,11 +97,19 @@ fn run(rx: Receiver<SysCmd>, replies: Arc<Mutex<Vec<SysReply>>>, wake: Waker) {
             }
             SysCmd::SetBrightness(pct) => {
                 sysinfo::set_brightness(pct);
-                push_reply(&replies, &wake, SysReply::Brightness(sysinfo::read_brightness()));
+                push_reply(
+                    &replies,
+                    &wake,
+                    SysReply::Brightness(sysinfo::read_brightness()),
+                );
             }
             SysCmd::StepBrightness(delta) => {
                 sysinfo::adjust_brightness(delta);
-                push_reply(&replies, &wake, SysReply::Brightness(sysinfo::read_brightness()));
+                push_reply(
+                    &replies,
+                    &wake,
+                    SysReply::Brightness(sysinfo::read_brightness()),
+                );
             }
             SysCmd::RefreshNet { rescan } => {
                 let detail = sysinfo_extra::read_net_detail(rescan);

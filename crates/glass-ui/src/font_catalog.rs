@@ -87,7 +87,13 @@ const VALID_FONT_EXTS: &[&str] = &["ttf", "otf", "ttc", "otb"];
 
 /// Pure deterministic offline catalog used as fallback and in unit tests.
 pub fn default_catalog(current_ui: &str, current_cjk: &str, current_mono: &str) -> FontCatalog {
-    let ui_base = ["Inter", "Noto Sans", "Ubuntu Sans", "DejaVu Sans", "Liberation Sans"];
+    let ui_base = [
+        "Inter",
+        "Noto Sans",
+        "Ubuntu Sans",
+        "DejaVu Sans",
+        "Liberation Sans",
+    ];
     let cjk_base = [
         "Noto Sans CJK SC DemiLight",
         "Noto Sans CJK SC",
@@ -155,7 +161,9 @@ pub fn cycle_family(list: &[String], current: &str, forward: bool) -> String {
     if list.is_empty() {
         return current.to_string();
     }
-    let idx = list.iter().position(|f| f.eq_ignore_ascii_case(current.trim()));
+    let idx = list
+        .iter()
+        .position(|f| f.eq_ignore_ascii_case(current.trim()));
     let next = match (idx, forward) {
         (Some(i), true) => (i + 1) % list.len(),
         (Some(i), false) => (i + list.len() - 1) % list.len(),
@@ -171,7 +179,11 @@ pub fn parse_ui_families(raw: &str, current: &str) -> Vec<String> {
         .into_iter()
         .filter(|n| is_clean_ui_family(n))
         .collect();
-    ensure_present(&prioritize(&filtered, UI_PRIORITY), current, DEFAULT_FONT_FAMILY)
+    ensure_present(
+        &prioritize(&filtered, UI_PRIORITY),
+        current,
+        DEFAULT_FONT_FAMILY,
+    )
 }
 
 /// Pure parser + curated ordering for Chinese (CJK) font families.

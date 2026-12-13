@@ -39,9 +39,9 @@ mkdir -p "$RUN"
 if [ "$(id -u)" -eq 0 ]; then
   id m0run >/dev/null 2>&1 || useradd -m -s /usr/sbin/nologin m0run
   chown -R m0run:m0run "$RUN" "$OUTDIR"
-  as_user() { runuser -u m0run -- "$@"; }
+  as_user() { runuser -u m0run -- env M0_FONT_SYNC=off "$@"; }
 else
-  as_user() { "$@"; }
+  as_user() { M0_FONT_SYNC=off "$@"; }
 fi
 
 # One fresh config dir per stage; the save-once path rides --config.
@@ -83,7 +83,7 @@ for n, line in enumerate(text.splitlines(), 1):
         sys.exit(f"parse-fail line {n}: {line!r}")
     table[f"{cur}.{m.group(1)}" if cur else m.group(1)] = m.group(2)
 schema = table.get("schema_version")
-if schema != "2":
+if schema != "3":
     sys.exit(f"schema_version={schema}")
 theme = table.get("appearance.theme", "?").strip('"')
 if theme not in ("light", "dark", "auto"):
@@ -114,7 +114,7 @@ stage_concurrent() {
   local checks="ok=$ok err=$err" v=pass why=""
   local theme
   if theme=$(toml_ok "$cfg" 2>>"$log"); then
-    checks="$checks schema=2 theme=$theme"
+    checks="$checks schema=3 theme=$theme"
   else
     v=fail; why=" file=unparseable"
   fi
@@ -195,7 +195,7 @@ stage_rename_interrupt() {
   local killed=0 lived=0 raced=0 bad=0 i t ms hit
   for i in $(seq 1 60); do
     t=light; [ $((i % 2)) -eq 0 ] && t=dark
-    "${launch[@]}" "$BIN" --save-once --config "$cfg" --set "theme=$t" >>"$log" 2>&1 &
+    M0_FONT_SYNC=off "${launch[@]}" "$BIN" --save-once --config "$cfg" --set "theme=$t" >>"$log" 2>&1 &
     local p=$!
     if [ $((RANDOM % 4)) -eq 0 ]; then
       if [ $((RANDOM % 2)) -eq 0 ]; then

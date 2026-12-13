@@ -118,7 +118,11 @@ mod tests {
 
     #[test]
     fn fontconfig_xml_binds_ui_cjk_and_mono_families() {
-        let xml = build_fontconfig_xml("Ubuntu Sans", "Noto Serif CJK SC", "Maple Mono Normal NF CN");
+        let xml = build_fontconfig_xml(
+            "Ubuntu Sans",
+            "Noto Serif CJK SC",
+            "Maple Mono Normal NF CN",
+        );
         assert!(xml.contains("<family>Ubuntu Sans</family>"));
         assert!(xml.contains("<family>Noto Serif CJK SC</family>"));
         assert!(xml.contains("<family>Maple Mono Normal NF CN</family>"));

@@ -338,9 +338,7 @@ pub fn sync_all_in(cfg: &AppearanceConfig, config_home: &Path, live_daemons: boo
         let has_display = std::env::var("WAYLAND_DISPLAY")
             .ok()
             .is_some_and(|v| !v.is_empty())
-            || std::env::var("DISPLAY")
-                .ok()
-                .is_some_and(|v| !v.is_empty());
+            || std::env::var("DISPLAY").ok().is_some_and(|v| !v.is_empty());
         // Never D-Bus-activate fcitx5 before a display exists (doing so would
         // prematurely trigger xdg-desktop-portal-gtk without DISPLAY and cause
         // 25s portal timeouts for early GTK apps).

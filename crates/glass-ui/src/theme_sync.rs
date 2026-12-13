@@ -127,11 +127,31 @@ pub fn build_gtk3_glass_block(cfg: &AppearanceConfig) -> String {
     let dark = !matches!(cfg.theme, ThemePreference::Light);
     let a = effective_alpha(cfg);
     let glass = cfg.blur && cfg.opacity < 100;
-    let a_chrome = if glass { (a - 0.08).clamp(0.24, 0.96) } else { 1.0 };
-    let a_chrome_bg = if glass { (a - 0.14).clamp(0.20, 0.92) } else { 1.0 };
-    let a_side = if glass { (a - 0.08).clamp(0.24, 0.96) } else { 1.0 };
-    let a_view = if glass { (a - 0.10).clamp(0.24, 0.95) } else { 1.0 };
-    let a_surf = if glass { (a - 0.02).clamp(0.28, 0.98) } else { 1.0 };
+    let a_chrome = if glass {
+        (a - 0.08).clamp(0.24, 0.96)
+    } else {
+        1.0
+    };
+    let a_chrome_bg = if glass {
+        (a - 0.14).clamp(0.20, 0.92)
+    } else {
+        1.0
+    };
+    let a_side = if glass {
+        (a - 0.08).clamp(0.24, 0.96)
+    } else {
+        1.0
+    };
+    let a_view = if glass {
+        (a - 0.10).clamp(0.24, 0.95)
+    } else {
+        1.0
+    };
+    let a_surf = if glass {
+        (a - 0.02).clamp(0.28, 0.98)
+    } else {
+        1.0
+    };
     if dark {
         format!(
             "@define-color m0_glass_bg rgba(18, 23, 34, {a:.2});\n\
@@ -158,10 +178,26 @@ pub fn build_gtk4_glass_block(cfg: &AppearanceConfig) -> String {
     let dark = !matches!(cfg.theme, ThemePreference::Light);
     let a = effective_alpha(cfg);
     let glass = cfg.blur && cfg.opacity < 100;
-    let a_chrome = if glass { (a - 0.08).clamp(0.24, 0.96) } else { 1.0 };
-    let a_chrome_bg = if glass { (a - 0.14).clamp(0.20, 0.92) } else { 1.0 };
-    let a_side = if glass { (a - 0.08).clamp(0.24, 0.96) } else { 1.0 };
-    let a_view = if glass { (a - 0.10).clamp(0.24, 0.95) } else { 1.0 };
+    let a_chrome = if glass {
+        (a - 0.08).clamp(0.24, 0.96)
+    } else {
+        1.0
+    };
+    let a_chrome_bg = if glass {
+        (a - 0.14).clamp(0.20, 0.92)
+    } else {
+        1.0
+    };
+    let a_side = if glass {
+        (a - 0.08).clamp(0.24, 0.96)
+    } else {
+        1.0
+    };
+    let a_view = if glass {
+        (a - 0.10).clamp(0.24, 0.95)
+    } else {
+        1.0
+    };
     let a_pop = if glass { (a + 0.06).min(0.98) } else { 1.0 };
     if dark {
         format!(

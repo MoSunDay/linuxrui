@@ -79,8 +79,8 @@ run_state() { # run_state <light|corrupt|future|clock12|live-theme>
     live-theme)
       local set_bin; set_bin="$(dirname "$BIN")/m0-settings"
       [ -x "$set_bin" ] || { echo "missing $set_bin (build it next to the panel)" >&2; exit 1; }
-      "$set_bin" --save-once --config "$cfg_file" --set theme=dark --set animations=0 >/dev/null
-      "$set_bin" --save-once --config "$run/light.toml" --set theme=light --set animations=0 >/dev/null
+      M0_FONT_SYNC=off "$set_bin" --save-once --config "$cfg_file" --set theme=dark --set animations=0 >/dev/null
+      M0_FONT_SYNC=off "$set_bin" --save-once --config "$run/light.toml" --set theme=light --set animations=0 >/dev/null
       ;;
   esac
   # Read-only protection evidence: hash before the panel ever opens it.
@@ -164,38 +164,38 @@ from PIL import Image
 png, state, panel_h = sys.argv[1], sys.argv[2], int(sys.argv[3])
 im = Image.open(png).convert("RGB")
 w, h = im.size
-light_bg, dark_bg, accent = (245, 246, 248), (22, 24, 29), (54, 104, 158)
-def near(c, ref, tol):
-    return all(abs(a - b) <= tol for a, b in zip(c, ref))
-# The strip the bar occupies (top PANEL_H rows; the fallback/top-bar
-# geometry every state here uses).
+# Frosted-glass bar palette blended over headless sway desktop (56, 56, 56):
+# - light glass surface (alpha ~85%): RGB ~ (185..235, 190..238, 195..242)
+# - dark glass surface (alpha ~85%):  RGB ~ (16..50, 20..56, 28..68)
+def is_light_glass(c):
+    r, g, b = c
+    return r >= 175 and g >= 180 and b >= 185
+def is_dark_glass(c):
+    r, g, b = c
+    return r < 52 and g < 58 and b < 72
+def is_accent(c):
+    r, g, b = c
+    return b > r + 40 and b > 120
 strip = [(x, y) for y in range(0, min(panel_h, h)) for x in range(0, w, 2)]
-# tol 10 per the acceptance spec for the dominant background...
-light_n = sum(1 for x, y in strip if near(im.getpixel((x, y)), light_bg, 10))
-# ...but the light theme's text ink (29,33,38) itself sits within tol 10
-# of the dark bg, so the "no dark strip" check uses tol 6: an unthemed
-# bar paints exact (22,24,29) and is still caught wholesale.
-dark_n = sum(1 for x, y in strip if near(im.getpixel((x, y)), dark_bg, 6))
-dark_wide = sum(1 for x, y in strip if near(im.getpixel((x, y)), dark_bg, 10))
-accent_row = sum(1 for x in range(0, w, 2)
-                 if near(im.getpixel((x, panel_h - 2)), accent, 10))
+light_n = sum(1 for x, y in strip if is_light_glass(im.getpixel((x, y))))
+dark_n = sum(1 for x, y in strip if is_dark_glass(im.getpixel((x, y))))
+accent_px = sum(1 for x, y in strip if is_accent(im.getpixel((x, y))))
 if state == "light" or state == "live-theme":
-    checks = {"light_px": light_n > 1000, "no_dark_strip": dark_n < 25,
-              "accent_row": accent_row > 200}
-    extra = f"light_px={light_n},dark_px={dark_n},accent_px={accent_row}"
+    checks = {"light_px": light_n > 5000, "no_dark_strip": dark_n < 1500,
+              "accent_row": accent_px > 40}
+    extra = f"light_px={light_n},dark_px={dark_n},accent_px={accent_px}"
 elif state == "clock12":
-    # The migrated [clock] hour12=true renders the right-hand clock in
-    # dim ink; the theme defaults stay dark (no [appearance] in the file).
-    dim = (140, 145, 155)
-    clock_ink = sum(1 for y in range(0, panel_h - 4)
-                    for x in range(w - 160, w - 2)
-                    if near(im.getpixel((x, y)), dim, 10))
-    checks = {"dark_px": dark_wide > 1000, "no_light_strip": light_n < 25,
-              "clock_ink": clock_ink > 0}
-    extra = f"dark_px={dark_wide},light_px={light_n},clock_ink={clock_ink}"
+    # The migrated [clock] hour12=true renders the right-hand clock in bright text ink;
+    # theme defaults stay dark glass.
+    clock_ink = sum(1 for y in range(4, panel_h - 4)
+                    for x in range(w - 200, w - 40)
+                    if sum(im.getpixel((x, y))) > 500)
+    checks = {"dark_px": dark_n > 5000, "no_light_strip": light_n < 2000,
+              "clock_ink": clock_ink > 20}
+    extra = f"dark_px={dark_n},light_px={light_n},clock_ink={clock_ink}"
 else:
-    checks = {"dark_px": dark_wide > 1000, "no_light_strip": light_n < 25}
-    extra = f"dark_px={dark_wide},light_px={light_n}"
+    checks = {"dark_px": dark_n > 5000, "no_light_strip": light_n < 2000}
+    extra = f"dark_px={dark_n},light_px={light_n}"
 verdict = "pass" if all(checks.values()) else "fail"
 print(verdict + ":" + extra + "," + ",".join(f"{k}={v}" for k, v in checks.items()))
 PY

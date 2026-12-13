@@ -204,10 +204,10 @@ stage_keys() {
   local name=keys
   setup_session "$name"
   local log="$OUTDIR/$name.log"
-  # Down,Down,Enter: theme -> position row, toggle top->bottom; 0.3s
-  # pause proves bare fractional sleeps; Escape quits the process.
-  M0_LANG=en as_user "$RUN/m0-settings" \
-    --inject-keys "Down,Down,Enter,0.3,Escape" >"$log" 2>&1 &
+  # Down,Enter,Down: theme(0) -> blur(1, toggle on->off) -> opacity(2);
+  # 0.3s pause proves bare fractional sleeps; Escape quits the process.
+  XDG_CONFIG_HOME="$RUN/cfg" M0_FONT_SYNC=off M0_LANG=en as_user "$RUN/m0-settings" \
+    --inject-keys "Down,Enter,Down,0.3,Escape" >"$log" 2>&1 &
   local pid=$!
   local rc=0
   if wait_exit "$pid" 60; then rc=$WAIT_RC; else rc=-1; fi
@@ -216,8 +216,8 @@ stage_keys() {
     "SETTINGS_START lang=en" \
     "SETTINGS_READY" \
     "SETTINGS_FOCUS row=1" \
+    "SETTINGS_EDIT row=blur value=off" \
     "SETTINGS_FOCUS row=2" \
-    "SETTINGS_EDIT row=position value=bottom" \
     "SETTINGS_QUIT" || ok="token order"
   [ "$rc" -eq 0 ] || ok="rc=$rc"
   # Focus must not leak past the walked rows.
@@ -255,26 +255,30 @@ import sys
 from PIL import Image
 en, zh = (Image.open(p).convert("RGB") for p in sys.argv[1:3])
 w, h = en.size
-# Floating window: centered 480x420 on the 1280x800 headless output.
-x0, y0 = w // 2 - 240, h // 2 - 210
-x1, y1 = x0 + 480, y0 + 420
-text, dim, accent, bg = (232,234,240), (140,145,155), (54,104,158), (22,24,29)
-def near(c, ref, tol=28):
+# Floating window: centered glass card on the 1280x800 headless output.
+x0, y0 = w // 2 - 260, h // 2 - 240
+x1, y1 = x0 + 520, y0 + 480
+text, dim = (242, 245, 250), (165, 177, 198)
+def near(c, ref, tol=36):
     return all(abs(a - b) <= tol for a, b in zip(c, ref))
+def is_accent(c):
+    r, g, b = c
+    return b > r + 40 and b > 120
+def is_dark_glass(c):
+    r, g, b = c
+    return r < 54 and g < 60 and b < 74 and b >= r
 def census(im):
     ink = header = acc = fill = 0
-    # Full window rect: the 3px focus bar hugs the left edge, so no
-    # margin may be trimmed on x.
     for y in range(y0, y1):
         for x in range(x0, x1, 2):
             c = im.getpixel((x, y))
             if near(c, text) or near(c, dim):
                 ink += 1
-                if y < y0 + 48:
+                if y < y0 + 64:
                     header += 1
-            elif near(c, accent):
+            elif is_accent(c):
                 acc += 1
-            elif near(c, bg):
+            elif is_dark_glass(c):
                 fill += 1
     return ink, header, acc, fill
 ein, eh, eacc, efill = census(en)
@@ -331,9 +335,9 @@ height_px = 60
 modules = ["clock"]
 TOML
   [ "$(id -u)" -eq 0 ] && chown -R m0run:m0run "$RUN" || true
-  # Enter (theme light->dark), 5x Down (Save row), Enter, Escape.
-  XDG_CONFIG_HOME="$cfg_home" M0_LANG=en as_user "$RUN/m0-settings" \
-    --inject-keys "Enter,Down,Down,Down,Down,Down,Enter,Escape" >"$log" 2>&1 &
+  # Enter (theme light->dark), 17x Down (Save row=17), Enter, Escape.
+  XDG_CONFIG_HOME="$cfg_home" M0_FONT_SYNC=off M0_LANG=en as_user "$RUN/m0-settings" \
+    --inject-keys "Enter,Down,Down,Down,Down,Down,Down,Down,Down,Down,Down,Down,Down,Down,Down,Down,Down,Down,Enter,Escape" >"$log" 2>&1 &
   local pid=$!
   local rc=0
   if wait_exit "$pid" 60; then rc=$WAIT_RC; else rc=-1; fi
@@ -341,28 +345,27 @@ TOML
   grep -q -F "CONFIG_LOADED path=$cfg_file theme=light" "$log" || ok="CONFIG_LOADED"
   tokens_in_order "$log" \
     "SETTINGS_EDIT row=theme value=dark" \
-    "SETTINGS_FOCUS row=5" \
+    "SETTINGS_FOCUS row=17" \
     "SETTINGS_SAVED" \
     "SETTINGS_SAVE_OK path=$cfg_file" \
     "SETTINGS_QUIT" || ok="save token order"
   [ "$rc" -eq 0 ] || ok="rc=$rc"
-  # Re-read the saved file through the app's own parser (this host has
-  # no python tomllib/tomli; CONFIG_LOADED *is* the parse+validate
-  # proof) plus anchored greps for the untouched fields.
+  # Re-read the saved file through the app's own parser plus anchored greps
+  # confirming v2->v3 migration kept the untouched panel fields intact.
   local vlog="$OUTDIR/$name-reload.log" vrc=0
   if [ "$ok" = yes ]; then
-    M0_CONFIG="$cfg_file" M0_LANG=en as_user "$RUN/m0-settings" \
+    M0_CONFIG="$cfg_file" M0_FONT_SYNC=off M0_LANG=en as_user "$RUN/m0-settings" \
       --inject-keys "Escape" --inject-delay-ms 300 >"$vlog" 2>&1 &
     local vpid=$!
     if ! wait_exit "$vpid" 30; then vrc=-1; fi
     grep -q -F "CONFIG_LOADED path=$cfg_file theme=dark" "$vlog" || ok="reload parse/theme"
-    grep -q -E '^schema_version = 2$' "$cfg_file" || ok="schema_version"
+    grep -q -E '^schema_version = 3$' "$cfg_file" || ok="schema_version"
     grep -q -E '^height_px = 60$' "$cfg_file" || ok="height_px kept"
     grep -q -E '^modules = \["clock"\]$' "$cfg_file" || ok="modules kept"
   fi
   teardown_session
   [ "$ok" = yes ] || { record "$name" fail "$ok"; return; }
-  record "$name" pass "theme light->dark saved, schema v2, height+modules kept, reload parses"
+  record "$name" pass "theme light->dark saved, schema v3, height+modules kept, reload parses"
 }
 
 # ------------------------------------------------------------------ main ---

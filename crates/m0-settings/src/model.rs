@@ -31,10 +31,7 @@ pub enum RowKind {
 pub fn is_font_row(row: RowKind) -> bool {
     matches!(
         row,
-        RowKind::FontFamily
-            | RowKind::FontCjkFamily
-            | RowKind::FontMonoFamily
-            | RowKind::FontSize
+        RowKind::FontFamily | RowKind::FontCjkFamily | RowKind::FontMonoFamily | RowKind::FontSize
     )
 }
 
@@ -551,8 +548,7 @@ fn step_numeric(next: &mut SettingsModel, effects: &mut Vec<Effect>, up: bool) {
             }
         }
         RowKind::FontCjkFamily => {
-            let fam =
-                font_catalog::cycle_family(&next.fonts.cjk, &next.edits.font_cjk_family, up);
+            let fam = font_catalog::cycle_family(&next.fonts.cjk, &next.edits.font_cjk_family, up);
             if fam != next.edits.font_cjk_family {
                 next.edits.font_cjk_family = fam.clone();
                 next.dirty = true;

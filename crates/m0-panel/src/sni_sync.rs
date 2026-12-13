@@ -47,7 +47,9 @@ impl RefreshMask {
 }
 
 /// Map `PropertiesChanged` property names to the minimal [`RefreshMask`].
-pub(crate) fn mask_from_property_names<'a>(names: impl IntoIterator<Item = &'a str>) -> RefreshMask {
+pub(crate) fn mask_from_property_names<'a>(
+    names: impl IntoIterator<Item = &'a str>,
+) -> RefreshMask {
     let mut mask = RefreshMask::EMPTY;
     for name in names {
         let bit = match name {
@@ -164,8 +166,7 @@ pub(crate) fn spawn_signal_monitors(conn: &Connection, shared: Arc<Shared>) {
         };
         for msg in iter.flatten() {
             let hdr = msg.header();
-            let (Some(sender), Some(path), Some(member)) =
-                (hdr.sender(), hdr.path(), hdr.member())
+            let (Some(sender), Some(path), Some(member)) = (hdr.sender(), hdr.path(), hdr.member())
             else {
                 continue;
             };
@@ -200,7 +201,9 @@ pub(crate) fn spawn_signal_monitors(conn: &Connection, shared: Arc<Shared>) {
                     }
                 }
                 "NewIcon" | "NewIconThemePath" => {
-                    sni_shared.queue.enqueue(bus_name, item_path, RefreshMask::ICON);
+                    sni_shared
+                        .queue
+                        .enqueue(bus_name, item_path, RefreshMask::ICON);
                 }
                 "NewAttentionIcon" => {
                     sni_shared
@@ -213,10 +216,14 @@ pub(crate) fn spawn_signal_monitors(conn: &Connection, shared: Arc<Shared>) {
                         .enqueue(bus_name, item_path, RefreshMask::OVERLAY_ICON);
                 }
                 "NewTitle" => {
-                    sni_shared.queue.enqueue(bus_name, item_path, RefreshMask::TITLE);
+                    sni_shared
+                        .queue
+                        .enqueue(bus_name, item_path, RefreshMask::TITLE);
                 }
                 "NewMenu" => {
-                    sni_shared.queue.enqueue(bus_name, item_path, RefreshMask::MENU);
+                    sni_shared
+                        .queue
+                        .enqueue(bus_name, item_path, RefreshMask::MENU);
                 }
                 _ => {}
             }
@@ -243,9 +250,9 @@ pub(crate) fn spawn_signal_monitors(conn: &Connection, shared: Arc<Shared>) {
             let (Some(sender), Some(path)) = (hdr.sender(), hdr.path()) else {
                 continue;
             };
-            let Ok((iface, changed, invalidated)) = msg
-                .body()
-                .deserialize::<(String, HashMap<String, OwnedValue>, Vec<String>)>()
+            let Ok((iface, changed, invalidated)) =
+                msg.body()
+                    .deserialize::<(String, HashMap<String, OwnedValue>, Vec<String>)>()
             else {
                 continue;
             };
@@ -283,9 +290,21 @@ mod tests {
     #[test]
     fn refresh_queue_coalesces_duplicate_item_masks_in_order() {
         let q = RefreshQueue::default();
-        q.enqueue(":1.1".into(), "/StatusNotifierItem".into(), RefreshMask::ICON);
-        q.enqueue(":1.2".into(), "/StatusNotifierItem".into(), RefreshMask::TITLE);
-        q.enqueue(":1.1".into(), "/StatusNotifierItem".into(), RefreshMask::STATUS);
+        q.enqueue(
+            ":1.1".into(),
+            "/StatusNotifierItem".into(),
+            RefreshMask::ICON,
+        );
+        q.enqueue(
+            ":1.2".into(),
+            "/StatusNotifierItem".into(),
+            RefreshMask::TITLE,
+        );
+        q.enqueue(
+            ":1.1".into(),
+            "/StatusNotifierItem".into(),
+            RefreshMask::STATUS,
+        );
         let (b1, _, m1) = q.pop_blocking();
         assert_eq!(b1, ":1.1");
         assert!(m1.contains(RefreshMask::ICON) && m1.contains(RefreshMask::STATUS));

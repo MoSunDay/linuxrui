@@ -184,7 +184,10 @@ pub(crate) fn diag_rect(width: u32) -> (u32, u32, u32, u32) {
 /// Contiguous `(start_index, len)` of the grouped Fonts section in `rows`.
 pub fn font_group_span(rows: &[RowKind]) -> Option<(usize, usize)> {
     let start = rows.iter().position(|r| is_font_row(*r))?;
-    let len = rows[start..].iter().take_while(|r| is_font_row(**r)).count();
+    let len = rows[start..]
+        .iter()
+        .take_while(|r| is_font_row(**r))
+        .count();
     (len > 0).then_some((start, len))
 }
 

@@ -464,11 +464,8 @@ fn run_window(
                 window::PointerInput::Move { x, y } => {
                     if let Some(drag_idx) = dragging_slider {
                         if let Some(&row) = model.rows.get(drag_idx) {
-                            let ratio = view::slider_ratio_for_x(
-                                app.size.0,
-                                model::is_font_row(row),
-                                x,
-                            );
+                            let ratio =
+                                view::slider_ratio_for_x(app.size.0, model::is_font_row(row), x);
                             let (next, effects) = model::set_slider_ratio(&model, drag_idx, ratio);
                             if next.edits != model.edits {
                                 model = next;

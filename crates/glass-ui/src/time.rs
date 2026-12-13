@@ -189,7 +189,11 @@ mod tests {
         let a = format_panel_clock(base, false, "");
         let b = format_panel_clock(base + 42, false, "");
         assert_eq!(a, b);
-        assert_eq!(a.matches(':').count(), 1, "expected MM-DD  HH:MM, got {a:?}");
+        assert_eq!(
+            a.matches(':').count(),
+            1,
+            "expected MM-DD  HH:MM, got {a:?}"
+        );
     }
 
     #[test]

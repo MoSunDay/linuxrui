@@ -62,9 +62,24 @@ pub fn compute_layout(width: u32, title_h: u32, border: u32) -> TitlebarLayout {
         icon,
         title_x0,
         title_x1,
-        btn_min: Rect { x: min_x, y: btn_y, w: btn_d, h: btn_d },
-        btn_max: Rect { x: max_x, y: btn_y, w: btn_d, h: btn_d },
-        btn_close: Rect { x: close_x, y: btn_y, w: btn_d, h: btn_d },
+        btn_min: Rect {
+            x: min_x,
+            y: btn_y,
+            w: btn_d,
+            h: btn_d,
+        },
+        btn_max: Rect {
+            x: max_x,
+            y: btn_y,
+            w: btn_d,
+            h: btn_d,
+        },
+        btn_close: Rect {
+            x: close_x,
+            y: btn_y,
+            w: btn_d,
+            h: btn_d,
+        },
     }
 }
 
@@ -167,23 +182,50 @@ mod tests {
         assert_eq!(hit_test(800, 500, 28, 2, 400, 200), HIT_NONE);
         assert_eq!(hit_test(800, 500, 28, 2, 400, 16), HIT_TITLE);
         assert_eq!(
-            hit_test(800, 500, 28, 2, l.btn_close.x as i32 + 5, l.btn_close.y as i32 + 5),
+            hit_test(
+                800,
+                500,
+                28,
+                2,
+                l.btn_close.x as i32 + 5,
+                l.btn_close.y as i32 + 5
+            ),
             HIT_CLOSE
         );
         assert_eq!(
-            hit_test(800, 500, 28, 2, l.btn_max.x as i32 + 5, l.btn_max.y as i32 + 5),
+            hit_test(
+                800,
+                500,
+                28,
+                2,
+                l.btn_max.x as i32 + 5,
+                l.btn_max.y as i32 + 5
+            ),
             HIT_MAXIMIZE
         );
         assert_eq!(
-            hit_test(800, 500, 28, 2, l.btn_min.x as i32 + 5, l.btn_min.y as i32 + 5),
+            hit_test(
+                800,
+                500,
+                28,
+                2,
+                l.btn_min.x as i32 + 5,
+                l.btn_min.y as i32 + 5
+            ),
             HIT_MINIMIZE
         );
-        assert_eq!(hit_test(800, 500, 28, 2, 1, 250), HIT_RESIZE_BASE | EDGE_LEFT);
+        assert_eq!(
+            hit_test(800, 500, 28, 2, 1, 250),
+            HIT_RESIZE_BASE | EDGE_LEFT
+        );
         assert_eq!(
             hit_test(800, 500, 28, 2, 798, 498),
             HIT_RESIZE_BASE | EDGE_RIGHT | EDGE_BOTTOM
         );
-        assert_eq!(hit_test(800, 500, 28, 2, 400, 1), HIT_RESIZE_BASE | EDGE_TOP);
+        assert_eq!(
+            hit_test(800, 500, 28, 2, 400, 1),
+            HIT_RESIZE_BASE | EDGE_TOP
+        );
         // Maximized / zero-border mode: titlebar stays clickable, no outer resize grab.
         assert_eq!(hit_test(800, 500, 28, 0, 400, 2), HIT_TITLE);
     }

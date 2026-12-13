@@ -39,6 +39,8 @@ PANEL_H=42
 . "$(dirname "$(readlink -f "$0")")/headless-session.sh"
 
 hs_init "$OUTDIR" 1280x800 "m2-harness-$$" "m2-sway-$$"
+mkdir -p "$RUN/cfg"
+HS_EXTRA_ENV=("XDG_CONFIG_HOME=$RUN/cfg")
 cp "$PANEL_BIN" "$RUN/panel"
 cp "$CLIENT_BIN" "$RUN/client"
 # Segment-local copies carry the harness pid in their comm names so
@@ -70,7 +72,7 @@ WL_SOCK=$HS_WL_SOCK
 
 case "$SEGMENT" in
 tasklist)
-  as_user "$RUN/panel" >"$OUTDIR/panel.log" 2>&1 &
+  as_user env -u DBUS_SESSION_BUS_ADDRESS "$RUN/panel" >"$OUTDIR/panel.log" 2>&1 &
   PANEL_PID=$!
   wait_log "TASKLIST_OK" "$OUTDIR/panel.log" 20 || { echo "FAIL: no TASKLIST_OK" | tee "$OUTDIR/summary.txt"; exit 2; }
   shot initial-empty
@@ -286,8 +288,8 @@ menu)
   shot menu-1-open
   AUDIT_OPEN=$(audit_menu "$OUTDIR/menu-1-open.png" open "$CHIP_X")
 
-  # 2: press the disabled row -> no activation, popup stays.
-  cursor move $((CHIP_X + 8)) 122
+  # 2: press the disabled row (row 2: y = 50 + 8 + 2*34 + 17 = 143) -> no activation, popup stays.
+  cursor move $((CHIP_X + 8)) 143
   sleep 0.4
   cursor press button1
   cursor release button1
@@ -296,8 +298,8 @@ menu)
   AUDIT_STILL=$(audit_menu "$OUTDIR/menu-2-disabled.png" open "$CHIP_X")
   EVENTS_SO_FAR=$(grep -c "MENU_EVENT" "$OUTDIR/menu-calls.txt" || true)
 
-  # 3: hover the second row -> ACCENT band.
-  cursor move $((CHIP_X + 8)) 92
+  # 3: hover the second row (row 1: y = 50 + 8 + 1*34 + 17 = 109) -> ACCENT band.
+  cursor move $((CHIP_X + 8)) 109
   sleep 0.8
   shot menu-3-hover
   AUDIT_HOVER=$(audit_menu "$OUTDIR/menu-3-hover.png" hover "$CHIP_X")
@@ -435,9 +437,9 @@ DESK
   shot notify-1-present
   A1=$(audit_notify "$OUTDIR/notify-1-present.png" present)
 
-  # S2: hover the default action row (band), press -> ActionInvoked +
+  # S2: hover the default action row (y = 50 + 79 + 15 = 144), press -> ActionInvoked +
   # Closed(2) + desktop-entry activation writes the marker file.
-  cursor move 1100 118
+  cursor move 1100 144
   sleep 0.8
   shot notify-2-hover
   A2H=$(audit_notify "$OUTDIR/notify-2-hover.png" hover)

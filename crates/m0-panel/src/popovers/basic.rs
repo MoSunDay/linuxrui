@@ -57,8 +57,18 @@ fn cal_layout(w: u32, font: FontScale) -> CalLayout {
     let header_h = (font.title_px + 18).max(34);
     let wk_h = (font.small_px + 12).max(24);
     let btn_w = header_h.min(36);
-    let prev = Rect { x: PAD, y: PAD, w: btn_w, h: header_h };
-    let next = Rect { x: w.saturating_sub(PAD + btn_w), y: PAD, w: btn_w, h: header_h };
+    let prev = Rect {
+        x: PAD,
+        y: PAD,
+        w: btn_w,
+        h: header_h,
+    };
+    let next = Rect {
+        x: w.saturating_sub(PAD + btn_w),
+        y: PAD,
+        w: btn_w,
+        h: header_h,
+    };
     let today = Rect {
         x: prev.x + prev.w + 6,
         y: PAD,
@@ -67,7 +77,14 @@ fn cal_layout(w: u32, font: FontScale) -> CalLayout {
     };
     let wk_y = PAD + header_h + 10;
     let grid_y = wk_y + wk_h + 6;
-    CalLayout { prev, today, next, cell, wk_y, grid_y }
+    CalLayout {
+        prev,
+        today,
+        next,
+        cell,
+        wk_y,
+        grid_y,
+    }
 }
 
 struct NotifyLayout {
@@ -94,7 +111,12 @@ fn notify_layout(w: u32, font: FontScale) -> NotifyLayout {
         h: header_h.saturating_sub(4),
     };
     let row_h = (font.body_px * 2 + font.small_px + 18).max(58);
-    NotifyLayout { dnd, clear, list_y: PAD + header_h + 12, row_h }
+    NotifyLayout {
+        dnd,
+        clear,
+        list_y: PAD + header_h + 12,
+        row_h,
+    }
 }
 
 struct BrightLayout {
@@ -107,14 +129,39 @@ struct BrightLayout {
 fn bright_layout(w: u32, font: FontScale) -> BrightLayout {
     let header_h = (font.title_px + 14).max(30);
     let slider_y = PAD + header_h + 12;
-    let slider = Rect { x: PAD, y: slider_y, w: w.saturating_sub(PAD * 2), h: 28 };
+    let slider = Rect {
+        x: PAD,
+        y: slider_y,
+        w: w.saturating_sub(PAD * 2),
+        h: 28,
+    };
     let btn_y = slider_y + slider.h + 12;
     let btn_h = (font.body_px + 16).max(34);
     let half_w = slider.w.saturating_sub(10) / 2;
-    let minus = Rect { x: PAD, y: btn_y, w: half_w, h: btn_h };
-    let plus = Rect { x: PAD + half_w + 10, y: btn_y, w: slider.w.saturating_sub(half_w + 10), h: btn_h };
-    let displays = Rect { x: PAD, y: btn_y + btn_h + 10, w: slider.w, h: btn_h };
-    BrightLayout { slider, minus, plus, displays }
+    let minus = Rect {
+        x: PAD,
+        y: btn_y,
+        w: half_w,
+        h: btn_h,
+    };
+    let plus = Rect {
+        x: PAD + half_w + 10,
+        y: btn_y,
+        w: slider.w.saturating_sub(half_w + 10),
+        h: btn_h,
+    };
+    let displays = Rect {
+        x: PAD,
+        y: btn_y + btn_h + 10,
+        w: slider.w,
+        h: btn_h,
+    };
+    BrightLayout {
+        slider,
+        minus,
+        plus,
+        displays,
+    }
 }
 
 pub(crate) fn basic_hit_test(
@@ -187,9 +234,24 @@ pub(crate) fn paint_calendar(
         (l.prev, "‹", PopoverAction::CalendarPrev),
         (l.next, "›", PopoverAction::CalendarNext),
     ] {
-        let bg = if hover == Some(act) { pal.accent_soft } else { pal.pill_bg };
-        let ink = if hover == Some(act) { pal.text_on_accent } else { pal.text };
-        c.fill_rounded_rect((rect.x * s) as i32, (rect.y * s) as i32, rect.w * s, rect.h * s, (7 * s) as f32, bg);
+        let bg = if hover == Some(act) {
+            pal.accent_soft
+        } else {
+            pal.pill_bg
+        };
+        let ink = if hover == Some(act) {
+            pal.text_on_accent
+        } else {
+            pal.text
+        };
+        c.fill_rounded_rect(
+            (rect.x * s) as i32,
+            (rect.y * s) as i32,
+            rect.w * s,
+            rect.h * s,
+            (7 * s) as f32,
+            bg,
+        );
         let sh = fonts.shape(sym, f.title_px);
         let tx = (rect.x * s) as i32 + ((rect.w * s).saturating_sub(sh.width_px) / 2) as i32;
         let ty = (rect.y * s) as i32 + ((rect.h * s).saturating_sub(sh.height_px) / 2) as i32;
@@ -198,12 +260,33 @@ pub(crate) fn paint_calendar(
     let title = if zh {
         format!("{year}年 {month}月")
     } else {
-        const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-        format!("{} {year}", MONTHS[(month.saturating_sub(1) as usize).min(11)])
+        const MONTHS: [&str; 12] = [
+            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+        ];
+        format!(
+            "{} {year}",
+            MONTHS[(month.saturating_sub(1) as usize).min(11)]
+        )
     };
-    let tbg = if hover == Some(PopoverAction::CalendarToday) { pal.pill_hover } else { pal.pill_bg };
-    c.fill_rounded_rect((l.today.x * s) as i32, (l.today.y * s) as i32, l.today.w * s, l.today.h * s, (7 * s) as f32, tbg);
-    let tsh = shape_elided(fonts, &title, f.title_px, (l.today.w * s).saturating_sub(12 * s));
+    let tbg = if hover == Some(PopoverAction::CalendarToday) {
+        pal.pill_hover
+    } else {
+        pal.pill_bg
+    };
+    c.fill_rounded_rect(
+        (l.today.x * s) as i32,
+        (l.today.y * s) as i32,
+        l.today.w * s,
+        l.today.h * s,
+        (7 * s) as f32,
+        tbg,
+    );
+    let tsh = shape_elided(
+        fonts,
+        &title,
+        f.title_px,
+        (l.today.w * s).saturating_sub(12 * s),
+    );
     let ttx = (l.today.x * s) as i32 + ((l.today.w * s).saturating_sub(tsh.width_px) / 2) as i32;
     let tty = (l.today.y * s) as i32 + ((l.today.h * s).saturating_sub(tsh.height_px) / 2) as i32;
     c.draw_shaped(ttx, tty, &tsh, pal.text);
@@ -233,13 +316,26 @@ pub(crate) fn paint_calendar(
         if is_today {
             let inset = 3 * s;
             let pill = cell_px.saturating_sub(inset * 2);
-            c.fill_rounded_rect((cx + inset) as i32, (cy + inset) as i32, pill, pill, (pill as f32 * 0.35).min(10.0 * s as f32), pal.accent);
+            c.fill_rounded_rect(
+                (cx + inset) as i32,
+                (cy + inset) as i32,
+                pill,
+                pill,
+                (pill as f32 * 0.35).min(10.0 * s as f32),
+                pal.accent,
+            );
         }
         let dstr = day.to_string();
         let sh = fonts.shape(&dstr, f.body_px);
         let tx = cx as i32 + (cell_px.saturating_sub(sh.width_px) / 2) as i32;
         let ty = cy as i32 + (cell_px.saturating_sub(sh.height_px) / 2) as i32;
-        let ink = if is_today { pal.text_on_accent } else if col >= 5 { pal.text_muted } else { pal.text };
+        let ink = if is_today {
+            pal.text_on_accent
+        } else if col >= 5 {
+            pal.text_muted
+        } else {
+            pal.text
+        };
         c.draw_shaped(tx, ty, &sh, ink);
     }
 }
@@ -279,17 +375,49 @@ pub(crate) fn paint_notify_center(
         pal.pill_bg
     };
     let dnd_ink = if dnd { pal.text_on_accent } else { pal.text };
-    c.fill_rounded_rect((l.dnd.x * s) as i32, (l.dnd.y * s) as i32, l.dnd.w * s, l.dnd.h * s, (7 * s) as f32, dnd_bg);
-    let dsh = shape_elided(fonts, dnd_label, f.small_px, (l.dnd.w * s).saturating_sub(10 * s));
+    c.fill_rounded_rect(
+        (l.dnd.x * s) as i32,
+        (l.dnd.y * s) as i32,
+        l.dnd.w * s,
+        l.dnd.h * s,
+        (7 * s) as f32,
+        dnd_bg,
+    );
+    let dsh = shape_elided(
+        fonts,
+        dnd_label,
+        f.small_px,
+        (l.dnd.w * s).saturating_sub(10 * s),
+    );
     let dx = (l.dnd.x * s) as i32 + ((l.dnd.w * s).saturating_sub(dsh.width_px) / 2) as i32;
     let dy = (l.dnd.y * s) as i32 + ((l.dnd.h * s).saturating_sub(dsh.height_px) / 2) as i32;
     c.draw_shaped(dx, dy, &dsh, dnd_ink);
 
     let clr_label = if zh { "清空" } else { "Clear" };
-    let clr_bg = if hover == Some(PopoverAction::ClearHistory) { pal.accent_soft } else { pal.pill_bg };
-    let clr_ink = if hover == Some(PopoverAction::ClearHistory) { pal.text_on_accent } else { pal.text_muted };
-    c.fill_rounded_rect((l.clear.x * s) as i32, (l.clear.y * s) as i32, l.clear.w * s, l.clear.h * s, (7 * s) as f32, clr_bg);
-    let csh = shape_elided(fonts, clr_label, f.small_px, (l.clear.w * s).saturating_sub(10 * s));
+    let clr_bg = if hover == Some(PopoverAction::ClearHistory) {
+        pal.accent_soft
+    } else {
+        pal.pill_bg
+    };
+    let clr_ink = if hover == Some(PopoverAction::ClearHistory) {
+        pal.text_on_accent
+    } else {
+        pal.text_muted
+    };
+    c.fill_rounded_rect(
+        (l.clear.x * s) as i32,
+        (l.clear.y * s) as i32,
+        l.clear.w * s,
+        l.clear.h * s,
+        (7 * s) as f32,
+        clr_bg,
+    );
+    let csh = shape_elided(
+        fonts,
+        clr_label,
+        f.small_px,
+        (l.clear.w * s).saturating_sub(10 * s),
+    );
     let cx = (l.clear.x * s) as i32 + ((l.clear.w * s).saturating_sub(csh.width_px) / 2) as i32;
     let cy = (l.clear.y * s) as i32 + ((l.clear.h * s).saturating_sub(csh.height_px) / 2) as i32;
     c.draw_shaped(cx, cy, &csh, clr_ink);
@@ -311,7 +439,14 @@ pub(crate) fn paint_notify_center(
     let row_h_px = l.row_h * s;
     for (idx, item) in history.iter().take(MAX_SHOWN_HISTORY).enumerate() {
         let y0 = (l.list_y + idx as u32 * (l.row_h + 8)) * s;
-        c.fill_rounded_rect((PAD * s) as i32, y0 as i32, card_w, row_h_px, (8 * s) as f32, pal.pill_bg);
+        c.fill_rounded_rect(
+            (PAD * s) as i32,
+            y0 as i32,
+            card_w,
+            row_h_px,
+            (8 * s) as f32,
+            pal.pill_bg,
+        );
         let tp = time::current_date_parts(item.timestamp_secs, timezone);
         let ts = format!("{:02}:{:02}", tp.hour, tp.minute);
         let tssh = fonts.shape(&ts, f.small_px);
@@ -319,9 +454,20 @@ pub(crate) fn paint_notify_center(
         c.draw_shaped(ts_x as i32, (y0 + 8 * s) as i32, &tssh, pal.text_muted);
         let sum_w = card_w.saturating_sub(tssh.width_px + 28 * s);
         let sum_sh = shape_elided(fonts, &item.summary, f.body_px, sum_w);
-        c.draw_shaped(((PAD + 10) * s) as i32, (y0 + 7 * s) as i32, &sum_sh, pal.text);
+        c.draw_shaped(
+            ((PAD + 10) * s) as i32,
+            (y0 + 7 * s) as i32,
+            &sum_sh,
+            pal.text,
+        );
         if !item.body.is_empty() {
-            let lines = wrap_lines(fonts, &item.body, f.small_px, card_w.saturating_sub(20 * s), 1);
+            let lines = wrap_lines(
+                fonts,
+                &item.body,
+                f.small_px,
+                card_w.saturating_sub(20 * s),
+                1,
+            );
             if let Some(line) = lines.first() {
                 let by = y0 + (font.body_px + 14) * s;
                 c.draw_shaped(((PAD + 10) * s) as i32, by as i32, line, pal.text_muted);
@@ -346,21 +492,50 @@ pub(crate) fn paint_brightness(
     let l = bright_layout(w, font);
     let pct = brightness.unwrap_or(100);
     let icon_sz = font.body_px.clamp(16, 22) * s;
-    c.draw_sun_icon((PAD * s) as i32, ((PAD + 3) * s) as i32, icon_sz, pal.accent);
+    c.draw_sun_icon(
+        (PAD * s) as i32,
+        ((PAD + 3) * s) as i32,
+        icon_sz,
+        pal.accent,
+    );
     let title = if zh { "屏幕亮度" } else { "Brightness" };
     let tsh = fonts.shape(title, f.title_px);
-    c.draw_shaped((PAD * s + icon_sz + 8 * s) as i32, ((PAD + 2) * s) as i32, &tsh, pal.text);
+    c.draw_shaped(
+        (PAD * s + icon_sz + 8 * s) as i32,
+        ((PAD + 2) * s) as i32,
+        &tsh,
+        pal.text,
+    );
     let pstr = format!("{pct}%");
     let psh = fonts.shape(&pstr, f.title_px);
-    c.draw_shaped((w * s).saturating_sub(PAD * s + psh.width_px) as i32, ((PAD + 2) * s) as i32, &psh, pal.accent);
+    c.draw_shaped(
+        (w * s).saturating_sub(PAD * s + psh.width_px) as i32,
+        ((PAD + 2) * s) as i32,
+        &psh,
+        pal.accent,
+    );
 
     let tr_x = l.slider.x * s;
     let tr_y = (l.slider.y + 8) * s;
     let tr_w = l.slider.w * s;
     let tr_h = 12 * s;
-    c.fill_rounded_rect(tr_x as i32, tr_y as i32, tr_w, tr_h, (6 * s) as f32, pal.pill_bg);
+    c.fill_rounded_rect(
+        tr_x as i32,
+        tr_y as i32,
+        tr_w,
+        tr_h,
+        (6 * s) as f32,
+        pal.pill_bg,
+    );
     let fill_w = ((tr_w as u64 * u64::from(pct.min(100))) / 100).max(tr_h as u64) as u32;
-    c.fill_rounded_rect(tr_x as i32, tr_y as i32, fill_w.min(tr_w), tr_h, (6 * s) as f32, pal.accent);
+    c.fill_rounded_rect(
+        tr_x as i32,
+        tr_y as i32,
+        fill_w.min(tr_w),
+        tr_h,
+        (6 * s) as f32,
+        pal.accent,
+    );
 
     for (rect, label, act) in [
         (l.minus, "-10%", PopoverAction::BrightnessStep(-10)),
@@ -369,7 +544,14 @@ pub(crate) fn paint_brightness(
         let is_h = hover == Some(act);
         let bg = if is_h { pal.accent_soft } else { pal.pill_bg };
         let ink = if is_h { pal.text_on_accent } else { pal.text };
-        c.fill_rounded_rect((rect.x * s) as i32, (rect.y * s) as i32, rect.w * s, rect.h * s, (7 * s) as f32, bg);
+        c.fill_rounded_rect(
+            (rect.x * s) as i32,
+            (rect.y * s) as i32,
+            rect.w * s,
+            rect.h * s,
+            (7 * s) as f32,
+            bg,
+        );
         let sh = fonts.shape(label, f.body_px);
         let tx = (rect.x * s) as i32 + ((rect.w * s).saturating_sub(sh.width_px) / 2) as i32;
         let ty = (rect.y * s) as i32 + ((rect.h * s).saturating_sub(sh.height_px) / 2) as i32;
@@ -385,9 +567,25 @@ pub(crate) fn paint_brightness(
         (7 * s) as f32,
         if disp_h { pal.accent_soft } else { pal.pill_bg },
     );
-    let dlabel = if zh { "多屏显示设置 (wdisplays)" } else { "Display Settings (wdisplays)" };
-    let dsh = shape_elided(fonts, dlabel, f.body_px, (l.displays.w * s).saturating_sub(16 * s));
-    let dtx = (l.displays.x * s) as i32 + ((l.displays.w * s).saturating_sub(dsh.width_px) / 2) as i32;
-    let dty = (l.displays.y * s) as i32 + ((l.displays.h * s).saturating_sub(dsh.height_px) / 2) as i32;
-    c.draw_shaped(dtx, dty, &dsh, if disp_h { pal.text_on_accent } else { pal.text });
+    let dlabel = if zh {
+        "多屏显示设置 (wdisplays)"
+    } else {
+        "Display Settings (wdisplays)"
+    };
+    let dsh = shape_elided(
+        fonts,
+        dlabel,
+        f.body_px,
+        (l.displays.w * s).saturating_sub(16 * s),
+    );
+    let dtx =
+        (l.displays.x * s) as i32 + ((l.displays.w * s).saturating_sub(dsh.width_px) / 2) as i32;
+    let dty =
+        (l.displays.y * s) as i32 + ((l.displays.h * s).saturating_sub(dsh.height_px) / 2) as i32;
+    c.draw_shaped(
+        dtx,
+        dty,
+        &dsh,
+        if disp_h { pal.text_on_accent } else { pal.text },
+    );
 }

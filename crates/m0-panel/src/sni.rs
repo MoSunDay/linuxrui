@@ -334,12 +334,7 @@ impl Shared {
     }
 
     /// Insert an item (dedup by name+path, preserving display on re-register) and announce it.
-    fn item_registered(
-        &self,
-        bus_name: String,
-        path: String,
-        unique_name: Option<String>,
-    ) -> bool {
+    fn item_registered(&self, bus_name: String, path: String, unique_name: Option<String>) -> bool {
         let (added, n) = {
             let mut model = self.model.lock().unwrap();
             let added = model.register(bus_name, path, unique_name);

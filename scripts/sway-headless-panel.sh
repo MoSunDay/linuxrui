@@ -25,6 +25,8 @@ PANEL_H=$(sed -n 's/^const PANEL_HEIGHT: u32 = \([0-9][0-9]*\);$/\1/p' "$SRC_MAI
 . "$(dirname "$(readlink -f "$0")")/headless-session.sh"
 
 hs_init "$OUTDIR" 1280x800 "m0-panel-run-$$" "m0-sway-$$"
+mkdir -p "$RUN/cfg"
+HS_EXTRA_ENV=("XDG_CONFIG_HOME=$RUN/cfg")
 cp "$BIN" "$RUN/panel"
 
 as_user() { hs_as_user "$@"; }
@@ -56,25 +58,34 @@ from PIL import Image
 path, panel_h = sys.argv[1], int(sys.argv[2])
 im = Image.open(path).convert("RGB")
 w, h = im.size
-bg, accent = (22, 24, 29), (54, 104, 158)
 def row_colors(y):
     return {im.getpixel((x, y)) for x in range(0, w, 8)}
-# Explicit ink check: label/clock glyphs render in TEXT (#e8ecf1) or
-# DIM (#8c919b); "anything not background" would also pass on stray
-# pixels. Tolerance covers pixman rounding on blends.
-text_color, dim_color = (232, 234, 240), (140, 145, 155)
-def near(c, ref, tol=28):
+# Frosted-glass dark palette blended over headless sway background:
+# bar surface ~ (18..44, 22..48, 30..58), sway desktop below = (56, 56, 56).
+def is_dark_glass(c):
+    r, g, b = c
+    return r < 48 and g < 54 and b < 68 and b >= r
+def is_accent(c):
+    r, g, b = c
+    return b > r + 40 and b > 120
+# Text ink: GlassPalette::dark text (#f2f5fa) or muted (#a5b1c6).
+text_color, dim_color = (242, 245, 250), (165, 177, 198)
+def near(c, ref, tol=36):
     return all(abs(a - b) <= tol for a, b in zip(c, ref))
-ink_rows = range(6, panel_h - 8)
+ink_rows = range(6, panel_h - 6)
 checks = {
-    "bg_top": bg in row_colors(5),
-    "accent": accent in row_colors(panel_h - 2),
+    "bg_top": sum(1 for x in range(0, w, 4) if is_dark_glass(im.getpixel((x, 5)))) > w // 8,
+    "accent": any(
+        is_accent(im.getpixel((x, y)))
+        for y in range(4, panel_h - 4)
+        for x in range(0, w, 2)
+    ),
     "text_ink": any(
         near(c, text_color) or near(c, dim_color)
         for y in ink_rows
         for c in row_colors(y)
     ),
-    "zone_below": bg not in row_colors(panel_h + 18),
+    "zone_below": not any(is_dark_glass(im.getpixel((x, panel_h + 18))) for x in range(0, w, 8)),
 }
 verdict = "pass" if all(checks.values()) else "fail"
 print(verdict + ":" + ",".join(f"{k}={v}" for k, v in checks.items()))

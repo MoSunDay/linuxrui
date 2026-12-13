@@ -153,9 +153,24 @@ pub fn render_titlebar(
 
     // Right-aligned macOS-style frosted buttons (minimize / maximize / close).
     let btns = [
-        (layout.btn_min, HIT_MINIMIZE, Rgba::new(245, 191, 79, 235), Rgba::new(255, 214, 115, 255)),
-        (layout.btn_max, HIT_MAXIMIZE, Rgba::new(97, 197, 84, 235), Rgba::new(130, 226, 116, 255)),
-        (layout.btn_close, HIT_CLOSE, Rgba::new(237, 106, 94, 235), Rgba::new(255, 138, 128, 255)),
+        (
+            layout.btn_min,
+            HIT_MINIMIZE,
+            Rgba::new(245, 191, 79, 235),
+            Rgba::new(255, 214, 115, 255),
+        ),
+        (
+            layout.btn_max,
+            HIT_MAXIMIZE,
+            Rgba::new(97, 197, 84, 235),
+            Rgba::new(130, 226, 116, 255),
+        ),
+        (
+            layout.btn_close,
+            HIT_CLOSE,
+            Rgba::new(237, 106, 94, 235),
+            Rgba::new(255, 138, 128, 255),
+        ),
     ];
     for (rect, hit_id, norm, hov) in btns {
         let is_hov = hover_hit == hit_id;
@@ -181,15 +196,7 @@ pub fn render_titlebar(
     buf
 }
 
-fn draw_button_glyph(
-    c: &mut Canvas<'_>,
-    hit_id: u32,
-    rx: i32,
-    ry: i32,
-    rw: u32,
-    rh: u32,
-    s: u32,
-) {
+fn draw_button_glyph(c: &mut Canvas<'_>, hit_id: u32, rx: i32, ry: i32, rw: u32, rh: u32, s: u32) {
     let glyph = Rgba::new(30, 34, 44, 220);
     let cx = rx + (rw / 2) as i32;
     let cy = ry + (rh / 2) as i32;

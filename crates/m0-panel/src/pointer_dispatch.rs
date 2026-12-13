@@ -54,8 +54,8 @@ fn next_bar_hover(
     let prev_hit = prev_hover_x
         .and_then(|px| hit_at(zones, px))
         .map(|z| &z.hit);
-    let next = point_in_size(x, y, bar_size)
-        .and_then(|(bx, _)| hit_at(zones, bx).map(|z| (bx, &z.hit)));
+    let next =
+        point_in_size(x, y, bar_size).and_then(|(bx, _)| hit_at(zones, bx).map(|z| (bx, &z.hit)));
     let next_hover_x = next.map(|(bx, _)| bx);
     let next_hit = next.map(|(_, h)| h);
     let dirty = prev_hit != next_hit || (prev_hover_x.is_some() && next_hover_x.is_none());
@@ -118,15 +118,7 @@ pub(crate) fn handle_pointer_samples(state: &mut PanelLoop, now: u64) {
             }
             PointerTarget::Bar => {
                 handle_bar_sample(
-                    state,
-                    s.kind,
-                    s.x,
-                    s.y,
-                    s.button,
-                    s.scroll_y,
-                    now,
-                    &tray,
-                    &mut fetch,
+                    state, s.kind, s.x, s.y, s.button, s.scroll_y, now, &tray, &mut fetch,
                 );
             }
             PointerTarget::Other => {}
@@ -345,7 +337,10 @@ fn handle_bar_sample(
                     state.menu.close();
                     close_power_menu(state);
                     close_popover(state);
-                    power_menu::spawn_detached("m0-launcher", &["--toggle", "--close-on-focus-loss"]);
+                    power_menu::spawn_detached(
+                        "m0-launcher",
+                        &["--toggle", "--close-on-focus-loss"],
+                    );
                 }
                 Some(BarHit::Task { id }) => {
                     state.menu.close();
@@ -371,8 +366,7 @@ fn handle_bar_sample(
                         } else if button == BTN_RIGHT || entry.item_is_menu {
                             match entry.menu.clone() {
                                 Some(a)
-                                    if !state.menu.is_open()
-                                        || state.menu.anchor() != Some(&a) =>
+                                    if !state.menu.is_open() || state.menu.anchor() != Some(&a) =>
                                 {
                                     state.menu.begin_open();
                                     *fetch = Some((a, chip_x));
@@ -619,10 +613,8 @@ mod tests {
 
     #[test]
     fn send_launcher_toggle_writes_toggle_line_when_listener_is_present() {
-        let dir = std::env::temp_dir().join(format!(
-            "m0-panel-dismiss-launcher-{}",
-            std::process::id()
-        ));
+        let dir =
+            std::env::temp_dir().join(format!("m0-panel-dismiss-launcher-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let sock = dir.join("m0-launcher-wayland-0.sock");
         let _ = std::fs::remove_file(&sock);

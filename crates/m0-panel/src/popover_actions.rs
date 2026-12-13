@@ -54,7 +54,10 @@ pub(crate) fn handle_popover_sample(
             Some(PopoverKind::Calendar { year, month }) => {
                 let delta = if scroll_y < 0.0 { -1 } else { 1 };
                 let (ny, nm) = glass_ui::time::shift_month(year, month, delta);
-                state.popover = Some(PopoverKind::Calendar { year: ny, month: nm });
+                state.popover = Some(PopoverKind::Calendar {
+                    year: ny,
+                    month: nm,
+                });
                 state.popover_dirty = true;
             }
             _ => {}
@@ -92,14 +95,20 @@ fn execute_popover_action(
         PopoverAction::CalendarPrev => {
             if let PopoverKind::Calendar { year, month } = kind {
                 let (ny, nm) = glass_ui::time::shift_month(year, month, -1);
-                state.popover = Some(PopoverKind::Calendar { year: ny, month: nm });
+                state.popover = Some(PopoverKind::Calendar {
+                    year: ny,
+                    month: nm,
+                });
                 state.popover_dirty = true;
             }
         }
         PopoverAction::CalendarNext => {
             if let PopoverKind::Calendar { year, month } = kind {
                 let (ny, nm) = glass_ui::time::shift_month(year, month, 1);
-                state.popover = Some(PopoverKind::Calendar { year: ny, month: nm });
+                state.popover = Some(PopoverKind::Calendar {
+                    year: ny,
+                    month: nm,
+                });
                 state.popover_dirty = true;
             }
         }
@@ -176,7 +185,9 @@ fn execute_popover_action(
         }
         PopoverAction::SelectSink(idx) => {
             if let Some(sink) = state.audio_sinks.get(idx) {
-                state.sys_worker.send(SysCmd::SetDefaultSink(sink.id.clone()));
+                state
+                    .sys_worker
+                    .send(SysCmd::SetDefaultSink(sink.id.clone()));
             }
         }
         PopoverAction::ToggleWifi => {

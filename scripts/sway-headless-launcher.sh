@@ -564,24 +564,29 @@ from PIL import Image
 
 outdir, pw, ph, margin, ow = sys.argv[1], *map(int, sys.argv[2:6])
 x0 = (ow - pw) // 2
-bg, header, accent = (29, 33, 39), (35, 40, 51), (54, 104, 158)
-text_color = (232, 234, 240)
+bg, header = (26, 30, 40), (35, 40, 51)
+text_color = (242, 245, 250)
 
-def near(c, ref, tol=14):
+def near(c, ref, tol=22):
     return all(abs(a - b) <= tol for a, b in zip(c, ref))
+
+def is_accent_band(c):
+    # Frosted-glass accent_soft (#4285f4c4) blended over dark glass ~ (56, 108, 196).
+    r, g, b = c
+    return b > r + 45 and b > 140
 
 def accent_band(path):
     """Return (y0, y1) of the accent selection band inside the popup.
 
-    The header divider is accent-colored too but only 2px tall; the
-    selection row is a 44px run, so only runs at least 20px tall count.
+    The search bar focus border is accent-colored too but only ~2px tall; the
+    selected row pill is >= 24px tall across most of the row width.
     """
     im = Image.open(path).convert("RGB")
     runs = []
     run = None
     for y in range(margin, margin + ph):
-        hit = any(near(im.getpixel((x, y)), accent) for x in range(x0 + 40, x0 + pw - 40, 6))
-        if hit:
+        hits = sum(1 for x in range(x0 + 40, x0 + pw - 40, 6) if is_accent_band(im.getpixel((x, y))))
+        if hits >= 20:
             run = [y, y] if run is None else [run[0], y]
         else:
             if run and run[1] - run[0] >= 20:

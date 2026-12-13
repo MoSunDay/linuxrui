@@ -14,6 +14,7 @@ pub(crate) fn btn_h_of(font: FontScale) -> u32 {
     (font.body_px + 16).max(34)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn draw_button(
     c: &mut Canvas<'_>,
     rect: Rect,
@@ -171,8 +172,17 @@ pub(crate) fn paint_sys_load(
     let f = font.scaled(s);
     let l = sys_layout(w, h, font, sys.net_ifaces.len());
 
-    let title = if zh { "系统资源监视" } else { "System Monitor" };
-    let tsh = shape_elided(fonts, title, f.title_px, l.refresh.x.saturating_sub(PAD + 8) * s);
+    let title = if zh {
+        "系统资源监视"
+    } else {
+        "System Monitor"
+    };
+    let tsh = shape_elided(
+        fonts,
+        title,
+        f.title_px,
+        l.refresh.x.saturating_sub(PAD + 8) * s,
+    );
     c.draw_shaped((PAD * s) as i32, ((PAD + 3) * s) as i32, &tsh, pal.text);
     draw_button(
         c,
@@ -199,7 +209,11 @@ pub(crate) fn paint_sys_load(
         format!("{}% · {}", sys.cpu_pct, sys.load_avg)
     };
     let net_label = if sys.net_iface.is_empty() || sys.net_iface == "none" {
-        if zh { "网络".to_string() } else { "Network".to_string() }
+        if zh {
+            "网络".to_string()
+        } else {
+            "Network".to_string()
+        }
     } else if zh {
         format!("网络 · {}", sys.net_iface)
     } else {
@@ -265,11 +279,15 @@ pub(crate) fn paint_sys_load(
         let Some(iface) = sys.net_ifaces.get(idx) else {
             continue;
         };
-        let is_selected = sys.net_selected == *iface
-            || (sys.net_selected.is_empty() && iface == "auto");
+        let is_selected =
+            sys.net_selected == *iface || (sys.net_selected.is_empty() && iface == "auto");
         let is_hover = hover == Some(PopoverAction::SelectNetIface(idx));
         let label = if iface == "auto" {
-            if zh { "自动" } else { "Auto" }
+            if zh {
+                "自动"
+            } else {
+                "Auto"
+            }
         } else {
             iface.as_str()
         };
@@ -292,7 +310,12 @@ pub(crate) fn paint_sys_load(
         "Top Processes (RAM)"
     };
     let hsh = fonts.shape(hdr, f.small_px);
-    c.draw_shaped((PAD * s) as i32, (l.procs_y * s) as i32, &hsh, pal.text_muted);
+    c.draw_shaped(
+        (PAD * s) as i32,
+        (l.procs_y * s) as i32,
+        &hsh,
+        pal.text_muted,
+    );
     for (idx, proc_item) in sys.top_procs.iter().take(6).enumerate() {
         let py = (l.procs_y + 22 + idx as u32 * l.proc_h) * s;
         let mem_s = format!("{} MiB", proc_item.mem_mb);

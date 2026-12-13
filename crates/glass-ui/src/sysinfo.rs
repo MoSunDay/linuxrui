@@ -121,11 +121,8 @@ pub fn parse_proc_stat_cpu(text: &str) -> Option<CpuSnapshot> {
         .saturating_add(irq)
         .saturating_add(softirq)
         .saturating_add(steal);
-    let idle_all = idle.saturating_add(iowait);
-    Some(CpuSnapshot {
-        total,
-        idle: idle_all,
-    })
+    // Only pure `idle` counts as idle; `iowait` is included in CPU utilization (`1 - idle / total`).
+    Some(CpuSnapshot { total, idle })
 }
 
 pub fn cpu_percent_between(prev: CpuSnapshot, cur: CpuSnapshot) -> u8 {
@@ -194,8 +191,12 @@ pub fn read_brightness() -> Option<u8> {
             .trim()
             .parse()
             .ok()?;
-        if max > 0 {
-            return Some(((cur.saturating_mul(100) + max / 2) / max).min(100) as u8);
+        if let Some(pct) = cur
+            .saturating_mul(100)
+            .saturating_add(max / 2)
+            .checked_div(max)
+        {
+            return Some(pct.min(100) as u8);
         }
     }
     None
@@ -531,6 +532,9 @@ mod tests {
         let s1 = parse_proc_stat_cpu("cpu  100 0 50 850 0 0 0 0 0 0\n").unwrap();
         let s2 = parse_proc_stat_cpu("cpu  140 0 60 900 0 0 0 0 0 0\n").unwrap();
         assert_eq!(cpu_percent_between(s1, s2), 50);
+
+        let s3 = parse_proc_stat_cpu("cpu  140 0 60 950 50 0 0 0 0 0\n").unwrap();
+        assert_eq!(cpu_percent_between(s2, s3), 50);
 
         let mem = "MemTotal:       16000000 kB\nMemFree:         2000000 kB\nMemAvailable:    8000000 kB\nSwapTotal:       4000000 kB\nSwapFree:        3000000 kB\n";
         assert_eq!(parse_proc_meminfo(mem), Some((50, 25)));

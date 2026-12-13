@@ -126,12 +126,12 @@ impl SniItem {
         self.bus_name == sender || self.unique_name.as_deref() == Some(sender)
     }
 
-    /// True when this item currently holds any primary or attention icon source.
-    pub fn has_any_icon(&self) -> bool {
-        !self.icon_name.is_empty()
-            || self.icon_pixmap.is_some()
-            || !self.attention_icon_name.is_empty()
-            || self.attention_icon_pixmap.is_some()
+    /// True when this item currently holds a decoded bitmap icon (pixmap, file path,
+    /// or `IconThemePath` icon). Unresolved theme `icon_name` strings intentionally
+    /// do not set `had_icon`, so missing icons fall back to text labels instead of
+    /// blank squares.
+    pub fn has_decoded_icon(&self) -> bool {
+        self.icon_pixmap.is_some() || self.attention_icon_pixmap.is_some()
     }
     /// Tray chip text: id → title → bus name, sanitized to the font
     /// subset (same rules as the tasklist chips).
@@ -172,11 +172,7 @@ impl SniModel {
         path: String,
         unique_name: Option<String>,
     ) -> bool {
-        let resolved = unique_name.or_else(|| {
-            bus_name
-                .starts_with(':')
-                .then(|| bus_name.clone())
-        });
+        let resolved = unique_name.or_else(|| bus_name.starts_with(':').then(|| bus_name.clone()));
         if let Some(slot) = self
             .items
             .iter_mut()
@@ -304,9 +300,9 @@ impl SniModel {
             if !app_identifiers_match(&[&item.id, &item.title], &rhs) {
                 continue;
             }
-            let win_active = active_windows.iter().any(|(a, t)| {
-                app_identifiers_match(&[&item.id, &item.title], &[a, t])
-            });
+            let win_active = active_windows
+                .iter()
+                .any(|(a, t)| app_identifiers_match(&[&item.id, &item.title], &[a, t]));
             if !win_active && !item.latched_attention {
                 item.latched_attention = true;
                 latched = true;
@@ -464,7 +460,7 @@ impl SniModel {
                 slot.menu = menu;
                 slot.item_is_menu = item_is_menu;
                 slot.icon_pixmap = icon_pixmap;
-                slot.had_icon |= slot.has_any_icon();
+                slot.had_icon |= slot.has_decoded_icon();
                 true
             }
             None => false,
@@ -519,7 +515,10 @@ impl SniModel {
             .is_some_and(|t| now_ms.saturating_sub(t) < CLEAR_GRACE_MS);
         let mut changed = slot.status != status;
         slot.status = status;
-        if status == SniStatus::NeedsAttention && !win_active && !in_grace && !slot.latched_attention
+        if status == SniStatus::NeedsAttention
+            && !win_active
+            && !in_grace
+            && !slot.latched_attention
         {
             slot.latched_attention = true;
             changed = true;
@@ -587,7 +586,7 @@ impl SniModel {
             slot.last_visible_icon_name = slot.icon_name.clone();
             slot.last_visible_icon_pixmap = slot.icon_pixmap.clone();
         }
-        slot.had_icon |= slot.has_any_icon();
+        slot.had_icon |= slot.has_decoded_icon();
         changed
     }
 
@@ -604,7 +603,7 @@ impl SniModel {
         let changed = slot.attention_icon_name != name || slot.attention_icon_pixmap != pixmap;
         slot.attention_icon_name = name;
         slot.attention_icon_pixmap = pixmap;
-        slot.had_icon |= slot.has_any_icon();
+        slot.had_icon |= slot.has_decoded_icon();
         changed
     }
 

@@ -141,8 +141,15 @@ fn hit_test_detects_close_diag_titlebar_and_rows() {
     // Grouped Fonts card & rows inside and after it hit-test accurately.
     let (gx, gy, gw, gh) = font_group_rect(&m.rows, WINDOW_W).expect("fonts card exists");
     assert!(gw > 400 && gh > ROW_H * 4);
-    assert_eq!(hit_test(WINDOW_W, (gx + 20) as f64, (gy + 4) as f64, &m), None);
-    let font_idx = m.rows.iter().position(|r| *r == RowKind::FontFamily).unwrap();
+    assert_eq!(
+        hit_test(WINDOW_W, (gx + 20) as f64, (gy + 4) as f64, &m),
+        None
+    );
+    let font_idx = m
+        .rows
+        .iter()
+        .position(|r| *r == RowKind::FontFamily)
+        .unwrap();
     let font_y = row_y(&m.rows, font_idx);
     assert_eq!(
         hit_test(WINDOW_W, (WINDOW_W - 40) as f64, (font_y + 10) as f64, &m),

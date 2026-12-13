@@ -77,7 +77,10 @@ fn tier_of(row: &AppRow, query_lower: &str) -> Option<MatchTier> {
     if fields.iter().any(|f| subsequence(f, query_lower)) {
         return Some(MatchTier::Subsequence);
     }
-    let id_stem = row.desktop_id.strip_suffix(".desktop").unwrap_or(&row.desktop_id);
+    let id_stem = row
+        .desktop_id
+        .strip_suffix(".desktop")
+        .unwrap_or(&row.desktop_id);
     let bin = exec_basename(&row.exec);
     if row.comment.to_lowercase().contains(query_lower)
         || id_stem.to_lowercase().contains(query_lower)
