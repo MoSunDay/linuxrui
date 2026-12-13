@@ -15,6 +15,8 @@ BACKUP_DIR="$HOME/.local/share/m0-shell-backup"
 LIGHTDM_DROPIN="/etc/lightdm/lightdm.conf.d/90-m0-glass.conf"
 GREETER_DROPIN="/etc/lightdm/lightdm-gtk-greeter.conf.d/90-m0-glass.conf"
 BACKLIGHT_RULE="/etc/udev/rules.d/90-m0-backlight.rules"
+SURFACE_HWDB="/etc/udev/hwdb.d/99-m0-surface-keyboard.hwdb"
+LIBINPUT_QUIRKS="/etc/libinput/local-overrides.quirks"
 GREETER_STATE="/var/lib/lightdm/.cache/lightdm-gtk-greeter/state"
 ROLLBACK_CMD="$HOME/.local/bin/m0-rollback"
 
@@ -71,7 +73,7 @@ check_ready() {
         echo "[MISSING] portal: /usr/libexec/xdg-desktop-portal-wlr" >&2
         missing=1
     fi
-    for asset in wayfire.ini foot.ini m0-config.toml 64-m0-macos-cjk.conf m0-glass-session.sh m0-session-ready.sh m0-xconsoler-toggle.sh m0-panel-supervisor.sh m0-fcitx5-launch.sh m0-firefox-launch.sh m0-chrome-launch.sh m0-file-manager.sh m0-file-manager.desktop m0-filemanager1-service.py m0-notify-dbus-service.sh 90-m0-backlight.rules fcitx5.service m0-glass.desktop m0-wayfire-portals.conf wallpaper.png; do
+    for asset in wayfire.ini foot.ini m0-config.toml 64-m0-macos-cjk.conf m0-glass-session.sh m0-session-ready.sh m0-xconsoler-toggle.sh m0-panel-supervisor.sh m0-fcitx5-launch.sh m0-firefox-launch.sh m0-chrome-launch.sh m0-file-manager.sh m0-file-manager.desktop m0-filemanager1-service.py m0-notify-dbus-service.sh 90-m0-backlight.rules 99-m0-surface-keyboard.hwdb m0-surface-keyboard.quirks fcitx5.service m0-glass.desktop m0-wayfire-portals.conf wallpaper.png; do
         if [ -f "$WF_DIR/$asset" ]; then
             echo "[OK] asset:  $WF_DIR/$asset"
         else
@@ -186,6 +188,60 @@ PY
     fi
 }
 
+install_surface_input_quirks() {
+    sudo install -Dm644 "$WF_DIR/99-m0-surface-keyboard.hwdb" "$SURFACE_HWDB"
+    sudo systemd-hwdb update 2>/dev/null || true
+    sudo udevadm trigger --subsystem-match=input 2>/dev/null || true
+    sudo mkdir -p "$(dirname "$LIBINPUT_QUIRKS")"
+    sudo python3 - "$LIBINPUT_QUIRKS" "$WF_DIR/m0-surface-keyboard.quirks" <<'PY'
+import os, sys
+dst, src = sys.argv[1], sys.argv[2]
+begin, end = "# BEGIN M0-SURFACE-KEYBOARD", "# END M0-SURFACE-KEYBOARD"
+block = f"{begin}\n{open(src, encoding='utf-8').read().rstrip()}\n{end}\n"
+cur = open(dst, encoding="utf-8").read() if os.path.exists(dst) else ""
+if begin in cur and end in cur:
+    s = cur.find(begin)
+    e = cur.find(end, s) + len(end)
+    if e < len(cur) and cur[e] == "\n":
+        e += 1
+    out = cur[:s] + block + cur[e:]
+else:
+    sep = "\n" if cur and not cur.endswith("\n") else ""
+    out = cur + sep + block
+with open(dst, "w", encoding="utf-8") as f:
+    f.write(out)
+PY
+    echo "[OK] Installed Surface keyboard BTN_0 hwdb & libinput quirks"
+}
+
+remove_surface_input_quirks() {
+    if [ -f "$SURFACE_HWDB" ]; then
+        sudo rm -f "$SURFACE_HWDB"
+        sudo systemd-hwdb update 2>/dev/null || true
+        echo "[ROLLBACK] Removed $SURFACE_HWDB"
+    fi
+    if [ -f "$LIBINPUT_QUIRKS" ] && grep -q '# BEGIN M0-SURFACE-KEYBOARD' "$LIBINPUT_QUIRKS"; then
+        sudo python3 - "$LIBINPUT_QUIRKS" <<'PY'
+import os, sys
+dst = sys.argv[1]
+begin, end = "# BEGIN M0-SURFACE-KEYBOARD", "# END M0-SURFACE-KEYBOARD"
+cur = open(dst, encoding="utf-8").read()
+if begin in cur and end in cur:
+    s = cur.find(begin)
+    e = cur.find(end, s) + len(end)
+    if e < len(cur) and cur[e] == "\n":
+        e += 1
+    out = (cur[:s] + cur[e:]).strip()
+    if out:
+        with open(dst, "w", encoding="utf-8") as f:
+            f.write(out + "\n")
+    else:
+        os.remove(dst)
+PY
+        echo "[ROLLBACK] Removed M0 Surface keyboard block from $LIBINPUT_QUIRKS"
+    fi
+}
+
 install_rollback_helper() {
     mkdir -p "$HOME/.local/bin"
     cat > "$ROLLBACK_CMD" <<EOF
@@ -219,6 +275,7 @@ apply_install() {
     sudo install -Dm644 "$WF_DIR/90-m0-backlight.rules" "$BACKLIGHT_RULE"
     sudo udevadm control --reload-rules 2>/dev/null || true
     sudo udevadm trigger --subsystem-match=backlight 2>/dev/null || true
+    install_surface_input_quirks
     if ! id -nG "$USER" | grep -qw video; then
         sudo usermod -aG video "$USER"
         echo "[OK] Added $USER to 'video' group for native brightnessctl control (active on next login)"
@@ -515,6 +572,7 @@ rollback() {
         sudo udevadm control --reload-rules 2>/dev/null || true
         echo "[ROLLBACK] Removed $BACKLIGHT_RULE"
     fi
+    remove_surface_input_quirks
     if [ -f "$DECOR_PLUGIN" ] || [ -f "$DECOR_META" ]; then
         sudo rm -f "$DECOR_PLUGIN" "$DECOR_META"
         echo "[ROLLBACK] Removed m0-decor Wayfire plugin & metadata"

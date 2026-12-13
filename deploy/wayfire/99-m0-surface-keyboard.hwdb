@@ -1,0 +1,10 @@
+# Microsoft Surface Keyboard / Type Cover (045E:09AE):
+# Linux hid-input maps HID Generic Desktop System Function Shift Lock (0x100e1, Fn Lock),
+# 0x10097, and Consumer 0xc0036 to BTN_0 (0x100). Because this device also exposes
+# REL_HWHEEL (AC Pan), libinput assigns it pointer capability and dispatches latched
+# BTN_0 as a held pointer button, permanently locking Wayland implicit pointer grabs
+# whenever Fn Lock is toggled on.
+evdev:input:b0019v045Ep09AE*
+ KEYBOARD_KEY_100e1=reserved
+ KEYBOARD_KEY_10097=reserved
+ KEYBOARD_KEY_c0036=reserved
