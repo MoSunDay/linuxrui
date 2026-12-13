@@ -7,12 +7,15 @@
 
 use glass_ui::canvas::Canvas;
 use glass_ui::fonts::{shape_elided, FontScale};
-use glass_ui::icons::{resize_icon, IconCache};
+use glass_ui::icons::{resize_icon, IconCache, RgbaIcon};
 use glass_ui::palette::{GlassPalette, Rgba};
 use glass_ui::sysinfo::{NetStatus, SysStatus};
 use text_core::FontStack;
 
 use crate::sni::TrayEntry;
+use crate::sni_attention::app_identifiers_match;
+use crate::sni_icon::is_icon_blank;
+use crate::sni_model::SniStatus;
 use crate::tasklist::TaskItem;
 
 pub use crate::glass_popups::{
@@ -62,6 +65,7 @@ pub fn paint_glass_bar(
     hover_x: Option<u32>,
     zh: bool,
     popup_above: bool,
+    tray_blink_on: bool,
 ) -> (Vec<u8>, Vec<BarZone>) {
     let s = scale.clamp(1, 4);
     let bw = width * s;
@@ -92,8 +96,13 @@ pub fn paint_glass_bar(
         * s;
     let pill_y = ((bh.saturating_sub(pill_h)) / 2) as i32;
     let pill_r = (pill_h as f32 * 0.28).min(9.0 * s as f32);
-    let hover_bx = hover_x.map(|hx| hx * s);
-    let hovered = |x: u32, w: u32| hover_bx.is_some_and(|hx| hx >= x && hx < x + w);
+    let hovered = |x: u32, w: u32| {
+        hover_x.is_some_and(|hx| {
+            let lx = x / s;
+            let lw = w.div_ceil(s);
+            hx >= lx && hx < lx + lw
+        })
+    };
 
     // ------------------------------------------------------------------
     // 1. Left: Apps launcher pill
@@ -446,18 +455,41 @@ pub fn paint_glass_bar(
     }
 
     // SNI Tray items (placed right-to-left before system load)
+    let resolve_tray_icon =
+        |icons: &mut IconCache, name: &str, pixmap: &Option<RgbaIcon>| -> Option<RgbaIcon> {
+            if !name.is_empty() {
+                icons.get(name, icon_sz).cloned()
+            } else {
+                None
+            }
+            .or_else(|| pixmap.as_ref().map(|raw| resize_icon(raw, icon_sz)))
+        };
     for (idx, item) in tray.iter().enumerate().rev() {
-        let icon = if !item.icon_name.is_empty() {
-            icons.get(&item.icon_name, icon_sz).cloned()
+        let base_icon = resolve_tray_icon(icons, &item.icon_name, &item.icon_pixmap);
+        let visible_base = if is_icon_blank(&item.icon_name, item.icon_pixmap.as_ref()) {
+            resolve_tray_icon(icons, &item.fallback_icon_name, &item.fallback_icon_pixmap)
         } else {
-            None
-        }
-        .or_else(|| {
-            item.icon_pixmap
-                .as_ref()
-                .map(|raw| resize_icon(raw, icon_sz))
-        });
-        let (tw, text_opt) = if icon.is_some() {
+            base_icon.clone()
+        };
+        let attention_icon =
+            resolve_tray_icon(icons, &item.attention_icon_name, &item.attention_icon_pixmap);
+        let overlay_icon =
+            resolve_tray_icon(icons, &item.overlay_icon_name, &item.overlay_icon_pixmap);
+        let needs_attention =
+            item.status == SniStatus::NeedsAttention || item.latched_attention;
+        let (shown_icon, attention_highlight) = if needs_attention {
+            if tray_blink_on {
+                (attention_icon.or(visible_base), true)
+            } else if attention_icon.is_some() {
+                (visible_base, false)
+            } else {
+                (None, false)
+            }
+        } else {
+            (base_icon, false)
+        };
+        let icon_slot = shown_icon.is_some() || item.had_icon || needs_attention;
+        let (tw, text_opt) = if icon_slot {
             (pill_h.max(28 * s), None)
         } else {
             let sh = shape_elided(fonts, &item.label, f.small_px, 84 * s);
@@ -469,14 +501,32 @@ pub fn paint_glass_bar(
         right_cursor -= tw;
         let bg = if hovered(right_cursor, tw) {
             pal.pill_hover
+        } else if attention_highlight {
+            pal.accent.with_alpha(58)
         } else {
             pal.pill_bg
         };
         c.fill_rounded_rect(right_cursor as i32, pill_y, tw, pill_h, pill_r, bg);
-        if let Some(ic) = icon {
+        if attention_highlight {
+            c.stroke_rounded_rect(
+                right_cursor as i32,
+                pill_y,
+                tw,
+                pill_h,
+                pill_r,
+                s as f32,
+                pal.accent.with_alpha(180),
+            );
+        }
+        if let Some(ic) = shown_icon {
             let ix = right_cursor as i32 + ((tw.saturating_sub(ic.width)) / 2) as i32;
             let iy = pill_y + ((pill_h.saturating_sub(ic.height)) / 2) as i32;
             c.blit_icon(ix, iy, &ic);
+            if let Some(ov) = overlay_icon {
+                let ox = right_cursor as i32 + ((tw.saturating_sub(ov.width)) / 2) as i32;
+                let oy = pill_y + ((pill_h.saturating_sub(ov.height)) / 2) as i32;
+                c.blit_icon(ox, oy, &ov);
+            }
         } else if let Some(sh) = text_opt {
             let ty = pill_y + ((pill_h.saturating_sub(sh.height_px)) / 2) as i32;
             c.draw_shaped((right_cursor + pill_pad_x) as i32, ty, &sh, pal.accent);
@@ -513,10 +563,17 @@ pub fn paint_glass_bar(
                 break;
             }
             let is_hover = hovered(x, tab_w);
+            let win_attention = !win.activated
+                && tray.iter().any(|t| {
+                    (t.status == SniStatus::NeedsAttention || t.latched_attention)
+                        && app_identifiers_match(&[&t.id, &t.label], &[&win.app_id, &win.title])
+                });
             let bg = if win.activated {
                 pal.pill_active
             } else if is_hover {
                 pal.pill_hover
+            } else if win_attention && tray_blink_on {
+                pal.accent.with_alpha(58)
             } else if win.minimized {
                 pal.pill_bg.with_alpha((pal.pill_bg.a / 2).max(16))
             } else {
@@ -537,6 +594,16 @@ pub fn paint_glass_bar(
                 let bx = x + (tab_w - bar_w) / 2;
                 let by = pill_y + pill_h as i32 - (2 * s) as i32;
                 c.fill_rounded_rect(bx as i32, by, bar_w, 2 * s, s as f32, pal.accent);
+            } else if win_attention && tray_blink_on {
+                c.stroke_rounded_rect(
+                    x as i32,
+                    pill_y,
+                    tab_w,
+                    pill_h,
+                    pill_r,
+                    s as f32,
+                    pal.accent.with_alpha(180),
+                );
             }
 
             let mut text_x = x + pad_x;
@@ -654,4 +721,73 @@ fn app_monogram(app_id: &str, title: &str) -> String {
         .find(|c| c.is_alphanumeric())
         .map(|c| c.to_uppercase().to_string())
         .unwrap_or_else(|| "A".to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glass_ui::fonts::FontScale;
+    use glass_ui::palette::GlassPalette;
+
+    fn mk_tray(icon_pixmap: Option<RgbaIcon>, had_icon: bool, status: SniStatus) -> TrayEntry {
+        TrayEntry {
+            bus_name: "org.kde.StatusNotifierItem-3059-1".into(),
+            path: "/StatusNotifierItem".into(),
+            id: "wechat".into(),
+            label: "wechat".into(),
+            status,
+            latched_attention: false,
+            icon_name: String::new(),
+            icon_pixmap: icon_pixmap.clone(),
+            fallback_icon_name: String::new(),
+            fallback_icon_pixmap: icon_pixmap,
+            attention_icon_name: String::new(),
+            attention_icon_pixmap: None,
+            overlay_icon_name: String::new(),
+            overlay_icon_pixmap: None,
+            had_icon,
+            item_is_menu: false,
+            menu: None,
+        }
+    }
+
+    #[test]
+    fn tray_blink_off_empty_icon_preserves_slot_width_and_changes_pixels() {
+        let pal = GlassPalette::from_params(config_core::ThemePreference::Dark, 85, true);
+        let (fonts, _) = glass_ui::fonts::load_fonts_for_pair("", "");
+        let font = FontScale::from_pt(11);
+        let mut icons = IconCache::new("hicolor");
+        let sys = SysStatus::default();
+        let green = RgbaIcon {
+            width: 16,
+            height: 16,
+            rgba: [0x07, 0xc1, 0x60, 0xff].repeat(16 * 16),
+        };
+        let on_item = [mk_tray(Some(green.clone()), true, SniStatus::Active)];
+        let off_item = [mk_tray(None, true, SniStatus::Active)];
+
+        let (px_on, z_on) = paint_glass_bar(
+            800, 42, 1, &pal, &fonts, font, &mut icons, &[], &on_item, &sys, "21:20", 0, false,
+            None, true, false, true,
+        );
+        let (px_off, z_off) = paint_glass_bar(
+            800, 42, 1, &pal, &fonts, font, &mut icons, &[], &off_item, &sys, "21:20", 0, false,
+            None, true, false, true,
+        );
+        let tray_on = z_on.iter().find(|z| matches!(z.hit, BarHit::Tray { .. })).unwrap();
+        let tray_off = z_off.iter().find(|z| matches!(z.hit, BarHit::Tray { .. })).unwrap();
+        assert_eq!((tray_on.x, tray_on.w), (tray_off.x, tray_off.w));
+        assert_ne!(px_on, px_off);
+
+        let attn = [mk_tray(Some(green), true, SniStatus::NeedsAttention)];
+        let (px_a_on, _) = paint_glass_bar(
+            800, 42, 1, &pal, &fonts, font, &mut icons, &[], &attn, &sys, "21:20", 0, false,
+            None, true, false, true,
+        );
+        let (px_a_off, _) = paint_glass_bar(
+            800, 42, 1, &pal, &fonts, font, &mut icons, &[], &attn, &sys, "21:20", 0, false,
+            None, true, false, false,
+        );
+        assert_ne!(px_a_on, px_a_off);
+    }
 }

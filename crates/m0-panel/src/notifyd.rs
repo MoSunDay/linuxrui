@@ -27,6 +27,15 @@ use crate::wake::Waker;
 pub const NOTIFY_NAME: &str = "org.freedesktop.Notifications";
 pub const NOTIFY_PATH: &str = "/org/freedesktop/Notifications";
 
+/// App identity metadata captured from an incoming `Notifications.Notify` call
+/// so the panel can latch continuous tray blinking for background chat apps.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotifyOrigin {
+    pub app_name: String,
+    pub app_icon: String,
+    pub desktop_entry: Option<String>,
+}
+
 /// Popup-driven requests the panel loop sends back into the worker.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum UserAction {
@@ -50,6 +59,7 @@ pub(crate) struct Shared {
     /// model lock's inner ordering (always locked after `model`).
     pub(crate) aged: Mutex<Instant>,
     pub(crate) view: Mutex<Option<Arc<NotifyView>>>,
+    pub(crate) origins: Mutex<Vec<NotifyOrigin>>,
     pub(crate) dirty: AtomicBool,
     pub(crate) queue: AtomicUsize,
     pub(crate) bus_lost: AtomicBool,
@@ -200,6 +210,11 @@ impl NotifydHandle {
     pub fn clear_history(&self) {
         self.shared.model.lock().unwrap().clear_history();
     }
+
+    /// Non-blocking drain of newly arrived notification app origins.
+    pub fn drain_origins(&self) -> Vec<NotifyOrigin> {
+        std::mem::take(&mut *self.shared.origins.lock().unwrap())
+    }
 }
 
 /// Start the notification worker. Never fails: every problem degrades
@@ -212,6 +227,7 @@ pub fn spawn(wake: Waker) -> NotifydHandle {
         model: Mutex::new(NotifyModel::default()),
         aged: Mutex::new(Instant::now()),
         view: Mutex::new(None),
+        origins: Mutex::new(Vec::new()),
         dirty: AtomicBool::new(false),
         queue: AtomicUsize::new(0),
         bus_lost: AtomicBool::new(false),

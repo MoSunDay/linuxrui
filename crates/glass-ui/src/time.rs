@@ -57,13 +57,13 @@ pub fn local_parts(unix_secs: u64) -> ClockParts {
 
 /// Format clock string for the panel bar.
 ///
-/// - When `timezone == "UTC"`, formats deterministic UTC time (`"HH:MM:SS UTC"` or `"H:MM AM/PM"`).
+/// - When `timezone == "UTC"`, formats deterministic UTC time (`"HH:MM UTC"` or `"H:MM AM/PM"`).
 /// - Otherwise uses the system local timezone (e.g. `"12-09  21:05"` or `"12-09  9:05 PM"`).
 pub fn format_panel_clock(unix_secs: u64, hour12: bool, timezone: &str) -> String {
     if timezone.eq_ignore_ascii_case("UTC") {
         let p = utc_parts(unix_secs);
         if !hour12 {
-            return format!("{:02}:{:02}:{:02} UTC", p.hour, p.minute, p.second);
+            return format!("{:02}:{:02} UTC", p.hour, p.minute);
         }
         let h12 = if p.hour.is_multiple_of(12) {
             12
@@ -78,10 +78,7 @@ pub fn format_panel_clock(unix_secs: u64, hour12: bool, timezone: &str) -> Strin
     }
     let p = local_parts(unix_secs);
     if !hour12 {
-        format!(
-            "{:02}-{:02}  {:02}:{:02}:{:02}",
-            p.month, p.day, p.hour, p.minute, p.second
-        )
+        format!("{:02}-{:02}  {:02}:{:02}", p.month, p.day, p.hour, p.minute)
     } else {
         let h12 = if p.hour.is_multiple_of(12) {
             12
@@ -176,13 +173,23 @@ mod tests {
 
     #[test]
     fn utc_formatting_matches_expected_24h_and_12h() {
-        assert_eq!(format_panel_clock(0, false, "UTC"), "00:00:00 UTC");
-        assert_eq!(format_panel_clock(3661, false, "UTC"), "01:01:01 UTC");
+        assert_eq!(format_panel_clock(0, false, "UTC"), "00:00 UTC");
+        assert_eq!(format_panel_clock(3661, false, "UTC"), "01:01 UTC");
+        assert_eq!(format_panel_clock(3661 + 45, false, "UTC"), "01:01 UTC");
         assert_eq!(format_panel_clock(5 * 60, true, "UTC"), "12:05 AM");
         assert_eq!(
             format_panel_clock(13 * 3600 + 5 * 60, true, "UTC"),
             "1:05 PM"
         );
+    }
+
+    #[test]
+    fn local_24h_omits_seconds() {
+        let base = 1_765_281_600;
+        let a = format_panel_clock(base, false, "");
+        let b = format_panel_clock(base + 42, false, "");
+        assert_eq!(a, b);
+        assert_eq!(a.matches(':').count(), 1, "expected MM-DD  HH:MM, got {a:?}");
     }
 
     #[test]

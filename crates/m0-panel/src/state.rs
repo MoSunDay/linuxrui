@@ -575,6 +575,7 @@ impl SeatHandler for PanelState {
             if let Some(pointer) = self.pointer.take() {
                 pointer.release();
             }
+            self.push_bar_leave();
         }
         if capability == Capability::Touch {
             if let Some(touch) = self.touch.take() {
@@ -586,10 +587,22 @@ impl SeatHandler for PanelState {
     fn remove_seat(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, _seat: wl_seat::WlSeat) {
         self.pointer = None;
         self.touch = None;
+        self.push_bar_leave();
     }
 }
 
 impl PanelState {
+    fn push_bar_leave(&mut self) {
+        self.pointer_log.push(PointerSample {
+            target: PointerTarget::Bar,
+            x: -1.0,
+            y: -1.0,
+            kind: SampleKind::Leave,
+            button: 0,
+            scroll_y: 0.0,
+        });
+    }
+
     fn target_for_surface(&self, surface: &wl_surface::WlSurface) -> PointerTarget {
         if *surface == self.surface {
             PointerTarget::Bar
@@ -642,6 +655,8 @@ impl TouchHandler for PanelState {
         position: (f64, f64),
     ) {
         let target = self.target_for_surface(&surface);
+        // Touchscreen interaction should never leave a stale pointer hover highlighted on the bar.
+        self.push_bar_leave();
         // Linux BTN_LEFT (272) so touchscreen taps behave identically to left-clicks.
         self.pointer_log.push(PointerSample {
             target,

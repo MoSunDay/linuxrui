@@ -7,6 +7,9 @@
 
 use glass_ui::icons::RgbaIcon;
 
+use crate::sni_attention::{app_identifiers_match, CLEAR_GRACE_MS, OSCILLATION_WINDOW_MS};
+use crate::sni_icon::is_icon_blank;
+
 /// The well-known Watcher name on the session bus (SNI spec).
 pub const WATCHER_NAME: &str = "org.kde.StatusNotifierWatcher";
 /// Object path the Watcher service is exported at (KDE convention).
@@ -16,21 +19,66 @@ pub const ITEM_IFACE: &str = "org.kde.StatusNotifierItem";
 /// Default object path of an SNI item.
 pub const ITEM_DEFAULT_PATH: &str = "/StatusNotifierItem";
 
+/// StatusNotifierItem lifecycle/attention status (`org.kde.StatusNotifierItem.Status`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SniStatus {
+    Passive,
+    #[default]
+    Active,
+    NeedsAttention,
+}
+
+impl SniStatus {
+    /// Parse the SNI `Status` property / `NewStatus` argument (case-insensitive).
+    pub fn parse(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "passive" => Self::Passive,
+            "needsattention" => Self::NeedsAttention,
+            _ => Self::Active,
+        }
+    }
+}
+
 /// One registered item. `bus_name` + `path` identify it; the display
 /// fields are best-effort reads (fallbacks: id → title → bus name).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SniItem {
     pub bus_name: String,
     pub path: String,
+    /// Resolved unique D-Bus connection name (e.g. `:1.73`) so signals whose
+    /// header sender is a unique name match items registered under well-known names.
+    pub unique_name: Option<String>,
     pub id: String,
     pub title: String,
+    pub status: SniStatus,
     pub icon_name: String,
+    pub icon_theme_path: String,
     /// Menu object path (T4.4 DBusMenu anchor), when advertised.
     pub menu: Option<String>,
     /// True when the SNI item declares left-click should open its menu instead of Activate().
     pub item_is_menu: bool,
-    /// Optional decoded `IconPixmap` fallback when `icon_name` is empty (e.g. CopyQ, WeChat).
+    /// Optional decoded `IconPixmap` fallback (or directly decoded file/theme-path icon).
     pub icon_pixmap: Option<RgbaIcon>,
+    pub attention_icon_name: String,
+    pub attention_icon_pixmap: Option<RgbaIcon>,
+    pub overlay_icon_name: String,
+    pub overlay_icon_pixmap: Option<RgbaIcon>,
+    /// Sticky flag: once an item has provided any icon, transient empty icons
+    /// (e.g. WeChat's blank blink-off frame) keep a stable icon slot instead of
+    /// collapsing to text.
+    pub had_icon: bool,
+    /// Sticky unread-message attention latch; stays true until a matching
+    /// window is activated or the user clicks the tray icon.
+    pub latched_attention: bool,
+    /// Most recent non-blank icon so blink-ON frames always draw a visible icon.
+    pub last_visible_icon_name: String,
+    pub last_visible_icon_pixmap: Option<RgbaIcon>,
+    pub had_visible_icon: bool,
+    /// Previous pixmap + timestamp for detecting pixmap-only `A -> B -> A` blink bursts.
+    pub prev_osc_pixmap: Option<Option<RgbaIcon>>,
+    pub last_pixmap_change_ms: Option<u64>,
+    /// Timestamp when user cleared a latched blink (guards trailing cleanup frames).
+    pub last_cleared_ms: Option<u64>,
 }
 
 /// Parse a RegisterStatusNotifierItem service argument: either a bus name
@@ -54,7 +102,37 @@ pub fn parse_service(service: &str) -> Result<(String, String), String> {
     }
 }
 
+/// Like [`parse_service`], plus the leading-slash dialect (`"/StatusNotifierItem"` or
+/// `"/org/ayatana/NotificationItem/..."`) where the D-Bus message `sender` supplies the bus name.
+pub fn parse_service_with_sender(
+    service: &str,
+    sender: Option<&str>,
+) -> Result<(String, String), String> {
+    let s = service.trim();
+    if s.starts_with('/') {
+        if s.len() == 1 {
+            return Err("object path too short".into());
+        }
+        if let Some(bus) = sender.map(str::trim).filter(|b| !b.is_empty()) {
+            return Ok((bus.to_string(), s.to_string()));
+        }
+    }
+    parse_service(s)
+}
+
 impl SniItem {
+    /// True when a D-Bus signal header `sender` belongs to this item.
+    pub fn matches_sender(&self, sender: &str) -> bool {
+        self.bus_name == sender || self.unique_name.as_deref() == Some(sender)
+    }
+
+    /// True when this item currently holds any primary or attention icon source.
+    pub fn has_any_icon(&self) -> bool {
+        !self.icon_name.is_empty()
+            || self.icon_pixmap.is_some()
+            || !self.attention_icon_name.is_empty()
+            || self.attention_icon_pixmap.is_some()
+    }
     /// Tray chip text: id → title → bus name, sanitized to the font
     /// subset (same rules as the tasklist chips).
     pub fn chip(&self) -> String {
@@ -76,6 +154,8 @@ impl SniItem {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SniModel {
     items: Vec<SniItem>,
+    /// `(app_id, title)` pairs of currently activated (focused, non-minimized) toplevels.
+    active_windows: Vec<(String, String)>,
 }
 
 impl SniModel {
@@ -84,7 +164,159 @@ impl SniModel {
         &self.items
     }
 
+    /// Register `(bus_name, path)` preserving existing display fields on
+    /// re-registration; returns true only when a new slot was inserted.
+    pub fn register(
+        &mut self,
+        bus_name: String,
+        path: String,
+        unique_name: Option<String>,
+    ) -> bool {
+        let resolved = unique_name.or_else(|| {
+            bus_name
+                .starts_with(':')
+                .then(|| bus_name.clone())
+        });
+        if let Some(slot) = self
+            .items
+            .iter_mut()
+            .find(|i| i.bus_name == bus_name && i.path == path)
+        {
+            if let Some(owner) = resolved {
+                slot.unique_name = Some(owner);
+            }
+            return false;
+        }
+        self.items.push(SniItem {
+            bus_name,
+            path,
+            unique_name: resolved,
+            ..SniItem::default()
+        });
+        true
+    }
+
+    /// Update the resolved unique owner for every item registered under `bus_name`.
+    pub fn update_unique_name(&mut self, bus_name: &str, unique_name: &str) -> bool {
+        let mut changed = false;
+        for item in &mut self.items {
+            if item.bus_name == bus_name && item.unique_name.as_deref() != Some(unique_name) {
+                item.unique_name = Some(unique_name.to_string());
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    /// Look up `(bus_name, path)` matching a D-Bus signal `(sender, path)`.
+    pub fn find_by_sender(&self, sender: &str, path: &str) -> Option<(String, String)> {
+        self.items
+            .iter()
+            .find(|i| i.matches_sender(sender) && i.path == path)
+            .map(|i| (i.bus_name.clone(), i.path.clone()))
+    }
+
+    /// Well-known bus names currently missing a resolved unique owner.
+    pub fn items_needing_owner(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        for item in &self.items {
+            if item.unique_name.is_none()
+                && !item.bus_name.starts_with(':')
+                && !out.iter().any(|b| b == &item.bus_name)
+            {
+                out.push(item.bus_name.clone());
+            }
+        }
+        out
+    }
+
+    /// Return the stored `IconThemePath` for `(bus_name, path)`.
+    pub fn icon_theme_path_of(&self, bus_name: &str, path: &str) -> String {
+        self.items
+            .iter()
+            .find(|i| i.bus_name == bus_name && i.path == path)
+            .map(|i| i.icon_theme_path.clone())
+            .unwrap_or_default()
+    }
+
+    /// True when any visible (non-redundant) tray item currently requests or latches attention.
+    pub fn has_attention_item(&self) -> bool {
+        self.items.iter().any(|i| {
+            !Self::is_redundant_system_item(i)
+                && (i.status == SniStatus::NeedsAttention || i.latched_attention)
+        })
+    }
+
+    fn is_item_window_active(&self, item: &SniItem) -> bool {
+        self.active_windows.iter().any(|(app_id, title)| {
+            app_identifiers_match(&[&item.id, &item.title], &[app_id, title])
+        })
+    }
+
+    /// Update currently focused windows and clear latched blinking for any matching tray item.
+    pub fn sync_active_windows(&mut self, active: Vec<(String, String)>, now_ms: u64) -> bool {
+        self.active_windows = active;
+        let mut cleared = false;
+        for item in &mut self.items {
+            let matches = self.active_windows.iter().any(|(app_id, title)| {
+                app_identifiers_match(&[&item.id, &item.title], &[app_id, title])
+            });
+            if matches {
+                item.prev_osc_pixmap = None;
+                item.last_pixmap_change_ms = None;
+                if item.latched_attention {
+                    item.latched_attention = false;
+                    item.last_cleared_ms = Some(now_ms);
+                    cleared = true;
+                }
+            }
+        }
+        cleared
+    }
+
+    /// Clear latched blinking when the user clicks a tray item directly.
+    pub fn clear_attention(&mut self, bus_name: &str, path: &str, now_ms: u64) -> bool {
+        let Some(slot) = self.slot_mut(bus_name, path) else {
+            return false;
+        };
+        slot.prev_osc_pixmap = None;
+        slot.last_pixmap_change_ms = None;
+        slot.last_cleared_ms = Some(now_ms);
+        let was = slot.latched_attention;
+        slot.latched_attention = false;
+        was
+    }
+
+    /// Latch continuous blinking when a desktop notification arrives for a background tray app.
+    pub fn latch_matching_app(
+        &mut self,
+        app_name: &str,
+        app_icon: &str,
+        desktop_entry: Option<&str>,
+    ) -> bool {
+        let rhs = [app_name, app_icon, desktop_entry.unwrap_or("")];
+        let active_windows = self.active_windows.clone();
+        let mut latched = false;
+        for item in &mut self.items {
+            if Self::is_redundant_system_item(item) {
+                continue;
+            }
+            if !app_identifiers_match(&[&item.id, &item.title], &rhs) {
+                continue;
+            }
+            let win_active = active_windows.iter().any(|(a, t)| {
+                app_identifiers_match(&[&item.id, &item.title], &[a, t])
+            });
+            if !win_active && !item.latched_attention {
+                item.latched_attention = true;
+                latched = true;
+            }
+        }
+        latched
+    }
+
     /// Insert or refresh an item; returns true when the table changed.
+    #[cfg_attr(not(test), allow(dead_code, reason = "used by unit tests"))]
     pub fn upsert(&mut self, item: SniItem) -> bool {
         match self
             .items
@@ -105,12 +337,12 @@ impl SniModel {
         }
     }
 
-    /// Remove every item on a bus name (an owner vanished); returns the
+    /// Remove every item on a bus name or unique owner; returns the
     /// removed registered strings.
     pub fn remove_by_bus_name(&mut self, bus_name: &str) -> Vec<String> {
         let mut removed = Vec::new();
         self.items.retain(|i| {
-            if i.bus_name == bus_name {
+            if i.matches_sender(bus_name) {
                 removed.push(i.registered_string());
                 false
             } else {
@@ -207,6 +439,7 @@ impl SniModel {
     }
 
     /// Best-effort display patch after a property read.
+    #[cfg_attr(not(test), allow(dead_code, reason = "retained for unit tests"))]
     #[allow(clippy::too_many_arguments)]
     pub fn patch_display(
         &mut self,
@@ -231,163 +464,183 @@ impl SniModel {
                 slot.menu = menu;
                 slot.item_is_menu = item_is_menu;
                 slot.icon_pixmap = icon_pixmap;
+                slot.had_icon |= slot.has_any_icon();
                 true
             }
             None => false,
         }
     }
+
+    fn slot_mut(&mut self, bus_name: &str, path: &str) -> Option<&mut SniItem> {
+        self.items
+            .iter_mut()
+            .find(|i| i.bus_name == bus_name && i.path == path)
+    }
+
+    pub fn patch_id(&mut self, bus_name: &str, path: &str, id: String) -> bool {
+        let Some(slot) = self.slot_mut(bus_name, path) else {
+            return false;
+        };
+        if slot.id == id {
+            return false;
+        }
+        slot.id = id;
+        true
+    }
+
+    pub fn patch_title(&mut self, bus_name: &str, path: &str, title: String) -> bool {
+        let Some(slot) = self.slot_mut(bus_name, path) else {
+            return false;
+        };
+        if slot.title == title {
+            return false;
+        }
+        slot.title = title;
+        true
+    }
+
+    pub fn patch_status_at(
+        &mut self,
+        bus_name: &str,
+        path: &str,
+        status: SniStatus,
+        now_ms: u64,
+    ) -> bool {
+        let win_active = self
+            .items
+            .iter()
+            .find(|i| i.bus_name == bus_name && i.path == path)
+            .is_some_and(|i| self.is_item_window_active(i));
+        let Some(slot) = self.slot_mut(bus_name, path) else {
+            return false;
+        };
+        let in_grace = slot
+            .last_cleared_ms
+            .is_some_and(|t| now_ms.saturating_sub(t) < CLEAR_GRACE_MS);
+        let mut changed = slot.status != status;
+        slot.status = status;
+        if status == SniStatus::NeedsAttention && !win_active && !in_grace && !slot.latched_attention
+        {
+            slot.latched_attention = true;
+            changed = true;
+        }
+        changed
+    }
+
+    pub fn patch_icon_at(
+        &mut self,
+        bus_name: &str,
+        path: &str,
+        icon_name: String,
+        icon_theme_path: Option<String>,
+        icon_pixmap: Option<RgbaIcon>,
+        now_ms: u64,
+    ) -> bool {
+        let win_active = self
+            .items
+            .iter()
+            .find(|i| i.bus_name == bus_name && i.path == path)
+            .is_some_and(|i| self.is_item_window_active(i));
+        let Some(slot) = self.slot_mut(bus_name, path) else {
+            return false;
+        };
+        let was_blank = is_icon_blank(&slot.icon_name, slot.icon_pixmap.as_ref());
+        let now_blank = is_icon_blank(&icon_name, icon_pixmap.as_ref());
+        let in_grace = slot
+            .last_cleared_ms
+            .is_some_and(|t| now_ms.saturating_sub(t) < CLEAR_GRACE_MS);
+        let theme_changed = icon_theme_path
+            .as_ref()
+            .is_some_and(|p| slot.icon_theme_path != *p);
+        let mut changed =
+            slot.icon_name != icon_name || slot.icon_pixmap != icon_pixmap || theme_changed;
+
+        if !win_active && !in_grace && slot.had_visible_icon {
+            // Trigger 1: visible icon -> blank/transparent/empty icon (classic tray blink).
+            if !was_blank && now_blank && !slot.latched_attention {
+                slot.latched_attention = true;
+                changed = true;
+            }
+            // Trigger 2: pixmap-only A -> B -> A oscillation within 2.5s (badge/alternate blink).
+            if slot.icon_name.is_empty() && icon_name.is_empty() && slot.icon_pixmap != icon_pixmap
+            {
+                let osc_hit = slot.prev_osc_pixmap.as_ref() == Some(&icon_pixmap)
+                    && slot
+                        .last_pixmap_change_ms
+                        .is_some_and(|t| now_ms.saturating_sub(t) <= OSCILLATION_WINDOW_MS);
+                if osc_hit && !slot.latched_attention {
+                    slot.latched_attention = true;
+                    changed = true;
+                }
+                slot.prev_osc_pixmap = Some(slot.icon_pixmap.clone());
+                slot.last_pixmap_change_ms = Some(now_ms);
+            }
+        }
+
+        if let Some(p) = icon_theme_path {
+            slot.icon_theme_path = p;
+        }
+        slot.icon_name = icon_name;
+        slot.icon_pixmap = icon_pixmap;
+        if !now_blank {
+            slot.had_visible_icon = true;
+            slot.last_visible_icon_name = slot.icon_name.clone();
+            slot.last_visible_icon_pixmap = slot.icon_pixmap.clone();
+        }
+        slot.had_icon |= slot.has_any_icon();
+        changed
+    }
+
+    pub fn patch_attention_icon(
+        &mut self,
+        bus_name: &str,
+        path: &str,
+        name: String,
+        pixmap: Option<RgbaIcon>,
+    ) -> bool {
+        let Some(slot) = self.slot_mut(bus_name, path) else {
+            return false;
+        };
+        let changed = slot.attention_icon_name != name || slot.attention_icon_pixmap != pixmap;
+        slot.attention_icon_name = name;
+        slot.attention_icon_pixmap = pixmap;
+        slot.had_icon |= slot.has_any_icon();
+        changed
+    }
+
+    pub fn patch_overlay_icon(
+        &mut self,
+        bus_name: &str,
+        path: &str,
+        name: String,
+        pixmap: Option<RgbaIcon>,
+    ) -> bool {
+        let Some(slot) = self.slot_mut(bus_name, path) else {
+            return false;
+        };
+        let changed = slot.overlay_icon_name != name || slot.overlay_icon_pixmap != pixmap;
+        slot.overlay_icon_name = name;
+        slot.overlay_icon_pixmap = pixmap;
+        changed
+    }
+
+    pub fn patch_menu(
+        &mut self,
+        bus_name: &str,
+        path: &str,
+        menu: Option<String>,
+        item_is_menu: bool,
+    ) -> bool {
+        let Some(slot) = self.slot_mut(bus_name, path) else {
+            return false;
+        };
+        let changed = slot.menu != menu || slot.item_is_menu != item_is_menu;
+        slot.menu = menu;
+        slot.item_is_menu = item_is_menu;
+        changed
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn item(name: &str, id: &str) -> SniItem {
-        SniItem {
-            bus_name: name.to_string(),
-            path: ITEM_DEFAULT_PATH.to_string(),
-            id: id.to_string(),
-            title: String::new(),
-            icon_name: String::new(),
-            menu: None,
-            item_is_menu: false,
-            icon_pixmap: None,
-        }
-    }
-
-    #[test]
-    fn service_parsing_covers_both_dialects() {
-        assert_eq!(
-            parse_service("org.m0.SniMockA").unwrap(),
-            ("org.m0.SniMockA".to_string(), ITEM_DEFAULT_PATH.to_string())
-        );
-        assert_eq!(
-            parse_service("org.x/StatusNotifierItem").unwrap(),
-            ("org.x".to_string(), "/StatusNotifierItem".to_string())
-        );
-        assert_eq!(
-            parse_service("org.x/custom/menu").unwrap(),
-            ("org.x".to_string(), "/custom/menu".to_string())
-        );
-        assert!(parse_service("").is_err());
-        assert!(parse_service("/leading").is_err());
-        assert!(parse_service("org.x/").is_err());
-    }
-
-    #[test]
-    fn re_registration_updates_in_place() {
-        let mut m = SniModel::default();
-        assert!(m.upsert(item("org.a", "A")));
-        assert!(!m.upsert(item("org.a", "A")), "same item: no change");
-        let mut refreshed = item("org.a", "A2");
-        refreshed.title = "New Title".into();
-        assert!(m.upsert(refreshed));
-        assert_eq!(m.len(), 1);
-        assert_eq!(m.chips(), vec!["A2".to_string()]);
-    }
-
-    #[test]
-    fn owner_vanish_removes_all_its_paths() {
-        let mut m = SniModel::default();
-        m.upsert(item("org.a", "A"));
-        let mut second = item("org.a", "A2");
-        second.path = "/custom".into();
-        m.upsert(second);
-        m.upsert(item("org.b", "B"));
-        assert_eq!(m.len(), 3);
-        let removed = m.remove_by_bus_name("org.a");
-        assert_eq!(removed.len(), 2);
-        assert!(removed.contains(&"org.a".to_string()));
-        assert!(removed.contains(&"org.a/custom".to_string()));
-        assert_eq!(m.registered_strings(), vec!["org.b".to_string()]);
-    }
-
-    #[test]
-    fn chip_falls_back_id_title_name() {
-        let mut a = item("org.m0.SniMockA", "SNIID-A");
-        assert_eq!(a.chip(), "SNIID-A");
-        a.id = String::new();
-        a.title = "Tray Thing".into();
-        assert_eq!(a.chip(), "TRAY THING");
-        a.title = String::new();
-        // bus-name fallback only when both display fields are empty: the
-        // chip helper receives (id, title); caller passes title for id.
-        assert_eq!(a.chip(), "?");
-    }
-
-    #[test]
-    fn display_patch_reaches_the_right_slot() {
-        let mut m = SniModel::default();
-        m.upsert(item("org.a", "A"));
-        assert!(m.patch_display(
-            "org.a",
-            ITEM_DEFAULT_PATH,
-            "ID".into(),
-            "T".into(),
-            "icon".into(),
-            Some("/MenuBar".into()),
-            false,
-            None,
-        ));
-        assert!(!m.patch_display(
-            "org.z",
-            ITEM_DEFAULT_PATH,
-            "X".into(),
-            String::new(),
-            String::new(),
-            None,
-            false,
-            None,
-        ));
-        assert_eq!(m.items[0].menu.as_deref(), Some("/MenuBar"));
-    }
-
-    #[test]
-    fn redundant_system_tray_items_are_filtered_while_user_apps_stay() {
-        let mk = |id: &str, icon: &str, path: &str| SniItem {
-            bus_name: ":1.99".into(),
-            path: path.into(),
-            id: id.into(),
-            title: id.into(),
-            icon_name: icon.into(),
-            menu: Some("/MenuBar".into()),
-            item_is_menu: false,
-            icon_pixmap: None,
-        };
-        assert!(SniModel::is_redundant_system_item(&mk(
-            "nm-applet",
-            "nm-signal-50",
-            "/org/ayatana/NotificationItem/nm_applet"
-        )));
-        assert!(SniModel::is_redundant_system_item(&mk(
-            "blueman",
-            "blueman-tray",
-            "/org/blueman/sni"
-        )));
-        assert!(SniModel::is_redundant_system_item(&mk(
-            "livepatch",
-            "livepatch",
-            "/org/ayatana/NotificationItem/livepatch"
-        )));
-        assert!(SniModel::is_redundant_system_item(&mk(
-            "software-update-available",
-            "software-update-available",
-            "/org/ayatana/NotificationItem/software_update_available"
-        )));
-        assert!(!SniModel::is_redundant_system_item(&mk(
-            "wechat",
-            "",
-            "/StatusNotifierItem"
-        )));
-        assert!(!SniModel::is_redundant_system_item(&mk(
-            "CopyQ_copyq",
-            "",
-            "/StatusNotifierItem"
-        )));
-        assert!(!SniModel::is_redundant_system_item(&mk(
-            "Fcitx",
-            "ior",
-            "/StatusNotifierItem"
-        )));
-    }
-}
+#[path = "sni_model_tests.rs"]
+mod tests;

@@ -65,7 +65,40 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
     for line in state.sni.drain_log() {
         eprintln!("m0-panel: {line}");
     }
+    // Keep SNI active-window tracking in sync so opening/focusing an app stops blinking.
+    let active_wins: Vec<(String, String)> = state
+        .panel
+        .tasklist
+        .items()
+        .into_iter()
+        .filter(|t| t.activated && !t.minimized)
+        .map(|t| (t.app_id, t.title))
+        .collect();
+    if state.sni.sync_active_windows(active_wins) {
+        state.panel.dirty = true;
+    }
+    for origin in state.notifyd.drain_origins() {
+        if state.sni.notify_app_message(
+            &origin.app_name,
+            &origin.app_icon,
+            origin.desktop_entry.as_deref(),
+        ) {
+            state.tray_blink_on = true;
+            state.last_tray_blink = Instant::now();
+            state.panel.dirty = true;
+        }
+    }
     if state.sni.take_dirty() {
+        state.panel.dirty = true;
+    }
+    if state.sni.has_attention_item() {
+        if state.last_tray_blink.elapsed() >= Duration::from_millis(500) {
+            state.tray_blink_on = !state.tray_blink_on;
+            state.last_tray_blink = Instant::now();
+            state.panel.dirty = true;
+        }
+    } else if !state.tray_blink_on {
+        state.tray_blink_on = true;
         state.panel.dirty = true;
     }
     if let Some((anchor, chip_x)) = state.sni.take_fallback_menu() {
@@ -274,9 +307,9 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
     // Panel bar repaint gate.
     let clock =
         glass_ui::time::format_panel_clock(now, state.runtime.hour12, &state.runtime.timezone);
-    let second_changed = clock != state.drawn_clock;
+    let clock_changed = clock != state.drawn_clock;
     let buffer_free = crate::has_free_slot(&state.panel);
-    if crate::redraw_due(state.panel.dirty, second_changed, buffer_free) && state.panel.size.0 > 0 {
+    if crate::redraw_due(state.panel.dirty, clock_changed, buffer_free) && state.panel.size.0 > 0 {
         state.bar_zones = crate::draw_glass(state, &clock)?;
         state.drawn_clock = clock;
         state.panel.dirty = false;

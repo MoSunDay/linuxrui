@@ -41,9 +41,13 @@ mod reload;
 mod lifecycle;
 // T4.2: wlr-foreign-toplevel tasklist (model + protocol adapter).
 mod tasklist;
-// T4.3: SNI Watcher+Host — pure model + session-bus glue.
+// T4.3: SNI Watcher+Host — pure model + session-bus glue + live signal sync.
 mod sni;
+mod sni_attention;
+mod sni_icon;
 mod sni_model;
+mod sni_props;
+mod sni_sync;
 
 // D1 route A: the tokio runtime that drives every zbus connection.
 mod dbus_rt;
@@ -276,6 +280,8 @@ fn run() -> Result<(), String> {
         last_busy: false,
         lifecycle_now: std::time::Instant::now(),
         drawn_clock: String::new(),
+        tray_blink_on: true,
+        last_tray_blink: std::time::Instant::now(),
         quit: None,
     };
     let loop_res = apploop::run(&mut state, event_queue, wake_rx);
@@ -444,6 +450,7 @@ pub(crate) fn draw_glass(
         state.bar_hover_x,
         state.zh,
         state.runtime.popup_above,
+        state.tray_blink_on,
     );
 
     let n = pixels.len().min(frame_bytes);

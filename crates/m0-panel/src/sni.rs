@@ -16,12 +16,15 @@ use std::sync::{Arc, Mutex};
 use glass_ui::icons::RgbaIcon;
 use zbus::blocking::Connection;
 use zbus::object_server::SignalEmitter;
-use zbus::zvariant::Value;
 
 use crate::lifecycle::reactivate_delay;
+use crate::sni_attention::now_ms;
 use crate::sni_model::{
-    parse_service, SniItem, SniModel, ITEM_DEFAULT_PATH, ITEM_IFACE, WATCHER_NAME, WATCHER_PATH,
+    parse_service, parse_service_with_sender, SniItem, SniModel, SniStatus, ITEM_DEFAULT_PATH,
+    ITEM_IFACE, WATCHER_NAME, WATCHER_PATH,
 };
+use crate::sni_props;
+use crate::sni_sync::{self, RefreshMask, RefreshQueue};
 use crate::wake::Waker;
 
 /// Activation command dispatched asynchronously to the SNI worker thread.
@@ -51,14 +54,25 @@ pub struct SniHandle {
     model: Arc<Mutex<SniModel>>,
 }
 
-/// Rich SNI tray entry for the frosted-glass panel (with icon name, pixmap, & full label).
+/// Rich SNI tray entry for the frosted-glass panel (with icon name, pixmap,
+/// attention/overlay icons, status, latched blink, & full label).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TrayEntry {
     pub bus_name: String,
     pub path: String,
+    pub id: String,
     pub label: String,
+    pub status: SniStatus,
+    pub latched_attention: bool,
     pub icon_name: String,
     pub icon_pixmap: Option<RgbaIcon>,
+    pub fallback_icon_name: String,
+    pub fallback_icon_pixmap: Option<RgbaIcon>,
+    pub attention_icon_name: String,
+    pub attention_icon_pixmap: Option<RgbaIcon>,
+    pub overlay_icon_name: String,
+    pub overlay_icon_pixmap: Option<RgbaIcon>,
+    pub had_icon: bool,
     pub item_is_menu: bool,
     pub menu: Option<crate::menu_model::MenuAnchor>,
 }
@@ -118,7 +132,41 @@ impl SniHandle {
         self.model.lock().unwrap().chips()
     }
 
-    /// Rich SNI tray entries (full title/id + icon_name/pixmap + ItemIsMenu + DBusMenu anchor),
+    /// True when any visible tray item currently requests or latches attention.
+    pub fn has_attention_item(&self) -> bool {
+        self.model.lock().unwrap().has_attention_item()
+    }
+
+    /// Sync focused toplevel windows and clear latched blinking for any matching app.
+    pub fn sync_active_windows(&self, active: Vec<(String, String)>) -> bool {
+        self.model
+            .lock()
+            .unwrap()
+            .sync_active_windows(active, now_ms())
+    }
+
+    /// Clear latched blinking for a tray item after the user clicks it.
+    pub fn clear_attention(&self, bus_name: &str, path: &str) -> bool {
+        self.model
+            .lock()
+            .unwrap()
+            .clear_attention(bus_name, path, now_ms())
+    }
+
+    /// Latch continuous blinking when a desktop notification arrives for a background tray app.
+    pub fn notify_app_message(
+        &self,
+        app_name: &str,
+        app_icon: &str,
+        desktop_entry: Option<&str>,
+    ) -> bool {
+        self.model
+            .lock()
+            .unwrap()
+            .latch_matching_app(app_name, app_icon, desktop_entry)
+    }
+
+    /// Rich SNI tray entries (full title/id + icon_name/pixmap + attention/overlay + ItemIsMenu + DBusMenu anchor),
     /// filtering out redundant OS/system applets already served natively by right-side panel pills.
     pub fn tray_entries(&self) -> Vec<TrayEntry> {
         self.model
@@ -138,9 +186,19 @@ impl SniHandle {
                 TrayEntry {
                     bus_name: i.bus_name.clone(),
                     path: i.path.clone(),
+                    id: i.id.clone(),
                     label,
+                    status: i.status,
+                    latched_attention: i.latched_attention,
                     icon_name: i.icon_name.clone(),
                     icon_pixmap: i.icon_pixmap.clone(),
+                    fallback_icon_name: i.last_visible_icon_name.clone(),
+                    fallback_icon_pixmap: i.last_visible_icon_pixmap.clone(),
+                    attention_icon_name: i.attention_icon_name.clone(),
+                    attention_icon_pixmap: i.attention_icon_pixmap.clone(),
+                    overlay_icon_name: i.overlay_icon_name.clone(),
+                    overlay_icon_pixmap: i.overlay_icon_pixmap.clone(),
+                    had_icon: i.had_icon,
                     item_is_menu: i.item_is_menu,
                     menu: i.menu.as_ref().map(|p| (i.bus_name.clone(), p.clone())),
                 }
@@ -213,13 +271,13 @@ fn run_actions(
                 y,
                 fallback_menu: fb,
             } => {
-                let res = zbus::blocking::Proxy::new(
-                    &conn,
-                    bus_name.as_str(),
+                let res = conn.call_method(
+                    Some(bus_name.as_str()),
                     path.as_str(),
-                    ITEM_IFACE,
-                )
-                .and_then(|p| p.call_method("Activate", &(x, y)));
+                    Some(ITEM_IFACE),
+                    "Activate",
+                    &(x, y),
+                );
                 match res {
                     Ok(_) => {
                         let _ = log.send(format!("SNI_ACTIVATED bus={bus_name}"));
@@ -239,21 +297,22 @@ fn run_actions(
                 x,
                 y,
             } => {
-                let _ = zbus::blocking::Proxy::new(
-                    &conn,
-                    bus_name.as_str(),
+                let _ = conn.call_method(
+                    Some(bus_name.as_str()),
                     path.as_str(),
-                    ITEM_IFACE,
-                )
-                .and_then(|p| p.call_method("SecondaryActivate", &(x, y)));
+                    Some(ITEM_IFACE),
+                    "SecondaryActivate",
+                    &(x, y),
+                );
             }
         }
     }
 }
 
-struct Shared {
+pub(crate) struct Shared {
     tx: Sender<String>,
-    model: Arc<Mutex<SniModel>>,
+    pub(crate) model: Arc<Mutex<SniModel>>,
+    pub(crate) queue: RefreshQueue,
     dirty: Arc<AtomicBool>,
     host_registered: Arc<AtomicBool>,
     is_watcher: Arc<AtomicBool>,
@@ -263,33 +322,42 @@ struct Shared {
 }
 
 impl Shared {
-    fn log(&self, line: String) {
+    pub(crate) fn log(&self, line: String) {
         let _ = self.tx.send(line);
         self.wake.wake();
     }
 
     /// Request a repaint and wake the loop for it.
-    fn touch(&self) {
+    pub(crate) fn touch(&self) {
         self.dirty.store(true, Ordering::SeqCst);
         self.wake.wake();
     }
 
-    /// Insert an item (dedup by name+path) and announce it.
-    fn item_registered(&self, bus_name: String, path: String) -> bool {
-        let (changed, n) = {
+    /// Insert an item (dedup by name+path, preserving display on re-register) and announce it.
+    fn item_registered(
+        &self,
+        bus_name: String,
+        path: String,
+        unique_name: Option<String>,
+    ) -> bool {
+        let (added, n) = {
             let mut model = self.model.lock().unwrap();
-            let changed = model.upsert(SniItem {
-                bus_name,
-                path,
-                ..SniItem::default()
-            });
-            (changed, model.len())
+            let added = model.register(bus_name, path, unique_name);
+            (added, model.len())
         };
-        if changed {
+        if added {
             self.touch();
             self.log(format!("SNI_ITEM_ADDED n={n}"));
         }
-        changed
+        added
+    }
+
+    fn owner_changed(&self, bus_name: &str, unique_name: &str) {
+        let _ = self
+            .model
+            .lock()
+            .unwrap()
+            .update_unique_name(bus_name, unique_name);
     }
 
     fn item_removed(&self, bus_name: &str, path: &str) -> bool {
@@ -304,7 +372,7 @@ impl Shared {
         removed
     }
 
-    fn owner_vanished(&self, bus_name: &str) -> usize {
+    fn owner_vanished(&self, bus_name: &str) -> Vec<String> {
         let removed = {
             let mut model = self.model.lock().unwrap();
             model.remove_by_bus_name(bus_name)
@@ -316,142 +384,37 @@ impl Shared {
                 removed.len()
             ));
         }
-        removed.len()
+        removed
     }
-}
-
-/// Decode an SNI `IconPixmap` (`a(iiay)` in big-endian ARGB32) picking the
-/// entry closest to 32px and converting to straight RGBA8888.
-fn decode_sni_pixmap(raw: Vec<(i32, i32, Vec<u8>)>) -> Option<RgbaIcon> {
-    let best = raw
-        .into_iter()
-        .filter(|(w, h, bytes)| {
-            *w > 0
-                && *h > 0
-                && *w <= 512
-                && *h <= 512
-                && bytes.len() == (*w as usize) * (*h as usize) * 4
-        })
-        .min_by_key(|(w, _, _)| (*w - 32).abs())?;
-    let (w, h, argb) = (best.0 as u32, best.1 as u32, best.2);
-    let mut rgba = Vec::with_capacity(argb.len());
-    for px in argb.chunks_exact(4) {
-        // SNI IconPixmap wire order is network byte order (big-endian): [A, R, G, B].
-        rgba.push(px[1]);
-        rgba.push(px[2]);
-        rgba.push(px[3]);
-        rgba.push(px[0]);
-    }
-    let raw_icon = RgbaIcon {
-        width: w,
-        height: h,
-        rgba,
-    };
-    // Pre-scale oversized pixmaps (e.g. CopyQ 256x256) once on the D-Bus thread
-    // so bar repaints never resample huge icons on the UI thread.
-    Some(if w > 40 || h > 40 {
-        glass_ui::icons::resize_icon(&raw_icon, 40)
-    } else {
-        raw_icon
-    })
-}
-
-/// Best-effort display refresh (Id/Title/IconName/IconPixmap/ItemIsMenu/Menu) on a
-/// detached thread: a hung item can delay its own chip label, never the tray.
-fn refresh_display(conn: &Connection, shared: Arc<Shared>, bus_name: String, path: String) {
-    let conn = conn.clone();
-    std::thread::spawn(move || {
-        let _rt = crate::dbus_rt::enter();
-        let props = zbus::blocking::Proxy::new(
-            &conn,
-            bus_name.as_str(),
-            path.as_str(),
-            "org.freedesktop.DBus.Properties",
-        );
-        let Ok(props) = props else { return };
-        let unwrap_val = |v: Value<'_>| -> Option<String> {
-            let inner = match &v {
-                Value::Value(b) => b.as_ref(),
-                other => other,
-            };
-            match inner {
-                Value::Str(s) => Some(s.to_string()),
-                Value::ObjectPath(p) => Some(p.to_string()),
-                _ => None,
-            }
-        };
-        let get = |prop: &str| -> Option<String> {
-            let msg = props.call_method("Get", &(ITEM_IFACE, prop)).ok()?;
-            let body = msg.body();
-            let value: Value = body.deserialize().ok()?;
-            unwrap_val(value)
-        };
-        let get_bool = |prop: &str| -> Option<bool> {
-            let msg = props.call_method("Get", &(ITEM_IFACE, prop)).ok()?;
-            let body = msg.body();
-            let value: Value = body.deserialize().ok()?;
-            let inner = match &value {
-                Value::Value(b) => b.as_ref(),
-                other => other,
-            };
-            match inner {
-                Value::Bool(b) => Some(*b),
-                _ => None,
-            }
-        };
-        let id = get("Id");
-        let title = get("Title");
-        let icon = get("IconName").unwrap_or_default();
-        let menu = get("Menu");
-        let item_is_menu = get_bool("ItemIsMenu").unwrap_or(false);
-        let icon_pixmap = if icon.is_empty() {
-            zbus::blocking::Proxy::new(&conn, bus_name.as_str(), path.as_str(), ITEM_IFACE)
-                .ok()
-                .and_then(|p| p.get_property::<Vec<(i32, i32, Vec<u8>)>>("IconPixmap").ok())
-                .and_then(decode_sni_pixmap)
-        } else {
-            None
-        };
-        let changed = {
-            let mut model = shared.model.lock().unwrap();
-            model.patch_display(
-                &bus_name,
-                &path,
-                id.clone().unwrap_or_default(),
-                title.unwrap_or_default(),
-                icon,
-                menu,
-                item_is_menu,
-                icon_pixmap,
-            )
-        };
-        if changed {
-            shared.touch();
-            if let Some(id) = id {
-                shared.log(format!("SNI_ITEM_DISPLAY id={id}"));
-            }
-        }
-    });
 }
 
 /// The Watcher service (watcher mode).
 struct WatcherIface {
     shared: Arc<Shared>,
-    conn: Connection,
 }
 
 #[zbus::interface(interface = "org.kde.StatusNotifierWatcher")]
 impl WatcherIface {
     async fn register_status_notifier_item(
         &self,
+        #[zbus(header)] header: zbus::message::Header<'_>,
         #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
         service: &str,
     ) -> zbus::fdo::Result<()> {
-        let (bus_name, path) = parse_service(service)
+        let sender = header.sender().map(|s| s.as_str());
+        let (bus_name, path) = parse_service_with_sender(service, sender)
             .map_err(|e| zbus::fdo::Error::InvalidArgs(format!("service: {e}")))?;
-        let known = self.shared.item_registered(bus_name.clone(), path.clone());
-        let _ = known;
-        refresh_display(&self.conn, self.shared.clone(), bus_name, path.clone());
+        let unique = if bus_name.starts_with(':') {
+            Some(bus_name.clone())
+        } else {
+            sender.map(str::to_string)
+        };
+        let _ = self
+            .shared
+            .item_registered(bus_name.clone(), path.clone(), unique);
+        self.shared
+            .queue
+            .enqueue(bus_name.clone(), path.clone(), RefreshMask::ALL);
         // The model guard must drop before the await: the future has to
         // be Send, and MutexGuard is not.
         let registered = self
@@ -459,17 +422,23 @@ impl WatcherIface {
             .model
             .lock()
             .unwrap()
-            .registered_strings()
-            .into_iter()
-            .find(|s| s.starts_with(service))
-            .unwrap_or_default();
+            .items()
+            .iter()
+            .find(|i| i.bus_name == bus_name && i.path == path)
+            .map(|i| i.registered_string())
+            .unwrap_or_else(|| bus_name.clone());
         let _ = emitter.status_notifier_item_registered(&registered).await;
         Ok(())
     }
 
-    fn register_status_notifier_host(&self, service: &str) {
+    async fn register_status_notifier_host(
+        &self,
+        #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
+        service: &str,
+    ) {
         self.shared.host_registered.store(true, Ordering::SeqCst);
         self.shared.log(format!("SNI_HOST_REGISTERED by={service}"));
+        let _ = emitter.status_notifier_host_registered().await;
     }
 
     #[zbus(property)]
@@ -498,6 +467,9 @@ impl WatcherIface {
         _emitter: &SignalEmitter<'_>,
         service: &str,
     ) -> zbus::Result<()>;
+
+    #[zbus(signal)]
+    async fn status_notifier_host_registered(_emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
 }
 
 /// Announce an unregistration to hosts (watcher mode only).
@@ -508,6 +480,17 @@ fn emit_unregistered(conn: &Connection, service: &str) {
     {
         let emitter = iface_ref.signal_emitter().clone();
         let _ = zbus::block_on(emitter.status_notifier_item_unregistered(service));
+    }
+}
+
+/// Announce host availability so running SNI items (e.g. Qt QDBusTrayIcon) re-register.
+fn emit_host_registered(conn: &Connection) {
+    if let Ok(iface_ref) = conn
+        .object_server()
+        .interface::<_, WatcherIface>(WATCHER_PATH)
+    {
+        let emitter = iface_ref.signal_emitter().clone();
+        let _ = zbus::block_on(emitter.status_notifier_host_registered());
     }
 }
 
@@ -532,15 +515,14 @@ fn monitor_names(conn: &Connection, shared: Arc<Shared>) {
         let Ok((name, _old, new)) = msg.body().deserialize::<(String, String, String)>() else {
             continue;
         };
+        if !new.is_empty() {
+            shared.owner_changed(&name, &new);
+        }
         if shared.is_watcher.load(Ordering::SeqCst) {
             if new.is_empty() {
                 let removed = shared.owner_vanished(&name);
-                if removed > 0 {
-                    // One Unregistered per vanished path (SNI semantics).
-                    let strings = vec![name.clone(); removed];
-                    for _ in strings {
-                        emit_unregistered(conn, &name);
-                    }
+                for registered in &removed {
+                    emit_unregistered(conn, registered);
                 }
             }
         } else if name == WATCHER_NAME {
@@ -575,22 +557,26 @@ fn takeover(conn: &Connection, shared: &Arc<Shared>) {
 fn become_watcher(conn: &Connection, shared: &Arc<Shared>) -> bool {
     let iface = WatcherIface {
         shared: shared.clone(),
-        conn: conn.clone(),
     };
     if let Err(e) = conn.object_server().at(WATCHER_PATH, iface) {
         shared.log(format!("SNI_DISABLED reason=export {e}"));
         return false;
     }
     let flags = zbus::fdo::RequestNameFlags::DoNotQueue;
+    // Publish host_registered before claiming the well-known name so items reacting
+    // to NameOwnerChanged immediately observe IsStatusNotifierHostRegistered == true.
+    shared.host_registered.store(true, Ordering::SeqCst);
     match conn.request_name_with_flags(WATCHER_NAME, flags.into()) {
         Ok(zbus::fdo::RequestNameReply::PrimaryOwner)
         | Ok(zbus::fdo::RequestNameReply::AlreadyOwner) => {
             shared.is_watcher.store(true, Ordering::SeqCst);
-            // We are our own host.
-            shared.host_registered.store(true, Ordering::SeqCst);
+            emit_host_registered(conn);
             true
         }
-        _ => false,
+        _ => {
+            shared.host_registered.store(false, Ordering::SeqCst);
+            false
+        }
     }
 }
 
@@ -606,8 +592,9 @@ fn bind_host_to_watcher(conn: &Connection, shared: &Arc<Shared>) {
     if let Ok(items) = proxy.get_property::<Vec<String>>("RegisteredStatusNotifierItems") {
         for s in items {
             if let Ok((name, path)) = parse_service(&s) {
-                if shared.item_registered(name.clone(), path.clone()) {
-                    refresh_display(conn, shared.clone(), name, path);
+                let unique = sni_props::resolve_unique_owner(conn, &name);
+                if shared.item_registered(name.clone(), path.clone(), unique) {
+                    shared.queue.enqueue(name, path, RefreshMask::ALL);
                 }
             }
         }
@@ -656,9 +643,9 @@ fn spawn_watcher_signal_watcher(
                 continue;
             };
             if added {
-                if shared.item_registered(name.clone(), path.clone()) {
-                    refresh_display(&conn, shared.clone(), name, path);
-                }
+                let unique = sni_props::resolve_unique_owner(&conn, &name);
+                let _ = shared.item_registered(name.clone(), path.clone(), unique);
+                shared.queue.enqueue(name, path, RefreshMask::ALL);
             } else {
                 shared.item_removed(&name, &path);
             }
@@ -672,6 +659,7 @@ fn run(tx: Sender<String>, model: Arc<Mutex<SniModel>>, dirty: Arc<AtomicBool>, 
     let shared = Arc::new(Shared {
         tx,
         model,
+        queue: RefreshQueue::default(),
         dirty,
         host_registered: Arc::new(AtomicBool::new(false)),
         is_watcher: Arc::new(AtomicBool::new(false)),
@@ -684,6 +672,8 @@ fn run(tx: Sender<String>, model: Arc<Mutex<SniModel>>, dirty: Arc<AtomicBool>, 
             return;
         }
     };
+    sni_sync::spawn_refresh_worker(&conn, shared.clone());
+    sni_sync::spawn_signal_monitors(&conn, shared.clone());
     if become_watcher(&conn, &shared) {
         shared.log(format!("SNI_WATCHER_OK name={WATCHER_NAME} host=self"));
     } else {

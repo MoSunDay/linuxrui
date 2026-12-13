@@ -12,7 +12,7 @@ use zbus::object_server::SignalEmitter;
 use zbus::zvariant::OwnedValue;
 
 use crate::notify_model::{CloseOutcome, ModelEvent};
-use crate::notifyd::{Shared, NOTIFY_PATH};
+use crate::notifyd::{NotifyOrigin, Shared, NOTIFY_PATH};
 
 pub(crate) fn emit_closed(conn: &Connection, id: u32, reason: u32) -> zbus::Result<()> {
     let iface = conn
@@ -43,7 +43,7 @@ impl NotificationsIface {
         #[zbus(header)] hdr: Header<'_>,
         app_name: &str,
         replaces_id: u32,
-        _app_icon: &str,
+        app_icon: &str,
         summary: &str,
         body: &str,
         actions: Vec<String>,
@@ -54,7 +54,6 @@ impl NotificationsIface {
             .sender()
             .map(|s| s.to_string())
             .unwrap_or_else(|| ":anonymous".to_string());
-        let _ = app_name;
         let mut pairs = Vec::new();
         for pair in actions.chunks(2) {
             if pair.len() == 2 {
@@ -66,6 +65,17 @@ impl NotificationsIface {
             zbus::zvariant::Value::Str(s) => Some(s.as_str().to_string()),
             _ => None,
         });
+        {
+            let mut origins = self.shared.origins.lock().unwrap();
+            if origins.len() >= 32 {
+                origins.remove(0);
+            }
+            origins.push(NotifyOrigin {
+                app_name: app_name.to_string(),
+                app_icon: app_icon.to_string(),
+                desktop_entry: desktop_entry.clone(),
+            });
+        }
         let ((id, events, verdicts), aged_out) = self.shared.with_model(|m| {
             m.notify(
                 &sender,
