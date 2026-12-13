@@ -253,8 +253,39 @@ mod tests {
         let hub = ui_state::shared();
         let mut icons = IconCache::new("hicolor");
         let ui = build_ui(&rows, &hub, &AppearanceConfig::default(), &mut icons).unwrap();
+        ui.set_apps_suffix(" 项".into());
+        let twenty_four: Vec<AppRow> = (0..24)
+            .map(|i| row(&format!("app-{i}"), &format!("Application {i}")))
+            .collect();
+        let all_idx: Vec<usize> = (0..twenty_four.len()).collect();
+        apply_query(&ui, &twenty_four, &all_idx, &mut icons);
         window.set_size(slint::WindowSize::Physical(slint::PhysicalSize::new(580, 490)));
         ui.show().unwrap();
+        let mut frame = vec![crate::pixels::ArgbPixel::TRANSPARENT; 580 * 490];
+        let drew = window.draw_if_needed(|renderer| {
+            renderer.render(&mut frame, 580);
+        });
+        assert!(drew, "launcher must render initial frame");
+        // Search bar sits at y = 14..62 (height 48px inside 14px card padding).
+        // Sample inside the right-hand count badge (x = 540, safely inside the
+        // pill regardless of locale/font width) and verify vertical centering.
+        let bg_sample = frame[18 * 580 + 400].0;
+        let badge_ys: Vec<usize> = (16..60)
+            .filter(|&y| frame[y * 580 + 540].0 != bg_sample)
+            .collect();
+        assert!(
+            !badge_ys.is_empty(),
+            "match count badge pixels expected at right side of search bar"
+        );
+        let top_gap = badge_ys[0] - 14;
+        let bottom_gap = 61 - *badge_ys.last().unwrap();
+        assert!(
+            top_gap >= 8 && top_gap.abs_diff(bottom_gap) <= 2,
+            "match count badge must be vertically centered (top_gap={top_gap}, bottom_gap={bottom_gap})"
+        );
+
+        let orig_idx: Vec<usize> = (0..rows.len()).collect();
+        apply_query(&ui, &rows, &orig_idx, &mut icons);
         window.dispatch_event(slint::platform::WindowEvent::WindowActiveChanged(true));
         ui.invoke_focus_search();
         for ch in "ter".chars() {

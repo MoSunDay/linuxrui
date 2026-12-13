@@ -31,20 +31,22 @@ use smithay_client_toolkit::shm::raw::RawPool;
 use smithay_client_toolkit::shm::{Shm, ShmHandler};
 use smithay_client_toolkit::{
     delegate_compositor, delegate_keyboard, delegate_layer, delegate_output, delegate_pointer,
-    delegate_registry, delegate_seat, delegate_shm, delegate_xdg_shell, delegate_xdg_window,
-    registry_handlers,
+    delegate_registry, delegate_seat, delegate_shm, delegate_touch, delegate_xdg_shell,
+    delegate_xdg_window, registry_handlers,
 };
 use wayland_client::globals::GlobalList;
 use wayland_client::protocol::{
-    wl_buffer, wl_keyboard, wl_output, wl_pointer, wl_seat, wl_surface,
+    wl_buffer, wl_keyboard, wl_output, wl_pointer, wl_seat, wl_surface, wl_touch,
 };
 use wayland_client::{Connection, Dispatch, QueueHandle};
 use wayland_protocols::wp::text_input::zv3::client::{
     zwp_text_input_manager_v3::ZwpTextInputManagerV3,
     zwp_text_input_v3::{self, ZwpTextInputV3},
 };
+use wayland_protocols::wp::viewporter::client::wp_viewporter::WpViewporter;
 
 use crate::activation::ActivationState;
+use crate::backdrop::{self, BackdropSurface};
 use crate::keys::KeyAction;
 use crate::mode::SurfaceMode;
 use crate::platform::PopupWindow;
@@ -107,6 +109,12 @@ pub struct App {
     pub quit: Option<i32>,
     pub keyboard: Option<wl_keyboard::WlKeyboard>,
     pub pointer: Option<wl_pointer::WlPointer>,
+    pub touch: Option<wl_touch::WlTouch>,
+    /// Last active touch point on the popup surface `(id, logical_x, logical_y)`.
+    pub active_touch: Option<(i32, f32, f32)>,
+    /// Optional `wp_viewporter` + transparent click-catcher backdrop behind Overlay mode.
+    pub viewporter: Option<WpViewporter>,
+    pub backdrop: Option<BackdropSurface>,
     /// Pointer events waiting for Slint dispatch.
     pub pointer_events: Vec<slint::platform::WindowEvent>,
     /// Printable UTF-8 strings typed via wl_keyboard or committed via zwp_text_input_v3.
@@ -189,11 +197,26 @@ impl App {
         let shm_state = Shm::bind(globals, qh).map_err(|e| format!("no wl_shm: {e}"))?;
 
         let created = compositor.create_surface(qh);
-        let shell = match mode {
+        let viewporter = backdrop::bind_viewporter(globals, qh);
+        let (shell, backdrop) = match mode {
             SurfaceMode::Overlay => {
-                Self::create_layer_surface(globals, qh, &created, width, height)?
+                let layer_shell = LayerShell::bind(globals, qh)
+                    .map_err(|e| format!("no zwlr_layer_shell_v1: {e}"))?;
+                let shell = Self::create_layer_surface(&layer_shell, qh, &created, width, height);
+                let backdrop = backdrop::create_backdrop(
+                    &compositor,
+                    &layer_shell,
+                    &shm_state,
+                    viewporter.as_ref(),
+                    qh,
+                )
+                .ok();
+                (shell, backdrop)
             }
-            SurfaceMode::Window => Self::create_toplevel(globals, qh, &created, width, height)?,
+            SurfaceMode::Window => (
+                Self::create_toplevel(globals, qh, &created, width, height)?,
+                None,
+            ),
         };
         let surface = match &shell {
             ShellSurface::Layer(layer) => layer.wl_surface().clone(),
@@ -231,6 +254,10 @@ impl App {
             quit: None,
             keyboard: None,
             pointer: None,
+            touch: None,
+            active_touch: None,
+            viewporter,
+            backdrop,
             pointer_events: Vec::new(),
             text_queue: Vec::new(),
             keyboard_focus: false,
@@ -314,14 +341,12 @@ impl App {
     /// no reserved zone. The output stays compositor-chosen (sway maps it
     /// on the seat-focused output; ADR 0005 records the multi-output rule).
     fn create_layer_surface(
-        globals: &GlobalList,
+        layer_shell: &LayerShell,
         qh: &QueueHandle<Self>,
         surface: &wl_surface::WlSurface,
         width: u32,
         height: u32,
-    ) -> Result<ShellSurface, String> {
-        let layer_shell =
-            LayerShell::bind(globals, qh).map_err(|e| format!("no zwlr_layer_shell_v1: {e}"))?;
+    ) -> ShellSurface {
         let layer = layer_shell.create_layer_surface(
             qh,
             surface.clone(),
@@ -335,7 +360,7 @@ impl App {
         layer.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
         layer.set_size(width, height);
         surface.commit();
-        Ok(ShellSurface::Layer(layer))
+        ShellSurface::Layer(layer)
     }
 
     /// The --mode window surface: an xdg-shell toplevel without
@@ -360,19 +385,31 @@ impl App {
 }
 
 impl LayerShellHandler for App {
-    fn closed(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, _layer: &LayerSurface) {
+    fn closed(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, layer: &LayerSurface) {
+        if backdrop::is_backdrop_layer(self.backdrop.as_ref(), layer) {
+            backdrop::destroy_backdrop(&mut self.backdrop);
+            return;
+        }
         self.closed = true;
         self.request_quit(0);
     }
 
     fn configure(
         &mut self,
-        _conn: &Connection,
+        conn: &Connection,
         _qh: &QueueHandle<Self>,
-        _layer: &LayerSurface,
+        layer: &LayerSurface,
         configure: LayerSurfaceConfigure,
         _serial: u32,
     ) {
+        if backdrop::is_backdrop_layer(self.backdrop.as_ref(), layer) {
+            if let Some(b) = self.backdrop.as_mut() {
+                if backdrop::configure_backdrop(b, configure.new_size.0, configure.new_size.1) {
+                    let _ = conn.flush();
+                }
+            }
+            return;
+        }
         let (w, h) = configure.new_size;
         // The popup always requests an explicit size; a zero axis means
         // "you choose", so keep the previous value.
@@ -405,9 +442,12 @@ impl CompositorHandler for App {
         &mut self,
         _conn: &Connection,
         _qh: &QueueHandle<Self>,
-        _surface: &wl_surface::WlSurface,
+        surface: &wl_surface::WlSurface,
         new_factor: i32,
     ) {
+        if *surface != self.surface {
+            return;
+        }
         let factor = (new_factor.max(1) as u32).min(4);
         if factor != self.scale {
             for slot in self.slots.drain(..) {
@@ -537,6 +577,7 @@ delegate_layer!(App);
 delegate_seat!(App);
 delegate_keyboard!(App);
 delegate_pointer!(App);
+delegate_touch!(App);
 delegate_xdg_shell!(App);
 delegate_xdg_window!(App);
 glass_ui::delegate_blur!(App);

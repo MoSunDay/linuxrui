@@ -14,6 +14,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 mod activation;
+mod backdrop;
 mod dbus_activation;
 mod dbus_name;
 mod ime;

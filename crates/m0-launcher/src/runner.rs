@@ -205,6 +205,7 @@ pub fn run(options: RunOptions) -> Result<i32, String> {
     // Unmap the overlay surface immediately so keyboard focus returns to the
     // newly launched app (e.g. Firefox) in <1ms without any visual freeze.
     glass_ui::blur::BlurManager::clear(&mut app.surface_blur);
+    crate::backdrop::destroy_backdrop(&mut app.backdrop);
     app.surface.attach(None, 0, 0);
     app.surface.commit();
     let _ = app.conn.flush();

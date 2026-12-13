@@ -4,10 +4,12 @@ use slint::platform::{PointerEventButton, WindowEvent};
 use slint::LogicalPosition;
 use smithay_client_toolkit::seat::keyboard::{KeyboardHandler, Keysym};
 use smithay_client_toolkit::seat::pointer::{PointerEvent, PointerEventKind, PointerHandler};
+use smithay_client_toolkit::seat::touch::TouchHandler;
 use smithay_client_toolkit::seat::{Capability, SeatHandler, SeatState};
-use wayland_client::protocol::{wl_keyboard, wl_pointer, wl_seat, wl_surface};
+use wayland_client::protocol::{wl_keyboard, wl_pointer, wl_seat, wl_surface, wl_touch};
 use wayland_client::{Connection, QueueHandle};
 
+use crate::backdrop::{self, PointerRouting};
 use crate::wayland::App;
 
 const BTN_LEFT: u32 = 272;
@@ -45,10 +47,21 @@ impl SeatHandler for App {
                 Ok(pointer) => {
                     self.pointer = Some(pointer);
                     if self.seat.is_none() {
-                        self.seat = Some(seat);
+                        self.seat = Some(seat.clone());
                     }
                 }
                 Err(err) => eprintln!("m0-launcher: seat has no usable pointer ({err})"),
+            }
+        }
+        if capability == Capability::Touch && self.touch.is_none() {
+            match self.seat_state.get_touch(qh, &seat) {
+                Ok(touch) => {
+                    self.touch = Some(touch);
+                    if self.seat.is_none() {
+                        self.seat = Some(seat);
+                    }
+                }
+                Err(err) => eprintln!("m0-launcher: seat has no usable touch ({err})"),
             }
         }
     }
@@ -67,6 +80,12 @@ impl SeatHandler for App {
         if capability == Capability::Pointer {
             if let Some(pointer) = self.pointer.take() {
                 pointer.release();
+            }
+        }
+        if capability == Capability::Touch {
+            self.active_touch = None;
+            if let Some(touch) = self.touch.take() {
+                touch.release();
             }
         }
     }
@@ -172,6 +191,20 @@ impl PointerHandler for App {
         events: &[PointerEvent],
     ) {
         for event in events {
+            let is_press = matches!(event.kind, PointerEventKind::Press { .. });
+            match backdrop::route_pointer_event(
+                event.surface == self.surface,
+                backdrop::is_backdrop_surface(self.backdrop.as_ref(), &event.surface),
+                is_press,
+            ) {
+                PointerRouting::DismissOutside => {
+                    self.session.ime.commit_preedit();
+                    self.request_quit(0);
+                    return;
+                }
+                PointerRouting::Ignore => continue,
+                PointerRouting::Popup => {}
+            }
             let pos = LogicalPosition::new(event.position.0 as f32, event.position.1 as f32);
             match event.kind {
                 PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
@@ -228,5 +261,107 @@ fn map_button(button: u32) -> PointerEventButton {
         BTN_RIGHT => PointerEventButton::Right,
         BTN_MIDDLE => PointerEventButton::Middle,
         _ => PointerEventButton::Other,
+    }
+}
+
+impl TouchHandler for App {
+    fn down(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _touch: &wl_touch::WlTouch,
+        serial: u32,
+        _time: u32,
+        surface: wl_surface::WlSurface,
+        id: i32,
+        position: (f64, f64),
+    ) {
+        match backdrop::route_pointer_event(
+            surface == self.surface,
+            backdrop::is_backdrop_surface(self.backdrop.as_ref(), &surface),
+            true,
+        ) {
+            PointerRouting::DismissOutside => {
+                self.session.ime.commit_preedit();
+                self.request_quit(0);
+            }
+            PointerRouting::Popup => {
+                self.last_input_serial = Some(serial);
+                let (x, y) = (position.0 as f32, position.1 as f32);
+                self.active_touch = Some((id, x, y));
+                let pos = LogicalPosition::new(x, y);
+                self.pointer_events.push(WindowEvent::PointerPressed {
+                    position: pos,
+                    button: PointerEventButton::Left,
+                });
+            }
+            PointerRouting::Ignore => {}
+        }
+    }
+
+    fn up(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _touch: &wl_touch::WlTouch,
+        _serial: u32,
+        _time: u32,
+        id: i32,
+    ) {
+        if let Some((active_id, x, y)) = self.active_touch {
+            if active_id == id {
+                self.active_touch = None;
+                self.pointer_events.push(WindowEvent::PointerReleased {
+                    position: LogicalPosition::new(x, y),
+                    button: PointerEventButton::Left,
+                });
+            }
+        }
+    }
+
+    fn motion(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _touch: &wl_touch::WlTouch,
+        _time: u32,
+        id: i32,
+        position: (f64, f64),
+    ) {
+        if let Some((active_id, _, _)) = self.active_touch {
+            if active_id == id {
+                let (x, y) = (position.0 as f32, position.1 as f32);
+                self.active_touch = Some((id, x, y));
+                self.pointer_events.push(WindowEvent::PointerMoved {
+                    position: LogicalPosition::new(x, y),
+                });
+            }
+        }
+    }
+
+    fn shape(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _touch: &wl_touch::WlTouch,
+        _id: i32,
+        _major: f64,
+        _minor: f64,
+    ) {
+    }
+
+    fn orientation(
+        &mut self,
+        _conn: &Connection,
+        _qh: &QueueHandle<Self>,
+        _touch: &wl_touch::WlTouch,
+        _id: i32,
+        _orientation: f64,
+    ) {
+    }
+
+    fn cancel(&mut self, _conn: &Connection, _qh: &QueueHandle<Self>, _touch: &wl_touch::WlTouch) {
+        self.active_touch = None;
+        self.pointer_events.push(WindowEvent::PointerExited);
     }
 }

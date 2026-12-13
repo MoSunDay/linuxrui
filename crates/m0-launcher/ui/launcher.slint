@@ -215,35 +215,45 @@ export component LauncherPopup inherits Window {
                     }
 
                     // Live IME preedit pill while composing Chinese/CJK
-                    if root.ime-preedit != "": Rectangle {
-                        height: Math.max(26px, root.font-small + 10px);
-                        border-radius: 6px;
-                        background: #7c3aedcc;
-                        HorizontalLayout {
-                            padding-left: 8px;
-                            padding-right: 8px;
-                            Text {
-                                text: root.ime-preedit;
-                                color: #ffffff;
-                                font-size: root.font-small;
-                                vertical-alignment: center;
+                    if root.ime-preedit != "": VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 0;
+                        Rectangle {
+                            height: Math.max(26px, root.font-small + 10px);
+                            border-radius: 6px;
+                            background: #7c3aedcc;
+                            HorizontalLayout {
+                                padding-left: 8px;
+                                padding-right: 8px;
+                                Text {
+                                    text: root.ime-preedit;
+                                    color: #ffffff;
+                                    font-size: root.font-small;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
                             }
                         }
                     }
 
                     // Match count badge
-                    Rectangle {
-                        height: Math.max(26px, root.font-small + 10px);
-                        border-radius: 6px;
-                        background: root.pill-bg;
-                        HorizontalLayout {
-                            padding-left: 8px;
-                            padding-right: 8px;
-                            Text {
-                                text: root.items.length + root.apps-suffix;
-                                color: root.text-muted;
-                                font-size: root.font-small;
-                                vertical-alignment: center;
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 0;
+                        Rectangle {
+                            height: Math.max(26px, root.font-small + 10px);
+                            border-radius: 6px;
+                            background: root.pill-bg;
+                            HorizontalLayout {
+                                padding-left: 8px;
+                                padding-right: 8px;
+                                Text {
+                                    text: root.items.length + root.apps-suffix;
+                                    color: root.text-muted;
+                                    font-size: root.font-small;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
                             }
                         }
                     }
