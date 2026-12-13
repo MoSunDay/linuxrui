@@ -341,8 +341,16 @@ fn diag_rows_for(
 fn do_save(save_path: &Option<PathBuf>, base: &Config, edits: &Edits) {
     match save_path {
         Some(path) => {
-            let cfg = apply::edits_to_config(base, edits);
-            let _ = apply::save_config(path, &cfg);
+            let disk = path.is_file().then(|| config_core::io::load(path));
+            match apply::resolve_save_base(base, disk) {
+                Ok(latest_base) => {
+                    let cfg = apply::edits_to_config(&latest_base, edits);
+                    let _ = apply::save_config(path, &cfg);
+                }
+                Err(e) => {
+                    eprintln!("m0-settings: {}", apply::save_token(path, &Err(e)));
+                }
+            }
         }
         None => eprintln!("m0-settings: SETTINGS_SAVE_ERR kind=no-path"),
     }

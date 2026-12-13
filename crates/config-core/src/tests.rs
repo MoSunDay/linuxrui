@@ -65,6 +65,7 @@ fn valid_document_parses_with_defaults() {
     assert_eq!(cfg.panel.position, PanelPosition::Top);
     assert_eq!(cfg.panel.height_px, 42);
     assert!(!cfg.launcher.remember_search_history);
+    assert!(!cfg.notification.dnd);
     assert!(cfg.notification.privacy.show_body);
     // T5.2: [clock] seeds from the migration (24h, system local time).
     assert_eq!(cfg.clock, ClockConfig::default());
@@ -409,4 +410,21 @@ fn watcher_rejects_missing_dir_watches_missing_file_and_fires_on_saves() {
     save(&path, &cfg).expect("save 3");
     assert!(w.poll_change(t1), "post-window burst fires");
     assert!(!w.poll_change(t1), "drained again");
+}
+
+#[test]
+fn notification_dnd_round_trips_and_defaults_false_for_legacy_v3() {
+    let legacy = parse("schema_version = 3\n[notification.privacy]\nshow_body = false\n")
+        .expect("legacy v3 without dnd parses");
+    assert!(!legacy.notification.dnd);
+    assert!(!legacy.notification.privacy.show_body);
+
+    let dir = temp_dir("dnd-roundtrip");
+    let path = dir.join("config.toml");
+    let mut cfg = sample();
+    cfg.notification.dnd = true;
+    save(&path, &cfg).expect("save dnd=true");
+    let loaded = load(&path).expect("reload dnd=true");
+    assert!(loaded.notification.dnd);
+    assert_eq!(loaded, cfg);
 }

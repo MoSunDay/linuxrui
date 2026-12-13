@@ -185,6 +185,13 @@ fn install_sources(
                     let prev_cjk = state.runtime.font_cjk_family.clone();
                     let prev_icon_theme = state.runtime.icon_theme.clone();
                     crate::reload::poll_and_apply(watch, &mut state.runtime, &mut state.panel);
+                    if state.notifyd.set_dnd(state.runtime.dnd) {
+                        state.notify_badge_key = (state.notifyd.unread(), state.runtime.dnd);
+                        state.panel.dirty = true;
+                        if matches!(state.popover, Some(PopoverKind::NotifyCenter)) {
+                            state.popover_dirty = true;
+                        }
+                    }
                     if state.panel.dirty {
                         if state.runtime.font_family != prev_family
                             || state.runtime.font_cjk_family != prev_cjk

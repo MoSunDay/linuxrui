@@ -159,6 +159,14 @@ pub struct NotifyModel {
 }
 
 impl NotifyModel {
+    /// Construct an empty notification store seeded with a persisted DND state.
+    pub fn with_dnd(dnd: bool) -> Self {
+        Self {
+            dnd,
+            ..Self::default()
+        }
+    }
+
     /// Store one notification (already-bounded copies in, verdicts out).
     /// Returns the reply id, closed events (evictions) and verdicts.
     #[allow(clippy::too_many_arguments)]
@@ -382,6 +390,15 @@ impl NotifyModel {
 
     pub fn dnd(&self) -> bool {
         self.dnd
+    }
+
+    /// Set Do-Not-Disturb explicitly; returns true when the state changed.
+    pub fn set_dnd(&mut self, dnd: bool) -> bool {
+        if self.dnd == dnd {
+            return false;
+        }
+        self.dnd = dnd;
+        true
     }
 
     pub fn toggle_dnd(&mut self) -> bool {

@@ -263,6 +263,18 @@ fn dnd_suppresses_toast_view_while_keeping_history_and_unread() {
     assert_eq!(m.unread(), 0);
 }
 
+#[test]
+fn with_dnd_and_set_dnd_reflect_persisted_state() {
+    let mut m = NotifyModel::with_dnd(true);
+    assert!(m.dnd());
+    assert!(!m.set_dnd(true), "no-op returns false");
+    let _ = m.notify(":1.1", 0, "Boot", "Quiet", &[], None, -1);
+    assert!(m.view().is_none());
+    assert!(m.set_dnd(false), "state change returns true");
+    assert!(!m.dnd());
+    assert_eq!(m.view().unwrap().summary, "Boot");
+}
+
 mod render_notify {
     use crate::notify_model::NotifyView;
 

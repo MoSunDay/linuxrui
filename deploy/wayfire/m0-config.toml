@@ -27,5 +27,8 @@ modules = ["launcher", "tasklist", "tray", "status", "clock", "power"]
 [launcher]
 remember_search_history = false
 
+[notification]
+dnd = false
+
 [notification.privacy]
 show_body = true

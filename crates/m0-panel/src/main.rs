@@ -203,6 +203,7 @@ fn run() -> Result<(), String> {
     // inotify (ADR 0011) — the panel must always draw, never crash on a
     // bad file and never log raw file content.
     let (cfg, cfg_from_file) = reload::load_config();
+    let initial_dnd = cfg.notification.dnd;
     let (runtime, startup_tokens) = reload::PanelRuntime::new(cfg, cfg_from_file, PANEL_HEIGHT);
     for token in startup_tokens {
         eprintln!("m0-panel: {token}");
@@ -225,7 +226,7 @@ fn run() -> Result<(), String> {
     let sni = sni::spawn(wake.clone());
     let menu_handle = dbusmenu::spawn(wake.clone());
     let sys_worker = popover_worker::spawn(wake.clone());
-    let notifyd = notifyd::spawn(wake);
+    let notifyd = notifyd::spawn(wake, initial_dnd);
 
     let (fonts, _font_paths) =
         glass_ui::fonts::load_fonts_for_pair(&runtime.font_family, &runtime.font_cjk_family);
@@ -259,7 +260,7 @@ fn run() -> Result<(), String> {
         sys_detail: glass_ui::sysinfo_extra::SysLoadDetail::default(),
         audio_sinks: Vec::new(),
         net_detail: glass_ui::sysinfo_extra::NetDetail::default(),
-        notify_badge_key: (0, false),
+        notify_badge_key: (0, initial_dnd),
         bar_hover_x: None,
         bar_zones: Vec::new(),
         fonts,
@@ -305,7 +306,11 @@ fn run() -> Result<(), String> {
 fn run_notify_only() -> Result<(), String> {
     eprintln!("m0-panel: PANEL_MODE mode=notify-only reason=no-compositor");
     let (wake, wake_rx) = wake::pair().map_err(|e| format!("wake socket: {e}"))?;
-    let notifyd = notifyd::spawn(wake);
+    let initial_dnd = config_core::io::default_path()
+        .and_then(|p| config_core::io::load(&p).ok())
+        .map(|c| c.notification.dnd)
+        .unwrap_or(false);
+    let notifyd = notifyd::spawn(wake, initial_dnd);
     let mut phase = lifecycle::Phase::Serving;
     // Seeded busy so the first idle observation emits WorkDrained: a
     // notify-only start that never owns the name (or never serves a

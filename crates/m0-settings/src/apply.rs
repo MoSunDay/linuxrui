@@ -13,6 +13,22 @@ use config_core::{Config, ConfigError};
 
 use crate::model::Edits;
 
+/// Resolve the base config to overlay settings edits onto: when `disk`
+/// parsed cleanly, use that fresh document so concurrent external changes
+/// (such as `m0-panel` persisting `notification.dnd`) survive a settings save.
+/// A `FutureVersion` on disk is returned as `Err` so the caller refuses to
+/// clobber a newer schema.
+pub fn resolve_save_base(
+    startup_base: &Config,
+    disk: Option<Result<Config, ConfigError>>,
+) -> Result<Config, ConfigError> {
+    match disk {
+        Some(Ok(fresh)) => Ok(fresh),
+        Some(Err(e @ ConfigError::FutureVersion { .. })) => Err(e),
+        Some(Err(_)) | None => Ok(startup_base.clone()),
+    }
+}
+
 /// Overlay the UI edits onto the loaded base config. Pure: the base is
 /// cloned, the five editable fields replaced, the result returned (the
 /// caller decides whether to save it). The version is stamped to
@@ -117,6 +133,7 @@ mod tests {
         };
         base.panel.modules = vec!["clock".to_string(), "tray".to_string()];
         base.launcher.remember_search_history = false;
+        base.notification.dnd = true;
         base.notification.privacy.show_body = false;
         let cfg = edits_to_config(&base, &edits());
         assert_eq!(cfg.schema_version, base.schema_version);
@@ -131,7 +148,29 @@ mod tests {
         // Untouched sections survive.
         assert_eq!(cfg.panel.modules, base.panel.modules);
         assert!(!cfg.launcher.remember_search_history);
+        assert!(cfg.notification.dnd);
         assert!(!cfg.notification.privacy.show_body);
+    }
+
+    #[test]
+    fn resolve_save_base_keeps_concurrent_dnd_toggle_and_blocks_future_schema() {
+        let startup = Config {
+            schema_version: config_core::CURRENT_SCHEMA_VERSION,
+            ..Config::default()
+        };
+        let mut on_disk = startup.clone();
+        on_disk.notification.dnd = true;
+        let chosen = resolve_save_base(&startup, Some(Ok(on_disk))).expect("fresh disk base wins");
+        assert!(chosen.notification.dnd);
+
+        let future = ConfigError::FutureVersion {
+            found: config_core::CURRENT_SCHEMA_VERSION + 1,
+            supported: config_core::CURRENT_SCHEMA_VERSION,
+        };
+        assert_eq!(
+            resolve_save_base(&startup, Some(Err(future.clone()))),
+            Err(future)
+        );
     }
 
     #[test]

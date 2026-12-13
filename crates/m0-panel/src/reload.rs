@@ -9,11 +9,11 @@
 //! rewritten and nothing here can crash the bar.
 
 use std::os::unix::io::{AsFd, BorrowedFd};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use config_core::watch::Watcher;
-use config_core::{Config, PanelPosition, ThemePreference};
+use config_core::{Config, ConfigError, PanelPosition, ThemePreference, CURRENT_SCHEMA_VERSION};
 use smithay_client_toolkit::shell::wlr_layer::Anchor;
 
 use crate::state::PanelState;
@@ -39,6 +39,8 @@ pub struct PanelRuntime {
     pub popup_above: bool,
     /// `animation.enable_animations` (drives the REDUCED_MOTION tokens).
     pub animations: bool,
+    /// Persisted Do-Not-Disturb preference (`notification.dnd`).
+    pub dnd: bool,
 }
 
 /// Resolve the startup config (T5.1): `$M0_CONFIG`, else the XDG
@@ -133,6 +135,7 @@ impl PanelRuntime {
                 anchor: panel_anchor(cfg.panel.position),
                 popup_above: matches!(cfg.panel.position, PanelPosition::Bottom),
                 animations,
+                dnd: cfg.notification.dnd,
             },
             tokens,
         )
@@ -179,7 +182,48 @@ pub fn apply_reload(current: &mut PanelRuntime, new: Config) -> Vec<String> {
     current.anchor = panel_anchor(new.panel.position);
     current.popup_above = matches!(new.panel.position, PanelPosition::Bottom);
     current.animations = animations;
+    current.dnd = new.notification.dnd;
     tokens
+}
+
+/// Pure helper: overlay a Do-Not-Disturb preference onto a base config,
+/// stamping `schema_version` to [`CURRENT_SCHEMA_VERSION`].
+pub fn apply_dnd_to_config(base: &Config, dnd: bool) -> Config {
+    let mut next = base.clone();
+    next.schema_version = CURRENT_SCHEMA_VERSION;
+    next.notification.dnd = dnd;
+    next
+}
+
+/// Atomically persist `notification.dnd` to `path`, preserving all other
+/// sections on disk. Refuses to clobber corrupt or future-schema files.
+pub fn persist_dnd_at(path: &Path, dnd: bool) -> Result<(), ConfigError> {
+    let base = if path.is_file() {
+        config_core::io::load(path)?
+    } else {
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            std::fs::create_dir_all(parent).map_err(|e| ConfigError::Io {
+                path: parent.display().to_string(),
+                source: e.to_string(),
+            })?;
+        }
+        Config::default()
+    };
+    let next = apply_dnd_to_config(&base, dnd);
+    config_core::io::save(path, &next)
+}
+
+/// Persist Do-Not-Disturb to the resolved default config path, logging one
+/// stable token without ever quoting raw file content.
+pub fn persist_dnd(dnd: bool) {
+    let Some(path) = config_core::io::default_path() else {
+        eprintln!("m0-panel: DND_SAVE_ERR kind=no-path");
+        return;
+    };
+    match persist_dnd_at(&path, dnd) {
+        Ok(()) => eprintln!("m0-panel: DND_SAVED dnd={}", if dnd { 1 } else { 0 }),
+        Err(e) => eprintln!("m0-panel: DND_SAVE_ERR kind={}", e.fallback_kind()),
+    }
 }
 
 /// Live geometry: layer requests now; the compositor's configure (the

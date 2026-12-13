@@ -97,3 +97,56 @@ fn theme_names_are_stable_tokens() {
     assert_eq!(theme_name(ThemePreference::Dark), "dark");
     assert_eq!(theme_name(ThemePreference::Auto), "auto");
 }
+
+#[test]
+fn persist_dnd_round_trips_and_preserves_other_sections() {
+    let dir = std::env::temp_dir().join(format!("m0-panel-dnd-test-{}-1", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let path = dir.join("config.toml");
+
+    // First write creates the parent dir + config file with dnd = true.
+    persist_dnd_at(&path, true).expect("create config with dnd=true");
+    let loaded = config_core::io::load(&path).expect("reload created config");
+    assert!(loaded.notification.dnd);
+    assert_eq!(loaded.schema_version, CURRENT_SCHEMA_VERSION);
+
+    // Custom fields on disk survive a subsequent DND toggle.
+    let mut custom = loaded;
+    custom.appearance.theme = ThemePreference::Light;
+    custom.clock.hour12 = true;
+    custom.notification.privacy.show_body = false;
+    config_core::io::save(&path, &custom).expect("save custom config");
+
+    persist_dnd_at(&path, false).expect("toggle dnd=false");
+    let after = config_core::io::load(&path).expect("reload after toggle");
+    assert!(!after.notification.dnd);
+    assert_eq!(after.appearance.theme, ThemePreference::Light);
+    assert!(after.clock.hour12);
+    assert!(!after.notification.privacy.show_body);
+
+    // Runtime tracks notification.dnd on both startup and live reload.
+    let (mut rt, _) = PanelRuntime::new(after, true, 42);
+    assert!(!rt.dnd);
+    let mut reloaded = custom;
+    reloaded.notification.dnd = true;
+    let _ = apply_reload(&mut rt, reloaded);
+    assert!(rt.dnd);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn persist_dnd_refuses_future_or_corrupt_config_without_clobbering() {
+    let dir = std::env::temp_dir().join(format!("m0-panel-dnd-test-{}-2", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("create temp dir");
+    let path = dir.join("config.toml");
+    let raw = "schema_version = 99\n";
+    std::fs::write(&path, raw).expect("write future config");
+
+    let err = persist_dnd_at(&path, true).expect_err("must refuse future schema");
+    assert_eq!(err.fallback_kind(), "future");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), raw);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

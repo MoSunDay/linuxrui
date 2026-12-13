@@ -440,12 +440,7 @@ fn handle_bar_sample(
                     state.menu.close();
                     close_power_menu(state);
                     if button == BTN_RIGHT {
-                        state.notifyd.toggle_dnd();
-                        state.notify_badge_key = (state.notifyd.unread(), state.notifyd.dnd());
-                        state.panel.dirty = true;
-                        if matches!(state.popover, Some(PopoverKind::NotifyCenter)) {
-                            state.popover_dirty = true;
-                        }
+                        popover_actions::toggle_dnd_and_persist(state);
                     } else if matches!(state.popover, Some(PopoverKind::NotifyCenter)) {
                         close_popover(state);
                     } else {

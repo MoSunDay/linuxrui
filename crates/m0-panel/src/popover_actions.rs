@@ -10,6 +10,19 @@ use crate::popovers::{self, PopoverAction, PopoverKind};
 use crate::power_menu;
 use crate::state::SampleKind;
 
+/// Toggle Do-Not-Disturb in memory, persist it atomically to `config.toml`,
+/// and schedule repaints for both the top bar bell and Notification Center.
+pub(crate) fn toggle_dnd_and_persist(state: &mut PanelLoop) {
+    let dnd = state.notifyd.toggle_dnd();
+    state.runtime.dnd = dnd;
+    crate::reload::persist_dnd(dnd);
+    state.notify_badge_key = (state.notifyd.unread(), dnd);
+    state.panel.dirty = true;
+    if matches!(state.popover, Some(PopoverKind::NotifyCenter)) {
+        state.popover_dirty = true;
+    }
+}
+
 pub(crate) fn handle_popover_sample(
     state: &mut PanelLoop,
     kind: SampleKind,
@@ -121,10 +134,7 @@ fn execute_popover_action(
             state.popover_dirty = true;
         }
         PopoverAction::ToggleDnd => {
-            state.notifyd.toggle_dnd();
-            state.notify_badge_key = (state.notifyd.unread(), state.notifyd.dnd());
-            state.popover_dirty = true;
-            state.panel.dirty = true;
+            toggle_dnd_and_persist(state);
         }
         PopoverAction::ClearHistory => {
             state.notifyd.clear_history();

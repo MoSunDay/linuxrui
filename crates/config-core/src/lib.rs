@@ -245,6 +245,9 @@ pub struct LauncherConfig {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct NotificationConfig {
+    /// Do-Not-Disturb: when true, toast popups are suppressed while incoming
+    /// notifications continue to accumulate in Notification Center history.
+    pub dnd: bool,
     /// Privacy: when false notification bodies are never stored or relayed to
     /// the popup; only the summary is displayed.
     pub privacy: NotificationPrivacy,

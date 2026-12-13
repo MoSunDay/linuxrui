@@ -189,6 +189,14 @@ impl NotifydHandle {
         self.shared.model.lock().unwrap().dnd()
     }
 
+    pub fn set_dnd(&self, dnd: bool) -> bool {
+        let changed = self.shared.model.lock().unwrap().set_dnd(dnd);
+        if changed {
+            self.shared.publish();
+        }
+        changed
+    }
+
     pub fn toggle_dnd(&self) -> bool {
         let now = self.shared.model.lock().unwrap().toggle_dnd();
         self.shared.publish();
@@ -219,12 +227,12 @@ impl NotifydHandle {
 
 /// Start the notification worker. Never fails: every problem degrades
 /// to a NOTIFY_* log line (panel stays alive, plan §6.5).
-pub fn spawn(wake: Waker) -> NotifydHandle {
+pub fn spawn(wake: Waker, initial_dnd: bool) -> NotifydHandle {
     let (tx, rx) = channel();
     let (log_tx, log_rx) = channel();
     let shared = Arc::new(Shared {
         log: log_tx,
-        model: Mutex::new(NotifyModel::default()),
+        model: Mutex::new(NotifyModel::with_dnd(initial_dnd)),
         aged: Mutex::new(Instant::now()),
         view: Mutex::new(None),
         origins: Mutex::new(Vec::new()),
