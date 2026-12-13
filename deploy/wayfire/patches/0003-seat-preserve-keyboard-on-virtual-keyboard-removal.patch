@@ -1,0 +1,93 @@
+diff --git a/src/core/seat/keyboard.cpp b/src/core/seat/keyboard.cpp
+index 9ff1c8a..cbbe19b 100644
+--- a/src/core/seat/keyboard.cpp
++++ b/src/core/seat/keyboard.cpp
+@@ -106,7 +106,7 @@ void wf::keyboard_t::setup_listeners()
+         {
+             if (!wf::get_core_impl().im_relay->is_im_sent(handle))
+             {
+-                wlr_seat_set_keyboard(seat, kbd);
++                wf::get_core_impl().seat->priv->set_keyboard(this);
+             }
+ 
+             wlr_seat_keyboard_send_modifiers(seat, &kbd->modifiers);
+@@ -170,10 +170,8 @@ wf::keyboard_t::keyboard_t(wlr_input_device *dev) :
+     repeat_rate.set_callback([=] () { schedule_idle_reload();});
+     repeat_delay.set_callback([=] () { schedule_idle_reload();});
+ 
+-    setup_listeners();
+     reload_input_options();
+-    wlr_seat_set_keyboard(
+-        wf::get_core().get_current_seat(), wlr_keyboard_from_input_device(dev));
++    setup_listeners();
+ }
+ 
+ uint32_t wf::keyboard_t::get_modifiers()
+diff --git a/src/core/seat/seat.cpp b/src/core/seat/seat.cpp
+index f32f116..4b440c3 100644
+--- a/src/core/seat/seat.cpp
++++ b/src/core/seat/seat.cpp
+@@ -259,6 +259,20 @@ std::vector<uint32_t> wf::seat_t::get_pressed_keys()
+     return pressed_keys;
+ }
+ 
++static wf::keyboard_t *select_fallback_keyboard(
++    const std::vector<std::unique_ptr<wf::keyboard_t>>& keyboards)
++{
++    for (const auto& kbd : keyboards)
++    {
++        if (wlr_input_device_get_virtual_keyboard(kbd->device) == nullptr)
++        {
++            return kbd.get();
++        }
++    }
++
++    return keyboards.empty() ? nullptr : keyboards.front().get();
++}
++
+ /* ----------------------- wf::seat_t implementation ------------------------ */
+ wf::seat_t::seat_t(wl_display *display, std::string name) : seat(wlr_seat_create(display, name.c_str()))
+ {
+@@ -348,14 +362,18 @@ wf::seat_t::seat_t(wl_display *display, std::string name) : seat(wlr_seat_create
+         switch (ev->device->get_wlr_handle()->type)
+         {
+           case WLR_INPUT_DEVICE_KEYBOARD:
+-            this->priv->keyboards.emplace_back(std::make_unique<wf::keyboard_t>(
+-                ev->device->get_wlr_handle()));
+-            if (this->priv->current_keyboard == nullptr)
++          {
++            auto dev = ev->device->get_wlr_handle();
++            this->priv->keyboards.emplace_back(std::make_unique<wf::keyboard_t>(dev));
++            if ((this->priv->current_keyboard == nullptr) ||
++                (wlr_input_device_get_virtual_keyboard(this->priv->current_keyboard->device) &&
++                 !wlr_input_device_get_virtual_keyboard(dev)))
+             {
+                 priv->set_keyboard(priv->keyboards.back().get());
+             }
+ 
+             break;
++          }
+ 
+           case WLR_INPUT_DEVICE_TOUCH:
+           case WLR_INPUT_DEVICE_POINTER:
+@@ -389,12 +407,16 @@ wf::seat_t::seat_t(wl_display *display, std::string name) : seat(wlr_seat_create
+ 
+             priv->keyboards.erase(it, priv->keyboards.end());
+ 
+-            if (current_kbd_destroyed && priv->keyboards.size())
+-            {
+-                priv->set_keyboard(priv->keyboards.front().get());
+-            } else
++            if (priv->keyboards.empty())
+             {
+                 priv->set_keyboard(nullptr);
++            } else if (current_kbd_destroyed || !priv->current_keyboard)
++            {
++                priv->set_keyboard(select_fallback_keyboard(priv->keyboards));
++            } else if (wlr_seat_get_keyboard(priv->seat) !=
++                wlr_keyboard_from_input_device(priv->current_keyboard->device))
++            {
++                priv->set_keyboard(priv->current_keyboard);
+             }
+         }
+ 

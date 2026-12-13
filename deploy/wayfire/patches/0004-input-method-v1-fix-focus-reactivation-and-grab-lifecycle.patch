@@ -1,0 +1,347 @@
+diff --git a/plugins/protocols/input-method-v1.cpp b/plugins/protocols/input-method-v1.cpp
+index c97dcc5..539fdd7 100644
+--- a/plugins/protocols/input-method-v1.cpp
++++ b/plugins/protocols/input-method-v1.cpp
+@@ -9,6 +9,7 @@
+ #include "wayfire/nonstd/wlroots-full.hpp"
+ #include "wayfire/nonstd/wlroots.hpp"
+ #include "wayfire/debug.hpp"
++#include "wayfire/input-device.hpp"
+ #include "wayfire/signal-definitions.hpp"
+ #include "wayfire/seat.hpp"
+ 
+@@ -54,7 +55,14 @@ class wayfire_input_method_v1_context
+ 
+     void deactivate(bool im_killed = false)
+     {
+-        wl_resource_set_user_data(context, NULL);
++        if (!context)
++        {
++            return;
++        }
++
++        wl_resource *ctx = context;
++        context = NULL;
++        wl_resource_set_user_data(ctx, NULL);
+         auto& seat = wf::get_core().seat;
+ 
+         if (im_killed)
+@@ -82,14 +90,21 @@ class wayfire_input_method_v1_context
+             if (active_grab_keyboard)
+             {
+                 wl_resource_set_user_data(active_grab_keyboard, NULL);
++                active_grab_keyboard = NULL;
+             }
+ 
++            last_sent_keymap_keyboard = NULL;
++            on_keyboard_key.disconnect();
++            on_keyboard_modifiers.disconnect();
++            on_input_device_removed.disconnect();
++            currently_pressed_keys_im.clear();
++
+             this->text_input = NULL;
+             return;
+         }
+ 
+         this->text_input = NULL;
+-        zwp_input_method_v1_send_deactivate(current_im, context);
++        zwp_input_method_v1_send_deactivate(current_im, ctx);
+ 
+         if (active_grab_keyboard)
+         {
+@@ -132,6 +147,7 @@ class wayfire_input_method_v1_context
+ 
+         wf::get_core().connect(&on_keyboard_key);
+         wf::get_core().connect(&on_keyboard_modifiers);
++        wf::get_core().connect(&on_input_device_removed);
+     }
+ 
+     static void unbind_keyboard(wl_resource *keyboard)
+@@ -146,6 +162,7 @@ class wayfire_input_method_v1_context
+         self->last_sent_keymap_keyboard = NULL;
+         self->on_keyboard_key.disconnect();
+         self->on_keyboard_modifiers.disconnect();
++        self->on_input_device_removed.disconnect();
+         self->currently_pressed_keys_im.clear();
+     }
+ 
+@@ -189,6 +206,17 @@ class wayfire_input_method_v1_context
+         }
+     };
+ 
++    wf::signal::connection_t<wf::input_device_removed_signal> on_input_device_removed =
++        [=] (wf::input_device_removed_signal *ev)
++    {
++        auto dev = ev->device->get_wlr_handle();
++        if ((dev->type == WLR_INPUT_DEVICE_KEYBOARD) &&
++            (wlr_keyboard_from_input_device(dev) == last_sent_keymap_keyboard))
++        {
++            last_sent_keymap_keyboard = NULL;
++        }
++    };
++
+     void check_send_keymap(wlr_keyboard *current_kbd)
+     {
+         if (current_kbd == last_sent_keymap_keyboard)
+@@ -539,11 +567,16 @@ class wayfire_input_method_v1 : public wf::plugin_interface_t, public wf::text_i
+             });
+         }
+ 
++        on_last_focus_surface_destroy.set_callback([this] (void*)
++        {
++            update_focus_surface(nullptr);
++        });
+         wf::get_core().connect(&on_keyboard_focus_changed);
+     }
+ 
+     void fini() override
+     {
++        on_last_focus_surface_destroy.disconnect();
+         if (input_method_manager)
+         {
+             reset_current_im_context();
+@@ -569,20 +602,44 @@ class wayfire_input_method_v1 : public wf::plugin_interface_t, public wf::text_i
+         return false;
+     }
+ 
++    void update_focus_surface(wlr_surface *surf)
++    {
++        reset_current_im_context();
++        on_last_focus_surface_destroy.disconnect();
++        last_focus_surface = surf;
++        if (last_focus_surface)
++        {
++            on_last_focus_surface_destroy.connect(&last_focus_surface->events.destroy);
++        }
++
++        for_each_text_input([=] (wayfire_im_text_input_base_t *text_input)
++        {
++            text_input->set_focus_surface(last_focus_surface);
++        });
++
++        if (last_focus_surface && current_im)
++        {
++            for (auto& [_, im] : im_text_inputs_v3)
++            {
++                if (im->is_enabled() && (im->current_focus == last_focus_surface))
++                {
++                    im_handle_text_input_enable(im.get());
++                    send_text_input_v3_commit(im->text_input_v3);
++                    break;
++                }
++            }
++        }
++    }
++
+     wf::signal::connection_t<wf::keyboard_focus_changed_signal> on_keyboard_focus_changed =
+         [=] (wf::keyboard_focus_changed_signal *ev)
+     {
+         auto view = wf::node_to_view(ev->new_focus);
+-        auto surf = view ? view->get_wlr_surface() : nullptr;
++        auto surf = view ? view->get_keyboard_focus_surface() : nullptr;
+ 
+         if (last_focus_surface != surf)
+         {
+-            reset_current_im_context();
+-            last_focus_surface = surf;
+-            for_each_text_input([=] (wayfire_im_text_input_base_t *text_input)
+-            {
+-                text_input->set_focus_surface(last_focus_surface);
+-            });
++            update_focus_surface(surf);
+         }
+     };
+ 
+@@ -628,6 +685,7 @@ class wayfire_input_method_v1 : public wf::plugin_interface_t, public wf::text_i
+ 
+         wl_resource_set_implementation(ti_resource, &text_input_v1_impl, self, handle_text_input_v1_destroy);
+         self->im_text_inputs_v1[ti_resource] = std::make_unique<wayfire_im_v1_text_input_v1>(ti_resource);
++        self->im_text_inputs_v1[ti_resource]->set_focus_surface(self->last_focus_surface);
+     }
+ 
+     static void handle_text_input_v1_destroy(wl_resource *resource)
+@@ -646,7 +704,7 @@ class wayfire_input_method_v1 : public wf::plugin_interface_t, public wf::text_i
+         auto self = static_cast<wayfire_input_method_v1*>(wl_resource_get_user_data(resource));
+         auto *ti  = self->im_text_inputs_v1[resource].get();
+ 
+-        if (!ti->can_focus() || (ti->current_focus->resource != surface))
++        if (!ti->can_focus() || !ti->current_focus || (ti->current_focus->resource != surface))
+         {
+             LOGC(IM, "text-input-v1: ignore activate request for wrong focus surface!");
+             // Only for focused surfaces!
+@@ -674,10 +732,16 @@ class wayfire_input_method_v1 : public wf::plugin_interface_t, public wf::text_i
+     static void handle_text_input_v1_hide_input_panel(wl_client *client, wl_resource *resource)
+     {}
+ 
++    static bool is_active_text_input_v1(wayfire_input_method_v1 *self, wl_resource *resource)
++    {
++        return self->current_im_context && self->current_im_context->context &&
++               (self->current_im_context->text_input == self->im_text_inputs_v1[resource].get());
++    }
++
+     static void handle_text_input_v1_reset(wl_client *client, wl_resource *resource)
+     {
+         auto self = static_cast<wayfire_input_method_v1*>(wl_resource_get_user_data(resource));
+-        if (self->current_im_context)
++        if (is_active_text_input_v1(self, resource))
+         {
+             zwp_input_method_context_v1_send_reset(self->current_im_context->context);
+         }
+@@ -687,7 +751,7 @@ class wayfire_input_method_v1 : public wf::plugin_interface_t, public wf::text_i
+         const char *text, uint32_t cursor, uint32_t anchor)
+     {
+         auto self = static_cast<wayfire_input_method_v1*>(wl_resource_get_user_data(resource));
+-        if (self->current_im_context)
++        if (is_active_text_input_v1(self, resource))
+         {
+             zwp_input_method_context_v1_send_surrounding_text(self->current_im_context->context,
+                 text, cursor, anchor);
+@@ -698,7 +762,7 @@ class wayfire_input_method_v1 : public wf::plugin_interface_t, public wf::text_i
+         uint32_t hint, uint32_t purpose)
+     {
+         auto self = static_cast<wayfire_input_method_v1*>(wl_resource_get_user_data(resource));
+-        if (self->current_im_context)
++        if (is_active_text_input_v1(self, resource))
+         {
+             zwp_input_method_context_v1_send_content_type(self->current_im_context->context,
+                 hint, purpose);
+@@ -715,7 +779,7 @@ class wayfire_input_method_v1 : public wf::plugin_interface_t, public wf::text_i
+         const char *language)
+     {
+         auto self = static_cast<wayfire_input_method_v1*>(wl_resource_get_user_data(resource));
+-        if (self->current_im_context)
++        if (is_active_text_input_v1(self, resource))
+         {
+             zwp_input_method_context_v1_send_preferred_language(self->current_im_context->context, language);
+         }
+@@ -724,7 +788,7 @@ class wayfire_input_method_v1 : public wf::plugin_interface_t, public wf::text_i
+     static void handle_text_input_v1_commit_state(wl_client *client, wl_resource *resource, uint32_t serial)
+     {
+         auto self = static_cast<wayfire_input_method_v1*>(wl_resource_get_user_data(resource));
+-        if (self->current_im_context)
++        if (is_active_text_input_v1(self, resource))
+         {
+             zwp_input_method_context_v1_send_commit_state(self->current_im_context->context, serial);
+         }
+@@ -734,7 +798,7 @@ class wayfire_input_method_v1 : public wf::plugin_interface_t, public wf::text_i
+         uint32_t button, uint32_t index)
+     {
+         auto self = static_cast<wayfire_input_method_v1*>(wl_resource_get_user_data(resource));
+-        if (self->current_im_context)
++        if (is_active_text_input_v1(self, resource))
+         {
+             zwp_input_method_context_v1_send_invoke_action(self->current_im_context->context, button, index);
+         }
+@@ -750,6 +814,7 @@ class wayfire_input_method_v1 : public wf::plugin_interface_t, public wf::text_i
+         im_text_inputs_v3[input]->on_enable.set_callback([=] (void *data)
+         {
+             im_handle_text_input_enable(im_text_inputs_v3[input].get());
++            send_text_input_v3_commit(input);
+         });
+         im_text_inputs_v3[input]->on_disable.set_callback([=] (void *data)
+         {
+@@ -773,9 +838,10 @@ class wayfire_input_method_v1 : public wf::plugin_interface_t, public wf::text_i
+         im_text_inputs_v3.erase(input);
+     }
+ 
+-    void handle_text_input_v3_commit(wlr_text_input_v3 *input)
++    void send_text_input_v3_commit(wlr_text_input_v3 *input)
+     {
+-        if (current_im_context && (current_im_context->text_input == im_text_inputs_v3[input].get()))
++        auto *ti = im_text_inputs_v3[input].get();
++        if (current_im_context && current_im_context->context && (current_im_context->text_input == ti))
+         {
+             current_im_context->handle_text_input_v3_commit();
+ 
+@@ -785,6 +851,17 @@ class wayfire_input_method_v1 : public wf::plugin_interface_t, public wf::text_i
+         }
+     }
+ 
++    void handle_text_input_v3_commit(wlr_text_input_v3 *input)
++    {
++        auto *ti = im_text_inputs_v3[input].get();
++        if ((!current_im_context || !current_im_context->text_input) && input->current_enabled)
++        {
++            im_handle_text_input_enable(ti);
++        }
++
++        send_text_input_v3_commit(input);
++    }
++
+     wlr_text_input_v3 *find_focused_text_input_v3() override
+     {
+         if (!current_im_context)
+@@ -818,6 +895,7 @@ class wayfire_input_method_v1 : public wf::plugin_interface_t, public wf::text_i
+             if (im->is_enabled())
+             {
+                 im_handle_text_input_enable(im.get());
++                send_text_input_v3_commit(im->text_input_v3);
+             }
+         }
+     }
+@@ -857,8 +935,15 @@ class wayfire_input_method_v1 : public wf::plugin_interface_t, public wf::text_i
+ 
+         if (current_im_context)
+         {
+-            LOGC(IM, "Text input activated while old context is still around?");
+-            return;
++            if (current_im_context->text_input == text_input)
++            {
++                return;
++            }
++
++            LOGC(IM, "Replacing active IM context for ",
++                current_im_context->text_input ? current_im_context->text_input->dbg_handle : nullptr,
++                " with ", text_input->dbg_handle);
++            reset_current_im_context();
+         }
+ 
+         LOGC(IM, "Enabling IM context for ", text_input->dbg_handle);
+@@ -886,7 +971,8 @@ class wayfire_input_method_v1 : public wf::plugin_interface_t, public wf::text_i
+             return;
+         }
+ 
+-        LOGC(IM, "Disabling IM context for ", current_im_context->text_input->dbg_handle);
++        LOGC(IM, "Disabling IM context for ",
++            current_im_context->text_input ? current_im_context->text_input->dbg_handle : nullptr);
+         current_im_context->deactivate(im_killed);
+         current_im_context.reset();
+     }
+@@ -922,6 +1008,7 @@ class wayfire_input_method_v1 : public wf::plugin_interface_t, public wf::text_i
+ 
+     wl_resource *current_im = NULL;
+     wf::wl_listener_wrapper on_text_input_v3_created;
++    wf::wl_listener_wrapper on_last_focus_surface_destroy;
+     wlr_surface *last_focus_surface = NULL;
+ 
+     std::unique_ptr<wayfire_input_method_v1_context> current_im_context = NULL;
+diff --git a/plugins/protocols/text-input-v1-v3.hpp b/plugins/protocols/text-input-v1-v3.hpp
+index 545d2f6..9afbd27 100644
+--- a/plugins/protocols/text-input-v1-v3.hpp
++++ b/plugins/protocols/text-input-v1-v3.hpp
+@@ -183,12 +183,23 @@ class wayfire_im_v1_text_input_v3 : public wayfire_im_text_input_base_t
+ 
+     void enable_focus(wlr_surface *surface) override
+     {
+-        wlr_text_input_v3_send_enter(text_input_v3, surface);
++        if (text_input_v3->focused_surface != surface)
++        {
++            if (text_input_v3->focused_surface != nullptr)
++            {
++                wlr_text_input_v3_send_leave(text_input_v3);
++            }
++
++            wlr_text_input_v3_send_enter(text_input_v3, surface);
++        }
+     }
+ 
+     void disable_focus() override
+     {
+-        wlr_text_input_v3_send_leave(text_input_v3);
++        if (text_input_v3->focused_surface != nullptr)
++        {
++            wlr_text_input_v3_send_leave(text_input_v3);
++        }
+     }
+ 
+     bool is_enabled() const

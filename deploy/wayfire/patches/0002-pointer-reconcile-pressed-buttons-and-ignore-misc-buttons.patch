@@ -1,0 +1,273 @@
+diff --git a/src/core/seat/pointer.cpp b/src/core/seat/pointer.cpp
+index 90c001a..db22eea 100644
+--- a/src/core/seat/pointer.cpp
++++ b/src/core/seat/pointer.cpp
+@@ -6,11 +6,51 @@
+ #include "wayfire/scene.hpp"
+ #include "wayfire/signal-definitions.hpp"
+ 
++#include <linux/input-event-codes.h>
+ #include <wayfire/debug.hpp>
+ #include <wayfire/util/log.hpp>
+ #include <wayfire/core.hpp>
+ #include <wayfire/output-layout.hpp>
+ 
++static bool is_non_mouse_misc_button(wlr_pointer *ptr, uint32_t button)
++{
++    if ((button < BTN_MISC) || (button >= BTN_MOUSE))
++    {
++        return false;
++    }
++
++    if (!ptr || !wlr_input_device_is_libinput(&ptr->base))
++    {
++        return false;
++    }
++
++    auto *libinput_dev = wlr_libinput_get_device_handle(&ptr->base);
++    return libinput_dev && !libinput_device_pointer_has_button(libinput_dev, BTN_LEFT);
++}
++
++static bool wlr_pointer_has_button(const wlr_pointer *ptr, uint32_t button)
++{
++    if (!ptr)
++    {
++        return false;
++    }
++
++    if (ptr->button_count >= WLR_POINTER_BUTTONS_CAP)
++    {
++        return true;
++    }
++
++    for (size_t i = 0; i < ptr->button_count; i++)
++    {
++        if (ptr->buttons[i] == button)
++        {
++            return true;
++        }
++    }
++
++    return false;
++}
++
+ wf::pointer_t::pointer_t(nonstd::observer_ptr<wf::input_manager_t> input,
+     nonstd::observer_ptr<seat_t> seat)
+ {
+@@ -32,7 +72,36 @@ wf::pointer_t::pointer_t(nonstd::observer_ptr<wf::input_manager_t> input,
+         update_cursor_position(get_current_time());
+     };
+ 
++    on_device_removed = [=] (wf::input_device_removed_signal *ev)
++    {
++        auto *dev = ev->device->get_wlr_handle();
++        if (!dev || (dev->type != WLR_INPUT_DEVICE_POINTER))
++        {
++            return;
++        }
++
++        auto *ptr = wlr_pointer_from_input_device(dev);
++        for (auto it = pressed_buttons.begin(); it != pressed_buttons.end();)
++        {
++            if (it->first == ptr)
++            {
++                it = pressed_buttons.erase(it);
++            } else
++            {
++                ++it;
++            }
++        }
++
++        if (pressed_buttons.empty() &&
++            ((current_grab_kind == input_grab_kind_t::IMPLICIT) ||
++             (current_grab_kind == input_grab_kind_t::DND)))
++        {
++            grab_surface(nullptr);
++        }
++    };
++
+     wf::get_core().scene()->connect(&on_root_node_updated);
++    wf::get_core().connect(&on_device_removed);
+ }
+ 
+ wf::pointer_t::~pointer_t()
+@@ -40,7 +109,47 @@ wf::pointer_t::~pointer_t()
+ 
+ bool wf::pointer_t::has_pressed_buttons() const
+ {
+-    return this->count_pressed_buttons > 0;
++    return !this->pressed_buttons.empty();
++}
++
++void wf::pointer_t::reconcile_pressed_buttons()
++{
++    if (pressed_buttons.empty() || !input)
++    {
++        return;
++    }
++
++    for (auto it = pressed_buttons.begin(); it != pressed_buttons.end();)
++    {
++        const wlr_pointer *ptr = it->first;
++        const uint32_t button  = it->second;
++        if (!ptr)
++        {
++            ++it;
++            continue;
++        }
++
++        bool device_present = false;
++        for (const auto& dev : input->input_devices)
++        {
++            auto *wlr_dev = dev->get_wlr_handle();
++            if (wlr_dev && (wlr_dev->type == WLR_INPUT_DEVICE_POINTER) &&
++                (wlr_pointer_from_input_device(wlr_dev) == ptr))
++            {
++                device_present = true;
++                break;
++            }
++        }
++
++        if (!device_present || !wlr_pointer_has_button(ptr, button))
++        {
++            LOGC(POINTER, "pruning stale pressed button ", button, " on pointer ", ptr);
++            it = pressed_buttons.erase(it);
++        } else
++        {
++            ++it;
++        }
++    }
+ }
+ 
+ /* ------------------------- Cursor focus functions ------------------------- */
+@@ -70,6 +179,16 @@ bool wf::pointer_t::focus_enabled() const
+ 
+ void wf::pointer_t::update_cursor_position(int64_t time_msec)
+ {
++    reconcile_pressed_buttons();
++    const bool stale_implicit_grab = (current_grab_kind == input_grab_kind_t::IMPLICIT) &&
++        (pressed_buttons.empty() ||
++         (grabbed_node && !grabbed_node->wants_raw_input() &&
++          currently_sent_buttons.empty() && !seat->priv->is_drag_active()));
++    if (stale_implicit_grab)
++    {
++        set_grab(nullptr, input_grab_kind_t::NONE);
++    }
++
+     wf::pointf_t gc   = seat->priv->cursor->get_cursor_position();
+     const auto& scene = wf::get_core().scene();
+     auto isec    = scene->find_node_at(gc);
+@@ -280,13 +399,25 @@ wf::input_grab_kind_t wf::pointer_t::get_current_grab_kind() const
+ void wf::pointer_t::handle_pointer_button(wlr_pointer_button_event *ev,
+     input_event_processing_mode_t mode)
+ {
++    if (is_non_mouse_misc_button(ev->pointer, ev->button))
++    {
++        LOGC(POINTER, "ignoring non-mouse misc button ", ev->button, " on pointer ", ev->pointer);
++        return;
++    }
++
+     seat->priv->break_mod_bindings();
+     bool handled_in_binding = (mode != input_event_processing_mode_t::FULL);
+ 
++    const auto key = std::make_pair(ev->pointer, ev->button);
+     if (ev->state == WL_POINTER_BUTTON_STATE_PRESSED)
+     {
+-        count_pressed_buttons++;
+-        if (count_pressed_buttons == 1)
++        if (!pressed_buttons.insert(key).second)
++        {
++            LOGC(POINTER, "ignoring duplicate button press ", ev->button, " on pointer ", ev->pointer);
++            return;
++        }
++
++        if (pressed_buttons.size() == 1)
+         {
+             /* Focus only the first click, since then we also start an implicit
+              * grab, and we don't want to suddenly change the output */
+@@ -299,21 +430,33 @@ void wf::pointer_t::handle_pointer_button(wlr_pointer_button_event *ev,
+             wf::buttonbinding_t{seat->priv->get_modifiers(), ev->button});
+     } else
+     {
+-        count_pressed_buttons--;
++        if (pressed_buttons.erase(key) == 0)
++        {
++            LOGC(POINTER, "ignoring unmatched button release ", ev->button, " on pointer ", ev->pointer);
++            return;
++        }
+     }
+ 
+     send_button(ev, handled_in_binding);
+     if (!handled_in_binding)
+     {
+         check_implicit_grab();
++    } else if (pressed_buttons.empty() &&
++               ((current_grab_kind == input_grab_kind_t::IMPLICIT) ||
++                (current_grab_kind == input_grab_kind_t::DND)))
++    {
++        grab_surface(nullptr);
+     }
+ }
+ 
+ void wf::pointer_t::check_implicit_grab()
+ {
++    const bool has_focus_grab_buttons = cursor_focus &&
++        (cursor_focus->wants_raw_input() ? !pressed_buttons.empty() : !currently_sent_buttons.empty());
++
+     /* start a button held grab, so that the window will receive all the
+      * subsequent events, no matter what happens */
+-    if ((count_pressed_buttons >= 1) && cursor_focus &&
++    if (has_focus_grab_buttons &&
+         (current_grab_kind == input_grab_kind_t::NONE))
+     {
+         grab_surface(cursor_focus);
+@@ -321,8 +464,12 @@ void wf::pointer_t::check_implicit_grab()
+ 
+     /* end the button held grab. We need to to this here after we have send
+      * the last button release event, so that buttons don't get stuck in clients */
+-    if ((count_pressed_buttons == 0) &&
+-        (current_grab_kind == input_grab_kind_t::IMPLICIT))
++    const bool should_end_implicit = pressed_buttons.empty() ||
++        (grabbed_node && !grabbed_node->wants_raw_input() &&
++         currently_sent_buttons.empty() && !seat->priv->is_drag_active());
++    if (should_end_implicit &&
++        ((current_grab_kind == input_grab_kind_t::IMPLICIT) ||
++         (current_grab_kind == input_grab_kind_t::DND)))
+     {
+         grab_surface(nullptr);
+     }
+diff --git a/src/core/seat/pointer.hpp b/src/core/seat/pointer.hpp
+index e39d927..6541790 100644
+--- a/src/core/seat/pointer.hpp
++++ b/src/core/seat/pointer.hpp
+@@ -3,6 +3,7 @@
+ 
+ #include <cmath>
+ #include <set>
++#include <utility>
+ #include <wayfire/nonstd/observer_ptr.h>
+ #include <wayfire/util.hpp>
+ #include <wayfire/option-wrapper.hpp>
+@@ -103,6 +104,8 @@ class pointer_t
+ 
+     wf::signal::connection_t<wf::scene::root_node_update_signal>
+     on_root_node_updated;
++    wf::signal::connection_t<wf::input_device_removed_signal>
++    on_device_removed;
+ 
+     /** The surface which currently has cursor focus */
+     wf::scene::node_ptr cursor_focus = nullptr;
+@@ -117,8 +120,11 @@ class pointer_t
+      */
+     void update_cursor_focus(wf::scene::node_ptr node);
+ 
+-    /** Number of currently-pressed mouse buttons */
+-    int count_pressed_buttons = 0;
++    /** Currently pressed (pointer device, button code) pairs */
++    std::set<std::pair<wlr_pointer*, uint32_t>> pressed_buttons;
++
++    /** Prune entries no longer pressed on their underlying wlr_pointer */
++    void reconcile_pressed_buttons();
+ 
+     /** Check whether an implicit grab should start/end */
+     void check_implicit_grab();
