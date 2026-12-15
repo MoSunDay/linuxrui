@@ -129,3 +129,122 @@ fn tray_blink_off_empty_icon_preserves_slot_width_and_changes_pixels() {
     );
     assert_ne!(px_a_on, px_a_off);
 }
+
+#[test]
+fn desktop_without_builtin_battery_hides_battery_pill_and_laptop_shows_both_battery_and_brightness()
+{
+    let pal = GlassPalette::from_params(config_core::ThemePreference::Dark, 78, true);
+    let (fonts, _) = glass_ui::fonts::load_fonts_for_pair("", "");
+    let font = FontScale::from_pt(11);
+    let mut icons = IconCache::new("hicolor");
+
+    // Desktop without built-in battery: no Battery zone, Brightness still works if present.
+    let desktop_sys = SysStatus {
+        battery: None,
+        brightness: Some(80),
+        ..SysStatus::default()
+    };
+    let (_, desktop_zones) = paint_glass_bar(
+        1280,
+        42,
+        2,
+        &pal,
+        &fonts,
+        font,
+        &mut icons,
+        &[],
+        &[],
+        &desktop_sys,
+        "19:05",
+        0,
+        false,
+        None,
+        true,
+        false,
+        true,
+    );
+    assert!(
+        !desktop_zones.iter().any(|z| z.hit == BarHit::Battery),
+        "desktop without built-in battery must not show Battery pill"
+    );
+    assert!(
+        desktop_zones.iter().any(|z| z.hit == BarHit::Brightness),
+        "brightness pill renders when backlight exists"
+    );
+
+    // Laptop / Surface with built-in battery + backlight: both pills render without overlap.
+    let laptop_charging = SysStatus {
+        battery: Some(BatteryStatus {
+            percent: 27,
+            state: BatteryState::Charging,
+            ac_online: true,
+        }),
+        brightness: Some(60),
+        ..SysStatus::default()
+    };
+    let (px_chg, laptop_zones) = paint_glass_bar(
+        1280,
+        42,
+        2,
+        &pal,
+        &fonts,
+        font,
+        &mut icons,
+        &[],
+        &[],
+        &laptop_charging,
+        "19:05",
+        0,
+        false,
+        None,
+        true,
+        false,
+        true,
+    );
+    let bat_z = laptop_zones
+        .iter()
+        .find(|z| z.hit == BarHit::Battery)
+        .expect("laptop must show Battery pill");
+    let br_z = laptop_zones
+        .iter()
+        .find(|z| z.hit == BarHit::Brightness)
+        .expect("laptop must also keep Brightness pill");
+    let bell_z = laptop_zones
+        .iter()
+        .find(|z| z.hit == BarHit::NotifyBell)
+        .expect("NotifyBell pill exists");
+    // Left-to-right ordering: Brightness -> Battery -> NotifyBell
+    assert!(br_z.x + br_z.w < bat_z.x);
+    assert!(bat_z.x + bat_z.w < bell_z.x);
+
+    // Discharging low battery paints distinct warning/danger colors vs charging green.
+    let laptop_low = SysStatus {
+        battery: Some(BatteryStatus {
+            percent: 10,
+            state: BatteryState::Discharging,
+            ac_online: false,
+        }),
+        brightness: Some(60),
+        ..SysStatus::default()
+    };
+    let (px_low, _) = paint_glass_bar(
+        1280,
+        42,
+        2,
+        &pal,
+        &fonts,
+        font,
+        &mut icons,
+        &[],
+        &[],
+        &laptop_low,
+        "19:05",
+        0,
+        false,
+        None,
+        true,
+        false,
+        true,
+    );
+    assert_ne!(px_chg, px_low);
+}

@@ -9,7 +9,7 @@ use glass_ui::canvas::Canvas;
 use glass_ui::fonts::{shape_elided, FontScale};
 use glass_ui::icons::{resize_icon, IconCache, RgbaIcon};
 use glass_ui::palette::{GlassPalette, Rgba};
-use glass_ui::sysinfo::{NetStatus, SysStatus};
+use glass_ui::sysinfo::{BatteryState, BatteryStatus, NetStatus, SysStatus};
 use text_core::FontStack;
 
 use crate::sni::TrayEntry;
@@ -32,6 +32,7 @@ pub enum BarHit {
     SysLoad,
     Volume,
     Network,
+    Brightness,
     Battery,
     NotifyBell,
     Clock,
@@ -143,7 +144,7 @@ pub fn paint_glass_bar(
     let left_start = apps_x + apps_w + pill_gap + 4 * s;
 
     // ------------------------------------------------------------------
-    // 2. Right-to-left: Power, Clock, Bell, Battery, Network, Volume, SysLoad, Tray
+    // 2. Right-to-left: Power, Clock, Bell, Battery, Brightness, Network, Volume, SysLoad, Tray
     // ------------------------------------------------------------------
     let mut right_cursor = bw.saturating_sub(bar_pad_x);
 
@@ -236,32 +237,36 @@ pub fn paint_glass_bar(
         right_cursor = right_cursor.saturating_sub(pill_gap);
     }
 
-    // Battery / Brightness pill (click -> Brightness & Display popover; scroll -> brightness +/-5%)
+    // Built-in Battery pill (only shown on laptops / Surface / devices with a built-in battery;
+    // click -> Battery status popover).
     if let Some(bat) = sys.battery {
-        let bat_text = if bat.charging {
-            format!("+{}%", bat.percent)
-        } else {
-            format!("{}%", bat.percent)
-        };
+        let (outline_col, fill_col, text_col) = battery_pill_colors(bat, pal);
+        let bat_text = format!("{}%", bat.percent);
         let shaped = fonts.shape(&bat_text, bar_text_px);
-        let bat_w = shaped.width_px + pill_pad_x * 2;
+        let bat_icon_w = (icon_sz as f32 * 1.42).round() as u32;
+        let bat_w = pill_pad_x + bat_icon_w + 5 * s + shaped.width_px + pill_pad_x;
         if right_cursor > left_start + bat_w {
             right_cursor -= bat_w;
-            let color = if bat.charging {
-                pal.success
-            } else if bat.percent <= 20 {
-                pal.warning
-            } else {
-                pal.text
-            };
             let bg = if hovered(right_cursor, bat_w) {
                 pal.pill_hover
             } else {
                 pal.pill_bg
             };
             c.fill_rounded_rect(right_cursor as i32, pill_y, bat_w, pill_h, pill_r, bg);
+            let ix = (right_cursor + pill_pad_x) as i32;
+            c.draw_battery_icon(
+                ix,
+                icon_y,
+                bat_icon_w,
+                icon_sz,
+                bat.percent,
+                bat.is_charging(),
+                outline_col,
+                fill_col,
+                Rgba::rgb(255, 255, 255),
+            );
             let ty = pill_y + ((pill_h.saturating_sub(shaped.height_px)) / 2) as i32;
-            c.draw_shaped((right_cursor + pill_pad_x) as i32, ty, &shaped, color);
+            c.draw_shaped(ix + (bat_icon_w + 5 * s) as i32, ty, &shaped, text_col);
             zones.push(BarZone {
                 x: right_cursor / s,
                 w: bat_w.div_ceil(s),
@@ -269,7 +274,11 @@ pub fn paint_glass_bar(
             });
             right_cursor = right_cursor.saturating_sub(pill_gap);
         }
-    } else if let Some(br) = sys.brightness {
+    }
+
+    // Brightness pill (shown whenever a backlight device exists; click -> Brightness & Display
+    // popover; scroll -> brightness +/-5%).
+    if let Some(br) = sys.brightness {
         let br_text = format!("{br}%");
         let shaped = fonts.shape(&br_text, bar_text_px);
         let br_w = pill_pad_x + icon_sz + 5 * s + shaped.width_px + pill_pad_x;
@@ -282,13 +291,13 @@ pub fn paint_glass_bar(
             };
             c.fill_rounded_rect(right_cursor as i32, pill_y, br_w, pill_h, pill_r, bg);
             let ix = (right_cursor + pill_pad_x) as i32;
-            c.draw_sun_icon(ix, icon_y, icon_sz, pal.accent);
+            c.draw_sun_icon(ix, icon_y, icon_sz, pal.text);
             let ty = pill_y + ((pill_h.saturating_sub(shaped.height_px)) / 2) as i32;
             c.draw_shaped(ix + (icon_sz + 5 * s) as i32, ty, &shaped, pal.text);
             zones.push(BarZone {
                 x: right_cursor / s,
                 w: br_w.div_ceil(s),
-                hit: BarHit::Battery,
+                hit: BarHit::Brightness,
             });
             right_cursor = right_cursor.saturating_sub(pill_gap);
         }
@@ -697,6 +706,24 @@ fn resolve_app_icon(
         }
     }
     None
+}
+
+/// Pure semantic colors `(outline, fill, text)` for the battery indicator.
+pub(crate) fn battery_pill_colors(bat: BatteryStatus, pal: &GlassPalette) -> (Rgba, Rgba, Rgba) {
+    match bat.state {
+        BatteryState::Charging => (pal.text, pal.success, pal.success),
+        BatteryState::Full => (pal.text, pal.success, pal.text),
+        BatteryState::NotCharging => (pal.text, pal.accent, pal.text),
+        BatteryState::Discharging | BatteryState::Unknown => {
+            if bat.percent <= 10 {
+                (pal.danger, pal.danger, pal.danger)
+            } else if bat.percent <= 20 {
+                (pal.warning, pal.warning, pal.warning)
+            } else {
+                (pal.text, pal.text, pal.text)
+            }
+        }
+    }
 }
 
 fn app_monogram(app_id: &str, title: &str) -> String {

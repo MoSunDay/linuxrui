@@ -12,12 +12,10 @@ pub enum NetStatus {
     Offline,
 }
 
-/// Battery status read directly from `/sys/class/power_supply/BAT*`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct BatteryStatus {
-    pub percent: u8,
-    pub charging: bool,
-}
+pub use crate::sysinfo_battery::{
+    format_duration, read_battery, read_battery_detail, read_battery_detail_from, BatteryDetail,
+    BatteryState, BatteryStatus, BatteryUnit,
+};
 
 /// Audio volume snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -363,29 +361,6 @@ pub fn read_network() -> NetStatus {
         Some(ifname) => NetStatus::Ethernet(ifname),
         None => NetStatus::Offline,
     }
-}
-
-pub fn read_battery() -> Option<BatteryStatus> {
-    let entries = fs::read_dir("/sys/class/power_supply").ok()?;
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if !name.starts_with("BAT") {
-            continue;
-        }
-        let base = entry.path();
-        let cap: u8 = fs::read_to_string(base.join("capacity"))
-            .ok()?
-            .trim()
-            .parse()
-            .ok()?;
-        let status = fs::read_to_string(base.join("status")).unwrap_or_default();
-        let charging = matches!(status.trim(), "Charging" | "Full");
-        return Some(BatteryStatus {
-            percent: cap.min(100),
-            charging,
-        });
-    }
-    None
 }
 
 pub fn read_volume() -> Option<VolumeStatus> {

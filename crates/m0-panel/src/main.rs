@@ -233,6 +233,7 @@ fn run() -> Result<(), String> {
     let icons = glass_ui::icons::IconCache::new(&runtime.icon_theme);
     let cpu_prev = glass_ui::sysinfo::read_cpu_snapshot();
     let sys = glass_ui::sysinfo::sample_sys_status(true);
+    let battery_detail = glass_ui::sysinfo::read_battery_detail();
     let zh = power_menu::prefer_zh();
 
     let mut state = apploop::PanelLoop {
@@ -258,6 +259,7 @@ fn run() -> Result<(), String> {
         popover_hover: None,
         popover_dirty: false,
         sys_detail: glass_ui::sysinfo_extra::SysLoadDetail::default(),
+        battery_detail,
         audio_sinks: Vec::new(),
         net_detail: glass_ui::sysinfo_extra::NetDetail::default(),
         notify_badge_key: (0, initial_dnd),

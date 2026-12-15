@@ -32,7 +32,7 @@ use crate::state::PanelState;
 use crate::wake::WakeRx;
 use crate::{dbusmenu::MenuHandle, notifyd::NotifydHandle, sni::SniHandle};
 use glass_ui::icons::IconCache;
-use glass_ui::sysinfo::{CpuSnapshot, SysStatus};
+use glass_ui::sysinfo::{BatteryDetail, CpuSnapshot, SysStatus};
 use glass_ui::sysinfo_extra::{AudioSink, NetDetail, NetSnapshot, SysLoadDetail};
 use text_core::FontStack;
 
@@ -68,6 +68,7 @@ pub(crate) struct PanelLoop {
     pub(crate) popover_hover: Option<PopoverAction>,
     pub(crate) popover_dirty: bool,
     pub(crate) sys_detail: SysLoadDetail,
+    pub(crate) battery_detail: Option<BatteryDetail>,
     pub(crate) audio_sinks: Vec<AudioSink>,
     pub(crate) net_detail: NetDetail,
     pub(crate) notify_badge_key: (usize, bool),

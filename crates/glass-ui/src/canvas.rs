@@ -501,6 +501,91 @@ impl<'a> Canvas<'a> {
         }
     }
 
+    /// Draw a horizontal battery icon inside `(x, y, width, height)` with a
+    /// proportional charge level fill bar and an optional charging lightning bolt.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_battery_icon(
+        &mut self,
+        x: i32,
+        y: i32,
+        width: u32,
+        height: u32,
+        percent: u8,
+        charging: bool,
+        outline: Rgba,
+        fill: Rgba,
+        bolt: Rgba,
+    ) {
+        if width < 10 || height < 8 {
+            return;
+        }
+        let w = width as f32;
+        let h = height as f32;
+        let body_h = (h * 0.68).round().max(9.0) as u32;
+        let cap_w = (w * 0.10).round().max(2.0) as u32;
+        let cap_gap = (w * 0.045).round().max(1.0) as u32;
+        let body_w = width.saturating_sub(cap_w + cap_gap).max(8);
+        let body_x = x;
+        let body_y = y + ((height.saturating_sub(body_h)) / 2) as i32;
+        let stroke = (h * 0.09).clamp(1.2, 2.8);
+        let radius = (body_h as f32 * 0.24).clamp(2.0, 6.0);
+
+        // Rounded battery shell + right positive terminal cap.
+        self.stroke_rounded_rect(body_x, body_y, body_w, body_h, radius, stroke, outline);
+        let cap_h = (body_h as f32 * 0.44).round().max(4.0) as u32;
+        let cap_x = body_x + body_w as i32 + cap_gap as i32;
+        let cap_y = body_y + ((body_h.saturating_sub(cap_h)) / 2) as i32;
+        self.fill_rounded_rect(
+            cap_x,
+            cap_y,
+            cap_w,
+            cap_h,
+            (cap_w as f32 * 0.45).max(1.0),
+            outline,
+        );
+
+        // Proportional inner charge level fill bar.
+        let pad = (stroke + (h * 0.045).max(0.8)).round() as u32;
+        let inner_w = body_w.saturating_sub(pad * 2);
+        let inner_h = body_h.saturating_sub(pad * 2);
+        if inner_w > 0 && inner_h > 0 && percent > 0 {
+            let fill_w = ((inner_w as u64 * u64::from(percent.min(100)) + 50) / 100)
+                .max(2)
+                .min(inner_w as u64) as u32;
+            let inner_r = (inner_h as f32 * 0.22).max(1.0);
+            self.fill_rounded_rect(
+                body_x + pad as i32,
+                body_y + pad as i32,
+                fill_w,
+                inner_h,
+                inner_r,
+                fill,
+            );
+        }
+
+        // High-contrast charging lightning bolt centered across the battery body.
+        if charging {
+            let cx = body_x as f32 + body_w as f32 * 0.5;
+            let cy = body_y as f32 + body_h as f32 * 0.5;
+            let dx = body_w as f32 * 0.13;
+            let dy = body_h as f32 * 0.42;
+            let lw = (h * 0.085).clamp(1.2, 2.5);
+            let halo_w = lw + (h * 0.08).clamp(1.2, 2.2);
+            let halo = Rgba::new(14, 18, 28, 170);
+            let segs = [
+                (cx + dx * 0.45, cy - dy, cx - dx, cy + dy * 0.06),
+                (cx - dx, cy + dy * 0.06, cx + dx, cy - dy * 0.06),
+                (cx + dx, cy - dy * 0.06, cx - dx * 0.45, cy + dy),
+            ];
+            for (x0, y0, x1, y1) in segs {
+                self.draw_line(x0, y0, x1, y1, halo_w, halo);
+            }
+            for (x0, y0, x1, y1) in segs {
+                self.draw_line(x0, y0, x1, y1, lw, bolt);
+            }
+        }
+    }
+
     /// Draw an anti-aliased line segment between `(x0, y0)` and `(x1, y1)`.
     pub fn draw_line(&mut self, x0: f32, y0: f32, x1: f32, y1: f32, width: f32, color: Rgba) {
         let min_x = (x0.min(x1) - width - 1.0).floor() as i32;
@@ -578,5 +663,26 @@ mod tests {
         assert!(buf[mid] <= buf[mid + 3]);
         assert!(buf[mid + 1] <= buf[mid + 3]);
         assert!(buf[mid + 2] <= buf[mid + 3]);
+    }
+
+    #[test]
+    fn battery_icon_reflects_charge_level_and_charging_bolt() {
+        let mut low = vec![0u8; 48 * 32 * 4];
+        let mut high = vec![0u8; 48 * 32 * 4];
+        let mut chg = vec![0u8; 48 * 32 * 4];
+        let outline = Rgba::rgb(240, 244, 250);
+        let fill = Rgba::rgb(74, 222, 128);
+        let bolt = Rgba::rgb(255, 255, 255);
+        Canvas::new(&mut low, 48, 32)
+            .draw_battery_icon(2, 2, 42, 28, 20, false, outline, fill, bolt);
+        Canvas::new(&mut high, 48, 32)
+            .draw_battery_icon(2, 2, 42, 28, 90, false, outline, fill, bolt);
+        Canvas::new(&mut chg, 48, 32)
+            .draw_battery_icon(2, 2, 42, 28, 50, true, outline, fill, bolt);
+
+        let non_zero_alpha = |b: &[u8]| b.as_chunks::<4>().0.iter().filter(|p| p[3] > 0).count();
+        assert!(non_zero_alpha(&high) > non_zero_alpha(&low));
+        assert_ne!(low, chg);
+        assert_ne!(high, chg);
     }
 }

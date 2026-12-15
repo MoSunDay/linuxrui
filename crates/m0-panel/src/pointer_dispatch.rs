@@ -315,7 +315,7 @@ fn handle_bar_sample(
                         let delta = if scroll_y < 0.0 { 5 } else { -5 };
                         state.sys_worker.send(SysCmd::StepVolume(delta));
                     }
-                    BarHit::Battery => {
+                    BarHit::Brightness => {
                         let delta = if scroll_y < 0.0 { 5 } else { -5 };
                         state.sys_worker.send(SysCmd::StepBrightness(delta));
                     }
@@ -426,7 +426,7 @@ fn handle_bar_sample(
                         state.sys_worker.send(SysCmd::RefreshNet { rescan: false });
                     }
                 }
-                Some(BarHit::Battery) => {
+                Some(BarHit::Brightness) => {
                     state.menu.close();
                     close_power_menu(state);
                     if matches!(state.popover, Some(PopoverKind::Brightness)) {
@@ -434,6 +434,18 @@ fn handle_bar_sample(
                     } else {
                         state.sys.brightness = sysinfo::read_brightness();
                         open_popover(state, PopoverKind::Brightness);
+                    }
+                }
+                Some(BarHit::Battery) => {
+                    state.menu.close();
+                    close_power_menu(state);
+                    if matches!(state.popover, Some(PopoverKind::Battery)) {
+                        close_popover(state);
+                    } else {
+                        let detail = sysinfo::read_battery_detail();
+                        state.sys.battery = detail.as_ref().map(|d| d.status);
+                        state.battery_detail = detail;
+                        open_popover(state, PopoverKind::Battery);
                     }
                 }
                 Some(BarHit::NotifyBell) => {

@@ -182,13 +182,20 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
         if let Some(l) = load.as_mut() {
             l.net_pct = net_pct;
         }
+        let next_bat_detail = sysinfo::read_battery_detail();
         let next_sys = sysinfo::SysStatus {
             net: sysinfo::read_network(),
-            battery: sysinfo::read_battery(),
+            battery: next_bat_detail.as_ref().map(|d| d.status),
             volume: state.sys.volume,
             load,
             brightness: sysinfo::read_brightness(),
         };
+        if next_bat_detail != state.battery_detail {
+            state.battery_detail = next_bat_detail;
+            if matches!(state.popover, Some(PopoverKind::Battery)) {
+                state.popover_dirty = true;
+            }
+        }
         if next_sys != state.sys {
             let brightness_changed = next_sys.brightness != state.sys.brightness;
             state.sys = next_sys;
@@ -549,9 +556,11 @@ fn reconcile_popover_popup(state: &mut PanelLoop, now: u64) {
         kind,
         state.runtime.font_scale,
         history.len(),
+        state.battery_detail.as_ref(),
         &state.sys_detail,
         state.audio_sinks.len(),
         &state.net_detail,
+        state.zh,
     );
     if state
         .panel
@@ -583,6 +592,7 @@ fn reconcile_popover_popup(state: &mut PanelLoop, now: u64) {
         today,
         history: &history,
         dnd: state.notifyd.dnd(),
+        battery_detail: state.battery_detail.as_ref(),
         brightness: state.sys.brightness,
         sys_detail: &state.sys_detail,
         volume: state.sys.volume,
@@ -708,9 +718,11 @@ pub(crate) fn open_popover(state: &mut PanelLoop, kind: PopoverKind) {
         kind,
         state.runtime.font_scale,
         hist_len,
+        state.battery_detail.as_ref(),
         &state.sys_detail,
         state.audio_sinks.len(),
         &state.net_detail,
+        state.zh,
     );
     match popup::PopupSurface::new(
         &state.panel.compositor,

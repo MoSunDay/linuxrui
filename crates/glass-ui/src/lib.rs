@@ -22,6 +22,7 @@ pub mod fonts;
 pub mod icons;
 pub mod palette;
 pub mod sysinfo;
+pub mod sysinfo_battery;
 pub mod sysinfo_extra;
 pub mod sysinfo_net;
 pub mod sysinfo_netmon;

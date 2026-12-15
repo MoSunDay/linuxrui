@@ -1,19 +1,21 @@
 //! Interactive frosted-glass panel popovers (zero XFCE / external heavy daemons):
 //! - Calendar (`Clock` click)
 //! - Notification Center (`NotifyBell` click)
-//! - Brightness & Display (`Battery` click)
+//! - Brightness & Display (`Brightness` click)
+//! - Battery Status (`Battery` click, on devices with a built-in battery)
 //! - System Monitor (`SysLoad` click or `Ctrl+Shift+Esc`)
 //! - Audio Volume & Output Devices (`Volume` click)
 //! - Network & Wi-Fi (`Network` click)
 
 mod audio_net;
 mod basic;
+mod battery;
 mod sys_load;
 
 use glass_ui::canvas::Canvas;
 use glass_ui::fonts::FontScale;
 use glass_ui::palette::GlassPalette;
-use glass_ui::sysinfo::VolumeStatus;
+use glass_ui::sysinfo::{BatteryDetail, VolumeStatus};
 use glass_ui::sysinfo_extra::{AudioSink, NetDetail, SysLoadDetail};
 use glass_ui::time::ClockParts;
 use text_core::FontStack;
@@ -30,6 +32,7 @@ pub(crate) const MAX_SHOWN_WIFIS: usize = 6;
 pub enum PopoverKind {
     Calendar { year: i32, month: u32 },
     NotifyCenter,
+    Battery,
     Brightness,
     SysLoad,
     Volume,
@@ -83,6 +86,7 @@ pub struct PopoverView<'a> {
     pub today: ClockParts,
     pub history: &'a [HistoryItem],
     pub dnd: bool,
+    pub battery_detail: Option<&'a BatteryDetail>,
     pub brightness: Option<u8>,
     pub sys_detail: &'a SysLoadDetail,
     pub volume: Option<VolumeStatus>,
@@ -94,18 +98,22 @@ pub struct PopoverView<'a> {
 }
 
 /// Compute logical `(width, height)` for the active popover.
+#[allow(clippy::too_many_arguments)]
 pub fn popover_size(
     kind: PopoverKind,
     font: FontScale,
     history_len: usize,
+    battery_detail: Option<&BatteryDetail>,
     sys_detail: &SysLoadDetail,
     sinks_len: usize,
     net_detail: &NetDetail,
+    zh: bool,
 ) -> (u32, u32) {
     match kind {
         PopoverKind::Calendar { .. } | PopoverKind::NotifyCenter | PopoverKind::Brightness => {
             basic::basic_size(kind, font, history_len)
         }
+        PopoverKind::Battery => battery::battery_size(font, battery_detail, zh),
         PopoverKind::SysLoad => sys_load::sys_size(font, sys_detail),
         PopoverKind::Volume | PopoverKind::Network => {
             audio_net::audio_net_size(kind, font, sinks_len, net_detail)
@@ -129,6 +137,7 @@ pub fn hit_test(
         PopoverKind::Calendar { .. } | PopoverKind::NotifyCenter | PopoverKind::Brightness => {
             basic::basic_hit_test(kind, size, font, x, y)
         }
+        PopoverKind::Battery => None,
         PopoverKind::SysLoad => sys_load::sys_hit_test(size, font, sys_detail, x, y),
         PopoverKind::Volume | PopoverKind::Network => {
             audio_net::audio_net_hit_test(kind, size, font, sinks_len, net_detail, x, y)
@@ -176,6 +185,18 @@ pub fn paint_popover(
                 view.hover,
                 view.zh,
                 view.timezone,
+            );
+        }
+        PopoverKind::Battery => {
+            battery::paint_battery(
+                &mut c,
+                width,
+                s,
+                pal,
+                fonts,
+                font,
+                view.battery_detail,
+                view.zh,
             );
         }
         PopoverKind::Brightness => {
@@ -283,9 +304,11 @@ mod tests {
             },
             font,
             0,
+            None,
             &sys,
             0,
             &net,
+            true,
         );
         assert_eq!(
             hit_test(
@@ -304,7 +327,7 @@ mod tests {
             Some(PopoverAction::CalendarPrev)
         );
 
-        let vol_sz = popover_size(PopoverKind::Volume, font, 0, &sys, 2, &net);
+        let vol_sz = popover_size(PopoverKind::Volume, font, 0, None, &sys, 2, &net, true);
         let vol_hit = hit_test(
             PopoverKind::Volume,
             vol_sz,
@@ -317,13 +340,29 @@ mod tests {
         );
         assert!(matches!(vol_hit, Some(PopoverAction::VolumeSet(_))));
 
-        let net_sz = popover_size(PopoverKind::Network, font, 0, &sys, 0, &net);
+        let net_sz = popover_size(PopoverKind::Network, font, 0, None, &sys, 0, &net, true);
         let pal = GlassPalette::from_params(ThemePreference::Dark, 78, true);
         let (fonts, _) = glass_ui::fonts::load_fonts_for_family("Noto Sans");
+        let bat_detail = BatteryDetail {
+            status: glass_ui::sysinfo::BatteryStatus {
+                percent: 27,
+                state: glass_ui::sysinfo::BatteryState::Charging,
+                ac_online: true,
+            },
+            power_uw: Some(30_000_000),
+            energy_now_uwh: Some(13_900_000),
+            energy_full_uwh: Some(50_700_000),
+            energy_design_uwh: Some(46_530_000),
+            time_remaining_mins: Some(74),
+            health_pct: Some(100),
+            cycle_count: Some(1),
+            units: vec![],
+        };
         let view = PopoverView {
             today: time::utc_parts(1_796_900_000),
             history: &[],
             dnd: false,
+            battery_detail: Some(&bat_detail),
             brightness: Some(70),
             sys_detail: &sys,
             volume: Some(VolumeStatus {
@@ -348,7 +387,7 @@ mod tests {
             &view,
         );
         assert_eq!(buf.len(), (net_sz.0 * net_sz.1 * 4) as usize);
-        let sys_sz = popover_size(PopoverKind::SysLoad, font, 0, &sys, 0, &net);
+        let sys_sz = popover_size(PopoverKind::SysLoad, font, 0, None, &sys, 0, &net, true);
         let buf2 = paint_popover(
             PopoverKind::SysLoad,
             sys_sz.0,
@@ -361,5 +400,27 @@ mod tests {
             &view,
         );
         assert_eq!(buf2.len(), (sys_sz.0 * sys_sz.1 * 4) as usize);
+        let bat_sz = popover_size(
+            PopoverKind::Battery,
+            font,
+            0,
+            Some(&bat_detail),
+            &sys,
+            0,
+            &net,
+            true,
+        );
+        let buf3 = paint_popover(
+            PopoverKind::Battery,
+            bat_sz.0,
+            bat_sz.1,
+            2,
+            &pal,
+            12,
+            &fonts,
+            font,
+            &view,
+        );
+        assert_eq!(buf3.len(), (bat_sz.0 * 2 * bat_sz.1 * 2 * 4) as usize);
     }
 }
