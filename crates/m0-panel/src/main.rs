@@ -30,6 +30,7 @@ mod theme;
 // wakeup, and the cross-thread wake socket the workers signal through.
 mod apploop;
 mod housekeeping;
+mod hw_watch;
 mod wake;
 // T5.5 apply loop (ADR 0011): startup load + inotify self-reload; the
 // runtime struct carries everything derived from the config.
@@ -245,6 +246,7 @@ fn run() -> Result<(), String> {
         sni,
         menu_handle,
         sys_worker,
+        audio_watch: hw_watch::AudioWatchState::default(),
         menu: menu_model::MenuModel::default(),
         pending: None,
         popup_dirty: false,

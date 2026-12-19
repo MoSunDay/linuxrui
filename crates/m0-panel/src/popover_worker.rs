@@ -4,6 +4,7 @@
 //! the panel calloop event loop via [`Waker`] when fresh volume/sink/Wi-Fi data
 //! is ready so clicking Volume/Wi-Fi opens the popover in <1ms without blocking.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
@@ -13,6 +14,7 @@ use glass_ui::sysinfo_extra::{self, AudioSink, NetDetail};
 use crate::wake::Waker;
 
 pub enum SysCmd {
+    RefreshVolume,
     RefreshAudio,
     SetVolume(u8),
     StepVolume(i32),
@@ -26,6 +28,7 @@ pub enum SysCmd {
 }
 
 pub enum SysReply {
+    Volume(Option<VolumeStatus>),
     Audio {
         volume: Option<VolumeStatus>,
         sinks: Vec<AudioSink>,
@@ -37,11 +40,29 @@ pub enum SysReply {
 pub struct SysWorkerHandle {
     tx: Sender<SysCmd>,
     replies: Arc<Mutex<Vec<SysReply>>>,
+    vol_refresh_queued: Arc<AtomicBool>,
+    audio_refresh_queued: Arc<AtomicBool>,
 }
 
 impl SysWorkerHandle {
     pub fn send(&self, cmd: SysCmd) {
         let _ = self.tx.send(cmd);
+    }
+
+    /// Coalesced fast volume-only refresh (used by external Fn / audio-change
+    /// events so rapid key repeat never builds a subprocess backlog).
+    pub fn request_volume_refresh(&self) {
+        if !self.vol_refresh_queued.swap(true, Ordering::AcqRel) {
+            let _ = self.tx.send(SysCmd::RefreshVolume);
+        }
+    }
+
+    /// Coalesced full audio refresh (volume + sink list) when the Volume
+    /// popover is open and output topology changes.
+    pub fn request_audio_refresh(&self) {
+        if !self.audio_refresh_queued.swap(true, Ordering::AcqRel) {
+            let _ = self.tx.send(SysCmd::RefreshAudio);
+        }
     }
 
     pub fn drain_replies(&self) -> Vec<SysReply> {
@@ -53,9 +74,18 @@ impl SysWorkerHandle {
 pub fn spawn(wake: Waker) -> SysWorkerHandle {
     let (tx, rx) = channel();
     let replies = Arc::new(Mutex::new(Vec::new()));
+    let vol_refresh_queued = Arc::new(AtomicBool::new(false));
+    let audio_refresh_queued = Arc::new(AtomicBool::new(false));
     let worker_replies = replies.clone();
-    std::thread::spawn(move || run(rx, worker_replies, wake));
-    SysWorkerHandle { tx, replies }
+    let worker_vol_flag = vol_refresh_queued.clone();
+    let worker_audio_flag = audio_refresh_queued.clone();
+    std::thread::spawn(move || run(rx, worker_replies, wake, worker_vol_flag, worker_audio_flag));
+    SysWorkerHandle {
+        tx,
+        replies,
+        vol_refresh_queued,
+        audio_refresh_queued,
+    }
 }
 
 fn push_reply(replies: &Arc<Mutex<Vec<SysReply>>>, wake: &Waker, reply: SysReply) {
@@ -63,10 +93,24 @@ fn push_reply(replies: &Arc<Mutex<Vec<SysReply>>>, wake: &Waker, reply: SysReply
     wake.wake();
 }
 
-fn run(rx: Receiver<SysCmd>, replies: Arc<Mutex<Vec<SysReply>>>, wake: Waker) {
+fn run(
+    rx: Receiver<SysCmd>,
+    replies: Arc<Mutex<Vec<SysReply>>>,
+    wake: Waker,
+    vol_refresh_queued: Arc<AtomicBool>,
+    audio_refresh_queued: Arc<AtomicBool>,
+) {
     for cmd in rx {
         match cmd {
+            SysCmd::RefreshVolume => {
+                // Clear before reading so any event arriving mid-query queues
+                // one trailing refresh and never leaves a stale percentage.
+                vol_refresh_queued.store(false, Ordering::Release);
+                let volume = sysinfo::read_volume();
+                push_reply(&replies, &wake, SysReply::Volume(volume));
+            }
             SysCmd::RefreshAudio => {
+                audio_refresh_queued.store(false, Ordering::Release);
                 let volume = sysinfo::read_volume();
                 let sinks = sysinfo_extra::list_audio_sinks();
                 push_reply(&replies, &wake, SysReply::Audio { volume, sinks });

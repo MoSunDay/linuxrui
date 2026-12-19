@@ -174,21 +174,34 @@ pub fn parse_proc_meminfo(text: &str) -> Option<(u8, u8)> {
     Some((mem_pct, swap_pct))
 }
 
+/// List backlight sysfs directories in deterministic name order.
+fn backlight_dirs() -> Vec<std::path::PathBuf> {
+    let Ok(entries) = fs::read_dir("/sys/class/backlight") else {
+        return Vec::new();
+    };
+    let mut dirs: Vec<std::path::PathBuf> = entries.flatten().map(|e| e.path()).collect();
+    dirs.sort();
+    dirs
+}
+
 /// Read display backlight percentage (`0..=100`) from `/sys/class/backlight`.
 pub fn read_brightness() -> Option<u8> {
-    let entries = fs::read_dir("/sys/class/backlight").ok()?;
-    for entry in entries.flatten() {
-        let base = entry.path();
-        let cur: u64 = fs::read_to_string(base.join("brightness"))
-            .ok()?
-            .trim()
-            .parse()
-            .ok()?;
-        let max: u64 = fs::read_to_string(base.join("max_brightness"))
-            .ok()?
-            .trim()
-            .parse()
-            .ok()?;
+    for base in backlight_dirs() {
+        let cur: u64 = match fs::read_to_string(base.join("brightness"))
+            .or_else(|_| fs::read_to_string(base.join("actual_brightness")))
+            .ok()
+            .and_then(|s| s.trim().parse().ok())
+        {
+            Some(v) => v,
+            None => continue,
+        };
+        let max: u64 = match fs::read_to_string(base.join("max_brightness"))
+            .ok()
+            .and_then(|s| s.trim().parse().ok())
+        {
+            Some(v) if v > 0 => v,
+            _ => continue,
+        };
         if let Some(pct) = cur
             .saturating_mul(100)
             .saturating_add(max / 2)
@@ -285,39 +298,38 @@ fn logind_set_brightness(session_path: &str, dev: &str, raw: u64) -> bool {
 /// active foreground `seat0` session (works across TTYs without root or `video` group).
 pub fn set_brightness(pct: u8) {
     let clamped = pct.clamp(5, 100);
-    if let Ok(entries) = fs::read_dir("/sys/class/backlight") {
-        for entry in entries.flatten() {
-            let base = entry.path();
-            let dev = entry.file_name().to_string_lossy().into_owned();
-            let max: u64 = match fs::read_to_string(base.join("max_brightness"))
-                .ok()
-                .and_then(|s| s.trim().parse().ok())
-            {
-                Some(v) if v > 0 => v,
-                _ => continue,
-            };
-            let raw = ((max.saturating_mul(u64::from(clamped)) + 50) / 100).clamp(1, max);
-            if fs::write(base.join("brightness"), raw.to_string()).is_ok() {
-                return;
-            }
-            let ctl_ok = Command::new("brightnessctl")
-                .args(["set", &format!("{clamped}%")])
-                .stdin(std::process::Stdio::null())
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()
-                .is_ok_and(|s| s.success());
-            if ctl_ok {
-                return;
-            }
-            if let Some(active) = active_seat_session_path() {
-                if logind_set_brightness(&active, &dev, raw) {
-                    return;
-                }
-            }
-            let _ = logind_set_brightness("/org/freedesktop/login1/session/auto", &dev, raw);
+    for base in backlight_dirs() {
+        let Some(dev) = base.file_name().map(|n| n.to_string_lossy().into_owned()) else {
+            continue;
+        };
+        let max: u64 = match fs::read_to_string(base.join("max_brightness"))
+            .ok()
+            .and_then(|s| s.trim().parse().ok())
+        {
+            Some(v) if v > 0 => v,
+            _ => continue,
+        };
+        let raw = ((max.saturating_mul(u64::from(clamped)) + 50) / 100).clamp(1, max);
+        if fs::write(base.join("brightness"), raw.to_string()).is_ok() {
             return;
         }
+        let ctl_ok = Command::new("brightnessctl")
+            .args(["set", &format!("{clamped}%")])
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success());
+        if ctl_ok {
+            return;
+        }
+        if let Some(active) = active_seat_session_path() {
+            if logind_set_brightness(&active, &dev, raw) {
+                return;
+            }
+        }
+        let _ = logind_set_brightness("/org/freedesktop/login1/session/auto", &dev, raw);
+        return;
     }
     let _ = Command::new("brightnessctl")
         .args(["set", &format!("{clamped}%")])
@@ -377,6 +389,8 @@ pub fn read_volume() -> Option<VolumeStatus> {
         }
     }
     if let Ok(out) = Command::new("pactl")
+        .env("LC_ALL", "C")
+        .env("LANGUAGE", "C")
         .args(["get-sink-volume", "@DEFAULT_SINK@"])
         .output()
     {
@@ -384,6 +398,8 @@ pub fn read_volume() -> Option<VolumeStatus> {
             let text = String::from_utf8_lossy(&out.stdout);
             if let Some(pct) = parse_pactl_percent(&text) {
                 let muted = Command::new("pactl")
+                    .env("LC_ALL", "C")
+                    .env("LANGUAGE", "C")
                     .args(["get-sink-mute", "@DEFAULT_SINK@"])
                     .output()
                     .ok()

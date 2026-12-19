@@ -17,9 +17,9 @@ use crate::popup;
 use crate::power_menu;
 
 /// Refresh lightweight sysfs/procfs status (CPU / MEM / NET) every 2 seconds.
-const SYS_POLL_INTERVAL: Duration = Duration::from_secs(2);
+pub(crate) const SYS_POLL_INTERVAL: Duration = Duration::from_secs(2);
 /// Live refresh cadence while the System Monitor popover is open (real-time net speed).
-const SYS_DETAIL_LIVE_INTERVAL: Duration = Duration::from_secs(1);
+pub(crate) const SYS_DETAIL_LIVE_INTERVAL: Duration = Duration::from_secs(1);
 
 fn monotonic_ms() -> u64 {
     std::time::SystemTime::now()
@@ -115,6 +115,15 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
     // Drain async audio / Wi-Fi worker replies.
     for reply in state.sys_worker.drain_replies() {
         match reply {
+            SysReply::Volume(volume) => {
+                if volume != state.sys.volume {
+                    state.sys.volume = volume;
+                    state.panel.dirty = true;
+                    if matches!(state.popover, Some(PopoverKind::Volume)) {
+                        state.popover_dirty = true;
+                    }
+                }
+            }
             SysReply::Audio { volume, sinks } => {
                 if volume != state.sys.volume {
                     state.sys.volume = volume;
@@ -203,6 +212,9 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
             if brightness_changed && matches!(state.popover, Some(PopoverKind::Brightness)) {
                 state.popover_dirty = true;
             }
+        }
+        if state.audio_watch.disabled && crate::hw_watch::audio_server_present() {
+            state.sys_worker.request_volume_refresh();
         }
         state.last_sys_poll = Instant::now();
     }

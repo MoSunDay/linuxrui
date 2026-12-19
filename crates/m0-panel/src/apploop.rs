@@ -11,7 +11,7 @@
 //! reports as "periodic UI" rather than "external event".
 
 use std::os::unix::io::AsFd;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use smithay_client_toolkit::reexports::calloop::generic::Generic;
 use smithay_client_toolkit::reexports::calloop::{
@@ -22,6 +22,10 @@ use smithay_client_toolkit::reexports::client::Connection;
 use wayland_client::{EventQueue, QueueHandle};
 
 use crate::glass_render::BarZone;
+use crate::hw_watch::{
+    self, AudioEventKind, AudioReadOutcome, AudioSpawnOutcome, AudioWatch, AudioWatchState,
+    BacklightWatch,
+};
 use crate::lifecycle::Phase;
 use crate::menu_model::{MenuAnchor, MenuModel};
 use crate::notify_model::NotifyView;
@@ -53,6 +57,7 @@ pub(crate) struct PanelLoop {
     pub(crate) sni: SniHandle,
     pub(crate) menu_handle: MenuHandle,
     pub(crate) sys_worker: SysWorkerHandle,
+    pub(crate) audio_watch: AudioWatchState,
     pub(crate) menu: MenuModel,
     /// The (anchor, chip x) of the fetch currently in flight.
     pub(crate) pending: Option<(MenuAnchor, u32)>,
@@ -111,17 +116,17 @@ pub(crate) fn run(
         state.watch.as_ref(),
         wake_rx,
     )?;
+    try_attach_audio_watch(&event_loop.handle(), state);
     while state.quit.is_none() && !state.panel.closed {
-        // Wake for clock ticks, 2s lightweight top-bar CPU/MEM/NET refresh,
-        // 1 Hz live throughput while System Monitor is open, or 500ms blink while
-        // any SNI tray item requests attention.
-        let mut timeout = next_clock_delay().min(Duration::from_secs(2));
-        if matches!(state.popover, Some(PopoverKind::SysLoad)) {
-            timeout = timeout.min(Duration::from_secs(1));
-        }
-        if state.sni.has_attention_item() {
-            timeout = timeout.min(Duration::from_millis(500));
-        }
+        try_attach_audio_watch(&event_loop.handle(), state);
+        let timeout = next_loop_timeout(
+            next_clock_delay(),
+            state.last_sys_poll.elapsed(),
+            matches!(state.popover, Some(PopoverKind::SysLoad)),
+            state.last_sys_detail_poll.elapsed(),
+            state.sni.has_attention_item(),
+            state.last_tray_blink.elapsed(),
+        );
         if let Err(e) = event_loop.dispatch(Some(timeout), state) {
             let t = crate::lifecycle::step(state.phase, crate::lifecycle::Event::Disconnected);
             for eff in &t.effects {
@@ -224,7 +229,134 @@ fn install_sources(
             })
             .map_err(|e| format!("config watch source: {e}"))?;
     }
+
+    // Backlight uevents: instant display brightness updates when Fn keys or
+    // external tools write `/sys/class/backlight/*/brightness` (zero polling).
+    if let Some(backlight) = BacklightWatch::open() {
+        let source = Generic::new(backlight, Interest::READ, Mode::Level);
+        let _ = handle.insert_source(source, |_, watch, state: &mut PanelLoop| {
+            if watch.drain_backlight_change() {
+                let next = glass_ui::sysinfo::read_brightness();
+                if next != state.sys.brightness {
+                    state.sys.brightness = next;
+                    state.panel.dirty = true;
+                    if matches!(state.popover, Some(PopoverKind::Brightness)) {
+                        state.popover_dirty = true;
+                    }
+                }
+            }
+            Ok(PostAction::Continue)
+        });
+    }
     Ok(())
+}
+
+/// Attach (or re-attach after PipeWire/PulseAudio restart) the event-driven
+/// `pactl subscribe` source when an audio server is reachable.
+fn try_attach_audio_watch(handle: &LoopHandle<'_, PanelLoop>, state: &mut PanelLoop) {
+    if state.audio_watch.active || state.audio_watch.disabled {
+        return;
+    }
+    if state
+        .audio_watch
+        .retry_at
+        .is_some_and(|deadline| Instant::now() < deadline)
+    {
+        return;
+    }
+    match AudioWatch::spawn() {
+        AudioSpawnOutcome::Running(watch) => {
+            state.audio_watch.line_buf.clear();
+            let source = Generic::new(watch, Interest::READ, Mode::Level);
+            let inserted = handle.insert_source(source, |_, w, st: &mut PanelLoop| {
+                let (ev, eof) = match w.read_events(&mut st.audio_watch.line_buf) {
+                    AudioReadOutcome::Active(ev) => (ev, false),
+                    AudioReadOutcome::Eof(ev) => (ev, true),
+                };
+                match ev {
+                    AudioEventKind::Topology if matches!(st.popover, Some(PopoverKind::Volume)) => {
+                        st.sys_worker.request_audio_refresh();
+                    }
+                    AudioEventKind::Topology | AudioEventKind::Volume => {
+                        st.sys_worker.request_volume_refresh();
+                    }
+                    AudioEventKind::None => {}
+                }
+                if eof {
+                    st.audio_watch.active = false;
+                    st.audio_watch.line_buf.clear();
+                    if w.ran_healthily() {
+                        st.audio_watch.failures = 0;
+                    }
+                    let delay = hw_watch::audio_retry_backoff(st.audio_watch.failures);
+                    st.audio_watch.failures = st.audio_watch.failures.saturating_add(1);
+                    st.audio_watch.retry_at = Some(Instant::now() + delay);
+                    return Ok(PostAction::Remove);
+                }
+                Ok(PostAction::Continue)
+            });
+            if inserted.is_ok() {
+                let needs_resync =
+                    state.audio_watch.has_connected_once || state.sys.volume.is_none();
+                state.audio_watch.active = true;
+                state.audio_watch.retry_at = None;
+                state.audio_watch.has_connected_once = true;
+                if needs_resync {
+                    if matches!(state.popover, Some(PopoverKind::Volume)) {
+                        state.sys_worker.request_audio_refresh();
+                    } else {
+                        state.sys_worker.request_volume_refresh();
+                    }
+                }
+            } else {
+                let delay = hw_watch::audio_retry_backoff(state.audio_watch.failures);
+                state.audio_watch.failures = state.audio_watch.failures.saturating_add(1);
+                state.audio_watch.retry_at = Some(Instant::now() + delay);
+            }
+        }
+        AudioSpawnOutcome::NotInstalled => {
+            state.audio_watch.disabled = true;
+        }
+        AudioSpawnOutcome::NoServer => {
+            // Re-check cheaply every 5s in case PipeWire starts after panel boot.
+            state.audio_watch.retry_at = Some(Instant::now() + Duration::from_secs(5));
+        }
+        AudioSpawnOutcome::Failed => {
+            let delay = hw_watch::audio_retry_backoff(state.audio_watch.failures);
+            state.audio_watch.failures = state.audio_watch.failures.saturating_add(1);
+            state.audio_watch.retry_at = Some(Instant::now() + delay);
+        }
+    }
+}
+
+/// Pure remaining-deadline calculation so unrelated Wayland/worker wakeups
+/// never stretch the 2s sys poll (or 1s SysLoad / 500ms blink cadence).
+pub(crate) fn next_loop_timeout(
+    clock_delay: Duration,
+    sys_elapsed: Duration,
+    sysload_open: bool,
+    sys_detail_elapsed: Duration,
+    has_attention: bool,
+    blink_elapsed: Duration,
+) -> Duration {
+    const MIN_SLEEP: Duration = Duration::from_millis(10);
+    let sys_rem = crate::housekeeping::SYS_POLL_INTERVAL
+        .saturating_sub(sys_elapsed)
+        .max(MIN_SLEEP);
+    let mut timeout = clock_delay.min(sys_rem);
+    if sysload_open {
+        let detail_rem = crate::housekeeping::SYS_DETAIL_LIVE_INTERVAL
+            .saturating_sub(sys_detail_elapsed)
+            .max(MIN_SLEEP);
+        timeout = timeout.min(detail_rem);
+    }
+    if has_attention {
+        let blink_rem = Duration::from_millis(500)
+            .saturating_sub(blink_elapsed)
+            .max(MIN_SLEEP);
+        timeout = timeout.min(blink_rem);
+    }
+    timeout
 }
 
 /// How often the rendered clock text actually changes: both 24h and 12h
@@ -287,5 +419,41 @@ mod tests {
             d <= clock_text_period() + Duration::from_millis(2),
             "delay {d:?} must not exceed one period"
         );
+    }
+
+    #[test]
+    fn loop_timeout_subtracts_elapsed_time_and_clamps_minimum() {
+        // An event at 1.8s into the 2s sys poll leaves 200ms, not a fresh 2s.
+        let t = next_loop_timeout(
+            Duration::from_secs(30),
+            Duration::from_millis(1_800),
+            false,
+            Duration::ZERO,
+            false,
+            Duration::ZERO,
+        );
+        assert_eq!(t, Duration::from_millis(200));
+
+        // Overdue elapsed time clamps to 10ms minimum to avoid zero-sleep spinning.
+        let t_min = next_loop_timeout(
+            Duration::from_secs(30),
+            Duration::from_secs(5),
+            false,
+            Duration::ZERO,
+            false,
+            Duration::ZERO,
+        );
+        assert_eq!(t_min, Duration::from_millis(10));
+
+        // Open SysLoad and attention blink further tighten the remaining deadline.
+        let t_blink = next_loop_timeout(
+            Duration::from_secs(30),
+            Duration::ZERO,
+            true,
+            Duration::from_millis(700),
+            true,
+            Duration::from_millis(450),
+        );
+        assert_eq!(t_blink, Duration::from_millis(50));
     }
 }

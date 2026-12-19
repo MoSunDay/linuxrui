@@ -196,13 +196,20 @@ pub fn set_volume_percent(pct: u8) {
 /// List available audio output sinks via `pactl` (PipeWire-Pulse / PulseAudio).
 pub fn list_audio_sinks() -> Vec<AudioSink> {
     let default_name = Command::new("pactl")
+        .env("LC_ALL", "C")
+        .env("LANGUAGE", "C")
         .args(["get-default-sink"])
         .output()
         .ok()
         .filter(|o| o.status.success())
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .unwrap_or_default();
-    let Ok(out) = Command::new("pactl").args(["list", "sinks"]).output() else {
+    let Ok(out) = Command::new("pactl")
+        .env("LC_ALL", "C")
+        .env("LANGUAGE", "C")
+        .args(["list", "sinks"])
+        .output()
+    else {
         return Vec::new();
     };
     if !out.status.success() {
