@@ -33,12 +33,12 @@ toml = "0.9"
 wayland-client = { version = "0.31", default-features = false }
 
 # Self-drawn pure-CUI xconsoler library crates (zero Slint/GTK/Qt/X11).
-# Local dual-repo development references ../xconsoler-src directly; CI/release
-# builds can pin `git = "https://github.com/MoSunDay/xconsoler.git", rev = "..."`
-# and keep local overrides via `.cargo/config.toml` `[patch]`.
-xconsoler-core = { path = "../xconsoler-src/crates/xconsoler-core", default-features = false }
-xconsoler-cui = { path = "../xconsoler-src/crates/xconsoler-cui" }
-xconsoler-wayland = { path = "../xconsoler-src/crates/xconsoler-wayland" }
+# Pinned to an immutable rev on GitHub so standalone clones & CI build without
+# a sibling checkout; local dual-repo development can override via
+# `.cargo/config.toml` `[patch."https://github.com/MoSunDay/xconsoler.git"]`.
+xconsoler-core = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "10e58d24e4f1f0ff9aeb46d5253d5766230ab5bf", default-features = false }
+xconsoler-cui = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "10e58d24e4f1f0ff9aeb46d5253d5766230ab5bf" }
+xconsoler-wayland = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "10e58d24e4f1f0ff9aeb46d5253d5766230ab5bf" }
 # Session-bus name wrapper for the launcher singleton (T3.4, ADR 0007).
 # Optional + default-off in m0-launcher; exact pin, offline vendor snapshot
 # covers the full closure. M2 re-runs the budget review before flipping it.
