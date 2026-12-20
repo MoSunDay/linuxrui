@@ -1,19 +1,24 @@
 //! `m0-xconsoler`: LinuxRUI's zero-Slint self-drawn pure-CUI unified launcher
 //! backed directly by `xconsoler-core`, `xconsoler-cui`, and `xconsoler-wayland`.
 
+mod blur_bridge;
 mod cli;
+mod reload;
 mod scan;
+mod theme_bridge;
+#[cfg(test)]
+mod theme_render_tests;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::{Arc, Mutex};
 
-use config_core::{Config, ThemePreference};
+use calloop::channel;
 use xconsoler_core::matcher::Candidate;
 use xconsoler_core::matcher_app;
-use xconsoler_cui::{glass_dark, glass_light, typography_from_pt, CuiTheme};
 use xconsoler_wayland::singleton::{self, Acquisition, Intent, IpcRequest};
-use xconsoler_wayland::{default_runtime_config, run_overlay};
+use xconsoler_wayland::{default_runtime_config, run_overlay, HostSignal};
 
 use cli::{parse_args, Cli, DEFAULT_APP_ID, USAGE};
 
@@ -44,24 +49,6 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-fn load_linuxrui_config() -> Config {
-    config_core::io::default_path()
-        .and_then(|p| config_core::io::load(&p).ok())
-        .unwrap_or_default()
-}
-
-/// Derive a frosted-glass `CuiTheme` from `config-core` (extended with live
-/// reload, `glass-ui` font stack & blur bridging in `04-2`).
-pub(crate) fn theme_from_config(cfg: &Config) -> CuiTheme {
-    let ap = &cfg.appearance;
-    let mut theme = match ap.theme {
-        ThemePreference::Light => glass_light(ap.opacity, ap.blur),
-        ThemePreference::Dark | ThemePreference::Auto => glass_dark(ap.opacity, ap.blur),
-    };
-    theme.typo = typography_from_pt(ap.font_size_pt, ap.corner_radius_px as f32);
-    theme
 }
 
 fn run_ui(cli: &Cli) -> Result<i32, String> {
@@ -104,13 +91,35 @@ fn run_ui(cli: &Cli) -> Result<i32, String> {
         None
     };
 
-    let lr_cfg = load_linuxrui_config();
+    let cfg_path = config_core::io::default_path();
+    let lr_cfg = theme_bridge::load_config_safe(cfg_path.as_deref());
+    let _locale = theme_bridge::detect_locale(
+        std::env::var("LC_ALL")
+            .or_else(|_| std::env::var("LC_MESSAGES"))
+            .or_else(|_| std::env::var("LANG"))
+            .ok()
+            .as_deref(),
+    );
+
+    let (host_tx, host_rx) = channel::channel::<HostSignal>();
+    let _reload_guard = cfg_path
+        .filter(|_| !isolated_test)
+        .and_then(|p| reload::start_config_watcher(p, lr_cfg.clone(), host_tx));
+
+    let blur_policy = Arc::new(Mutex::new(blur_bridge::blur_policy_from_config(
+        &lr_cfg,
+        DEFAULT_APP_ID,
+    )));
+
     let mut cfg = default_runtime_config(cli.store.clone());
     cfg.surface.mode = cli.mode;
     cfg.surface.app_id = DEFAULT_APP_ID.to_string();
     cfg.surface.margin_top = (lr_cfg.panel.height_px as i32) + 12;
     cfg.surface.blur = lr_cfg.appearance.blur;
-    cfg.theme = theme_from_config(&lr_cfg);
+    cfg.theme = theme_bridge::cui_theme_from_config(&lr_cfg);
+    cfg.fonts = Some(theme_bridge::font_stack_from_config(&lr_cfg));
+    cfg.surface_hooks = blur_bridge::make_surface_hooks(blur_policy);
+    cfg.host_rx = Some(host_rx);
     cfg.close_on_focus_loss = cli.close_on_focus_loss;
     cfg.initial_settings = cli.settings;
     cfg.initial_token = token;
@@ -121,7 +130,7 @@ fn run_ui(cli: &Cli) -> Result<i32, String> {
 
     if let Some(apps_dir) = cli.apps_dir.clone() {
         let apps = scan::scan_apps_in_dirs(&[apps_dir]);
-        cfg.hooks.list_apps = std::sync::Arc::new(move || apps.clone());
+        cfg.hooks.list_apps = Arc::new(move || apps.clone());
     }
 
     run_overlay(cfg)
@@ -159,24 +168,5 @@ fn run_headless_query(cli: &Cli, query: &str) {
         if let Candidate::App { id, name, .. } = cand {
             println!("{id}\t{name}");
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn theme_from_config_maps_light_and_dark_presets() {
-        let mut cfg = Config::default();
-        cfg.appearance.theme = ThemePreference::Light;
-        cfg.appearance.opacity = 85;
-        let light = theme_from_config(&cfg);
-        assert!(light.palette.is_light);
-        assert_eq!(light.palette.opacity_pct, 85);
-
-        cfg.appearance.theme = ThemePreference::Dark;
-        let dark = theme_from_config(&cfg);
-        assert!(!dark.palette.is_light);
     }
 }

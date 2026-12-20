@@ -2525,8 +2525,11 @@ dependencies = [
 name = "m0-xconsoler"
 version = "0.1.0"
 dependencies = [
+ "calloop 0.13.0",
  "config-core",
  "desktop-entry",
+ "glass-ui",
+ "png",
  "xconsoler-core",
  "xconsoler-cui",
  "xconsoler-wayland",
