@@ -7,6 +7,7 @@ mod app_provider;
 mod blur_bridge;
 mod cli;
 mod hooks_impl;
+mod opencoder_bridge;
 mod reload;
 mod theme_bridge;
 #[cfg(test)]
@@ -38,6 +39,10 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+
+    if let Some(action) = cli.opencoder_action {
+        return opencoder_bridge::run_opencoder(&cli, action);
+    }
 
     if let Some(query) = cli.query.as_deref() {
         run_headless_query(&cli, query);

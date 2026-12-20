@@ -5534,7 +5534,7 @@ dependencies = [
 [[package]]
 name = "xconsoler-core"
 version = "0.1.0"
-source = "git+https://github.com/MoSunDay/xconsoler.git?rev=28ac065c9a170877862e764fdf00cf83405ab151#28ac065c9a170877862e764fdf00cf83405ab151"
+source = "git+https://github.com/MoSunDay/xconsoler.git?rev=b43ea1962c9b59cb27054ef68589d1da63f1d963#b43ea1962c9b59cb27054ef68589d1da63f1d963"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -5547,7 +5547,7 @@ dependencies = [
 [[package]]
 name = "xconsoler-cui"
 version = "0.1.0"
-source = "git+https://github.com/MoSunDay/xconsoler.git?rev=28ac065c9a170877862e764fdf00cf83405ab151#28ac065c9a170877862e764fdf00cf83405ab151"
+source = "git+https://github.com/MoSunDay/xconsoler.git?rev=b43ea1962c9b59cb27054ef68589d1da63f1d963#b43ea1962c9b59cb27054ef68589d1da63f1d963"
 dependencies = [
  "ab_glyph",
  "ab_glyph_rasterizer",
@@ -5556,9 +5556,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "xconsoler-voice"
+version = "0.1.0"
+source = "git+https://github.com/MoSunDay/xconsoler.git?rev=b43ea1962c9b59cb27054ef68589d1da63f1d963#b43ea1962c9b59cb27054ef68589d1da63f1d963"
+
+[[package]]
 name = "xconsoler-wayland"
 version = "0.1.0"
-source = "git+https://github.com/MoSunDay/xconsoler.git?rev=28ac065c9a170877862e764fdf00cf83405ab151#28ac065c9a170877862e764fdf00cf83405ab151"
+source = "git+https://github.com/MoSunDay/xconsoler.git?rev=b43ea1962c9b59cb27054ef68589d1da63f1d963#b43ea1962c9b59cb27054ef68589d1da63f1d963"
 dependencies = [
  "calloop 0.13.0",
  "calloop-wayland-source",
@@ -5567,6 +5572,7 @@ dependencies = [
  "wayland-protocols",
  "xconsoler-core",
  "xconsoler-cui",
+ "xconsoler-voice",
  "xkeysym",
 ]
 

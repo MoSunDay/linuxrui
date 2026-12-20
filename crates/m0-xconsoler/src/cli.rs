@@ -8,6 +8,8 @@ use xconsoler_wayland::SurfaceMode;
 
 /// Wayland layer namespace / XDG `app_id` aligned with Wayfire frosted-glass rules.
 pub const DEFAULT_APP_ID: &str = "m0-xconsoler";
+/// Wayland layer namespace / XDG `app_id` for the OpenCoder voice overlay (`Ctrl+K`).
+pub const VOICE_APP_ID: &str = "m0-xconsoler-voice";
 
 pub const USAGE: &str = "\
 m0-xconsoler — LinuxRUI self-drawn pure-CUI unified launcher (zero Slint)
@@ -28,7 +30,23 @@ OPTIONS:
     --inject-keys <spec>    scripted key sequence for automated Wayland tests
     --inject-text <spec>    scripted IME preedit/commit sequence for tests
     --inject-delay-ms <n>   delay before scripted injection starts (default: 80)
+    --opencoder-toggle      toggle continuous full-duplex OpenCoder voice overlay (Ctrl+K)
+    --opencoder-stop        stop active OpenCoder voice session and exit 0
+    --opencoder-cancel      cancel active speech/turn/TTS while keeping session
+    --opencoder-flush       immediately submit currently spoken utterance
+    --opencoder-status      print active OpenCoder voice session JSON status
+    --opencoder-config <p>  override voice/OpenCoder TOML config file path
     -h, --help              show this help";
+
+/// OpenCoder full-duplex voice-control sub-action (`Ctrl+K`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpencoderAction {
+    Toggle,
+    Stop,
+    Cancel,
+    Flush,
+    Status,
+}
 
 /// Parsed command line (plain immutable data).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +63,8 @@ pub struct Cli {
     pub inject_keys: Option<String>,
     pub inject_text: Option<String>,
     pub inject_delay_ms: u64,
+    pub opencoder_action: Option<OpencoderAction>,
+    pub opencoder_config: Option<PathBuf>,
 }
 
 /// Parse argv (skipping argv[0]).
@@ -62,6 +82,8 @@ pub fn parse_args(args: &[String]) -> Result<Cli, String> {
         inject_keys: None,
         inject_text: None,
         inject_delay_ms: 80,
+        opencoder_action: None,
+        opencoder_config: None,
     };
 
     let mut i = 1;
@@ -90,6 +112,20 @@ pub fn parse_args(args: &[String]) -> Result<Cli, String> {
                 cli.inject_delay_ms = raw
                     .parse::<u64>()
                     .map_err(|_| format!("invalid --inject-delay-ms {raw:?}"))?;
+            }
+            "--opencoder-toggle" | "--opencoder" => {
+                cli.opencoder_action = Some(OpencoderAction::Toggle);
+            }
+            "--opencoder-stop" => cli.opencoder_action = Some(OpencoderAction::Stop),
+            "--opencoder-cancel" => cli.opencoder_action = Some(OpencoderAction::Cancel),
+            "--opencoder-flush" => cli.opencoder_action = Some(OpencoderAction::Flush),
+            "--opencoder-status" => cli.opencoder_action = Some(OpencoderAction::Status),
+            "--opencoder-config" => {
+                cli.opencoder_config = Some(PathBuf::from(next_val(
+                    args,
+                    &mut i,
+                    "--opencoder-config",
+                )?));
             }
             other => return Err(format!("unknown argument: {other}")),
         }
@@ -169,5 +205,34 @@ mod tests {
         ] {
             assert!(parse_args(&argv(bad)).is_err(), "expected err for {bad:?}");
         }
+    }
+
+    #[test]
+    fn opencoder_voice_flags_parse_cleanly() {
+        let tog = parse_args(&argv(&[
+            "--opencoder-toggle",
+            "--opencoder-config",
+            "/tmp/oc.toml",
+        ]))
+        .unwrap();
+        assert_eq!(tog.opencoder_action, Some(OpencoderAction::Toggle));
+        assert_eq!(tog.opencoder_config, Some(PathBuf::from("/tmp/oc.toml")));
+
+        assert_eq!(
+            parse_args(&argv(&["--opencoder-status"])).unwrap().opencoder_action,
+            Some(OpencoderAction::Status)
+        );
+        assert_eq!(
+            parse_args(&argv(&["--opencoder-stop"])).unwrap().opencoder_action,
+            Some(OpencoderAction::Stop)
+        );
+        assert_eq!(
+            parse_args(&argv(&["--opencoder-cancel"])).unwrap().opencoder_action,
+            Some(OpencoderAction::Cancel)
+        );
+        assert_eq!(
+            parse_args(&argv(&["--opencoder-flush"])).unwrap().opencoder_action,
+            Some(OpencoderAction::Flush)
+        );
     }
 }
