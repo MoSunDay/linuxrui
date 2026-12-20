@@ -11,7 +11,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 RELEASE_DIR="$REPO_ROOT/target/release"
 WF_DIR="$REPO_ROOT/deploy/wayfire"
 
-for bin in m0-panel m0-launcher m0-settings; do
+for bin in m0-panel m0-xconsoler m0-settings; do
     if [ ! -x "$RELEASE_DIR/$bin" ]; then
         echo "preview-in-window: missing $RELEASE_DIR/$bin — build release binaries first" >&2
         exit 1
@@ -71,7 +71,7 @@ kawase_offset = 2.0
 kawase_degrade = 6
 kawase_iterations = 2
 saturation = 1.0
-blur_by_default = (type is "toplevel" | type is "panel" | type is "overlay" | type is "popup" | type is "menu" | app_id is "m0-panel" | app_id is "m0-launcher" | app_id is "m0-menu" | app_id is "m0-notify" | app_id is "m0-power" | app_id is "m0-popover" | app_id is "m0-settings" | app_id is "foot") & !(app_id is "m0-dismiss" | app_id is "wechat" | app_id is "WeChatAppEx" | app_id is "WeChatAppEx.real")
+blur_by_default = (type is "toplevel" | type is "panel" | type is "overlay" | type is "popup" | type is "menu" | app_id is "m0-panel" | app_id is "m0-xconsoler" | app_id is "xconsoler" | app_id is "m0-menu" | app_id is "m0-notify" | app_id is "m0-power" | app_id is "m0-popover" | app_id is "m0-settings" | app_id is "foot") & !(app_id is "m0-dismiss" | app_id is "xconsoler-dismiss" | app_id is "wechat" | app_id is "WeChatAppEx" | app_id is "WeChatAppEx.real")
 
 [workarounds]
 dynamic_repaint_delay = true
@@ -84,7 +84,7 @@ dark = true
 opacity = 78
 blur = true
 icon_theme = Papirus-Dark
-ignore_views = app_id is "m0-settings" | app_id is "m0-launcher"
+ignore_views = app_id is "m0-settings" | app_id is "m0-xconsoler" | app_id is "xconsoler" | app_id is "m0-launcher"
 
 [animate]
 open_animation = fade
@@ -110,11 +110,11 @@ activate = <alt> KEY_TAB
 activate_backward = <alt> <shift> KEY_TAB
 
 [window-rules]
-rule_glass_alpha = on created if type is "toplevel" & !(app_id is "foot" | app_id is "m0-settings" | app_id is "m0-launcher" | app_id is "terminator-rust" | app_id is "mpv" | app_id is "vlc" | app_id is "wechat" | app_id is "WeChatAppEx" | app_id is "WeChatAppEx.real") then set alpha 0.87
+rule_glass_alpha = on created if type is "toplevel" & !(app_id is "foot" | app_id is "m0-settings" | app_id is "m0-xconsoler" | app_id is "xconsoler" | app_id is "m0-launcher" | app_id is "terminator-rust" | app_id is "mpv" | app_id is "vlc" | app_id is "wechat" | app_id is "WeChatAppEx" | app_id is "WeChatAppEx.real") then set alpha 0.87
 
 [command]
-binding_launcher = <alt> KEY_F2 | <super> KEY_R
-command_launcher = $RELEASE_DIR/m0-launcher --toggle --close-on-focus-loss
+binding_xconsoler = <super> KEY_SPACE | <alt> KEY_D | <alt> KEY_F2 | <alt> KEY_F3 | <super> KEY_R | <alt> KEY_F1 | <ctrl> KEY_ESC
+command_xconsoler = $RELEASE_DIR/m0-xconsoler --toggle --close-on-focus-loss
 binding_terminal = <ctrl> <alt> KEY_T | <super> KEY_T | <super> KEY_ENTER
 command_terminal = $TERM_CMD
 binding_settings = <super> KEY_S
@@ -152,30 +152,6 @@ echo "   Config sandbox : $TMP (host XFCE / gsettings / LightDM untouched)"
 echo "   Close preview  : click the Wayfire window close button or stop this task"
 
 XDG_DATA_DIRS="${XDG_DATA_DIRS:-/usr/local/share:/usr/share}:/var/lib/snapd/desktop"
-
-# Resize, center, and raise the nested X11 window once wlroots maps it, then
-# cleanly terminate Wayfire when the user closes that X11 window (avoiding NOOP-1 linger).
-if command -v xdotool >/dev/null 2>&1; then
-    (
-        wid=""
-        for _ in $(seq 1 40); do
-            wid="$(DISPLAY="$DISPLAY" XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}" xwininfo -root -tree 2>/dev/null | awk '/"wlroots - X11-/{print $1; exit}' || true)"
-            if [ -n "$wid" ]; then
-                DISPLAY="$DISPLAY" XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}" xdotool windowsize "$wid" 2160 1350 windowmove "$wid" 360 220 windowraise "$wid" windowactivate "$wid" 2>/dev/null || true
-                break
-            fi
-            sleep 0.15
-        done
-        if [ -n "$wid" ]; then
-            while DISPLAY="$DISPLAY" XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}" xwininfo -id "$wid" >/dev/null 2>&1; do
-                sleep 0.5
-            done
-            for p in $(ps -eo pid,args | awk -v pat="$TMP/wayfire.ini" 'index($0, pat) && !/awk/ {print $1}'); do
-                kill "$p" 2>/dev/null || true
-            done
-        fi
-    ) &
-fi
 
 dbus-run-session -- env \
     -u GDK_SCALE \

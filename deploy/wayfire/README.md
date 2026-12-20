@@ -6,7 +6,7 @@ Reversible replacement for XFCE with GPU Kawase backdrop blur (`wayfire`), HiDPI
 
 Set `font_size_pt` (default `12 pt` = `16 px` logical @ 96 DPI, matching `terminator-rust`'s `font_size: 16.0`) and `font_family` (default `"Noto Sans"`) in `~/.config/m0/config.toml` or via the **全局统一字号** slider in `m0-settings`. Saving automatically synchronizes:
 
-- `m0-panel`, `m0-launcher`, `m0-settings`, notifications, tray & power menus (`inotify` live reload)
+- `m0-panel`, `m0-xconsoler`, `m0-settings`, notifications, tray & power menus (`inotify` live reload)
 - GTK3 & GTK4 (`settings.ini` + live `gsettings`)
 - Qt5 & Qt6 (via `QT_QPA_PLATFORMTHEME=gtk3` using system `libqgtk3.so`)
 - Wayfire server-side titlebars (`wayfire.ini [decoration]`, live-reloaded)
@@ -40,16 +40,24 @@ Set `font_size_pt` (default `12 pt` = `16 px` logical @ 96 DPI, matching `termin
    # or: ./deploy/switch-to-m0.sh --rollback
    ```
 
-## Key Shortcuts (Aligned with XFCE; `Super+Space` kept free for `xconsoler`)
+## Unified Native Wayland Launcher (`m0-xconsoler`)
+
+The top-left **应用 / Apps** pill in `m0-panel` and all global launcher shortcuts activate the self-drawn pure-CUI native Wayland `m0-xconsoler` overlay (zero Slint / GTK / Qt / XWayland / terminal-wrapper helpers):
+
+- **Single-instance IPC**: `$XDG_RUNTIME_DIR/xconsoler-$WAYLAND_DISPLAY.sock` (`toggle` / `show` / `dismiss` / `settings`).
+- **Backdrop blur rules**: Wayfire `[blur] blur_by_default` explicitly blurs `m0-xconsoler` / `xconsoler` and explicitly excludes the invisible click-outside catcher `xconsoler-dismiss`.
+- **Compatibility wrapper**: `/usr/local/bin/m0-xconsoler-toggle` (installed from `deploy/wayfire/m0-xconsoler-toggle.sh`) remains available as a thin wrapper invoking `m0-xconsoler --toggle --close-on-focus-loss` (falling back to standalone `xconsoler`).
+
+## Key Shortcuts (Unified on `m0-xconsoler`)
 
 | Shortcut | Action |
 |---|---|
-| `Alt+F2` / `Alt+F3` / `Super+R` / `Alt+F1` | Toggle `m0-launcher` |
+| `Super+Space` / `Alt+D` / `Alt+F2` / `Alt+F3` / `Super+R` / `Alt+F1` / `Ctrl+Esc` | Toggle `m0-xconsoler` (also via top-left `应用` pill) |
 | `Ctrl+Alt+T` / `Super+T` / `Super+Enter` | Terminal (`terminator-rust`, fallback `foot`) |
-| `Super+E` / `Super+F` | Thunar file manager |
-| `Super+W` | Browser (Firefox, session-aware HiDPI launcher) |
+| `Super+E` / `Super+F` / `Ctrl+Alt+F` | File manager (`/usr/local/bin/m0-file-manager`) |
+| `Super+W` | Browser (Chrome / Firefox session-aware HiDPI launcher) |
 | `Super+S` | `m0-settings` (Appearance, Display, Audio, Network, Bluetooth, Task Manager) |
-| `Ctrl+Shift+Esc` | Task manager (`xfce4-taskmanager`) |
+| `Ctrl+Shift+Esc` | Native frosted-glass System Monitor popover (`m0-panel` `SIGUSR1`) |
 | `Super+P` / `XF86Display` | Display & multi-monitor layout (`wdisplays`) |
 | `Ctrl+Alt+Delete` | Toggle Session & Power menu (Settings / Lock / Suspend / Logout / Reboot / Shutdown) |
 | `Super+L` / `Ctrl+Alt+L` | Lock screen (`swaylock`) |

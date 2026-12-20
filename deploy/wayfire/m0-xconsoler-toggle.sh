@@ -1,55 +1,29 @@
 #!/usr/bin/env bash
-# Wayland-native global Super+Space / Alt+D toggle bridge for xconsoler.
-# Invoked directly by Wayfire [command] so it works globally over BOTH Wayland
-# native windows (terminator-rust, foot, firefox, m0-settings) and XWayland.
-set -u
+# Thin compatibility wrapper for native Wayland CUI launcher (m0-xconsoler / xconsoler).
+# Preserves the /usr/local/bin/m0-xconsoler-toggle entry point for external scripts
+# and user bindings without any X11/XWayland or terminal-wrapper helpers.
+set -euo pipefail
 
-BAR_SCRIPT="${HOME}/.local/lib/spacelaunch/spacelaunch-bar.sh"
-AUTOCLOSE="${HOME}/.local/lib/spacelaunch/spacelaunch-autoclose.py"
-STATE_FILE="${XDG_RUNTIME_DIR:-/tmp}/m0-xconsoler-shown"
-
-ensure_autoclose() {
-    if [ -f "$AUTOCLOSE" ] && ! pgrep -f "spacelaunch-autoclose\.py" >/dev/null 2>&1; then
-        nohup python3 "$AUTOCLOSE" >>/tmp/spcrelay.log 2>&1 </dev/null &
+resolve_bin() {
+    if [ -n "${M0_XCONSOLER_BIN:-}" ] && [ -x "$M0_XCONSOLER_BIN" ]; then
+        printf '%s\n' "$M0_XCONSOLER_BIN"
+        return 0
     fi
+    for candidate in m0-xconsoler xconsoler; do
+        if command -v "$candidate" >/dev/null 2>&1; then
+            command -v "$candidate"
+            return 0
+        fi
+    done
+    return 1
 }
 
-find_xconsoler_win() {
-    command -v xdotool >/dev/null 2>&1 || return 1
-    local win=""
-    win="$(xdotool search --name '^xconsoler' 2>/dev/null | head -n1 || true)"
-    if [ -z "$win" ]; then
-        win="$(xdotool search --name '^xcbar$' 2>/dev/null | head -n1 || true)"
-    fi
-    [ -n "$win" ] && printf '%s\n' "$win"
+BIN="$(resolve_bin)" || {
+    echo "m0-xconsoler-toggle: neither m0-xconsoler nor xconsoler found in PATH" >&2
+    exit 127
 }
 
-export DISPLAY="${DISPLAY:-:0}"
-
-WIN="$(find_xconsoler_win || true)"
-if [ -z "$WIN" ]; then
-    if [ -x "$BAR_SCRIPT" ]; then
-        ensure_autoclose
-        echo "1" > "$STATE_FILE"
-        nohup "$BAR_SCRIPT" >>/tmp/spcrelay.log 2>&1 </dev/null &
-    fi
-    exit 0
+if [ "$#" -gt 0 ]; then
+    exec "$BIN" "$@"
 fi
-
-# Detect whether the XWayland window is currently mapped (visible) or hidden.
-MAP_STATE=""
-if command -v xwininfo >/dev/null 2>&1; then
-    MAP_STATE="$(xwininfo -id "$WIN" 2>/dev/null | awk -F': ' '/Map State:/{print $2; exit}' || true)"
-fi
-if [ -z "$MAP_STATE" ] && [ -f "$STATE_FILE" ]; then
-    [ "$(cat "$STATE_FILE" 2>/dev/null)" = "1" ] && MAP_STATE="IsViewable" || MAP_STATE="IsUnMapped"
-fi
-
-if [ "$MAP_STATE" = "IsViewable" ]; then
-    xdotool windowunmap "$WIN" 2>/dev/null || true
-    echo "0" > "$STATE_FILE"
-else
-    ensure_autoclose
-    xdotool windowmap "$WIN" windowmove "$WIN" 0 46 windowraise "$WIN" windowfocus --sync "$WIN" 2>/dev/null || true
-    echo "1" > "$STATE_FILE"
-fi
+exec "$BIN" --toggle --close-on-focus-loss

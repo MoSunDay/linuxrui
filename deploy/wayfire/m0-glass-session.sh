@@ -79,7 +79,7 @@ if [ -z "${M0_LANG:-}" ]; then
 fi
 
 # Chinese IME (fcitx5 + IOR) Wayland + XWayland bridge:
-# - Native Wayland apps (m0-launcher, terminator-rust/winit, foot, GTK3/4, Firefox, Electron)
+# - Native Wayland apps (m0-xconsoler, terminator-rust/winit, foot, GTK3/4, Firefox, Electron)
 #   use Wayfire's zwp_text_input_v3 -> fcitx5 waylandim directly with exact cursor-following
 #   popups when GTK_IM_MODULE is unset.
 # - Clear stale XAUTHORITY from any prior X11 session so XWayland XIM connects cleanly.
