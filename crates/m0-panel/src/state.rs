@@ -91,6 +91,7 @@ pub struct PanelState {
     /// Optional client-requested Wayland backdrop blur (ext-background-effect / KWin).
     pub blur: BlurManager,
     pub bar_blur: Option<SurfaceBlur>,
+    pub bar_blur_key: Option<(u32, u32, bool)>,
 }
 
 /// Which surface a pointer sample landed on.
@@ -222,6 +223,7 @@ impl PanelState {
             shell: layer_shell,
             blur,
             bar_blur: None,
+            bar_blur_key: None,
         })
     }
 

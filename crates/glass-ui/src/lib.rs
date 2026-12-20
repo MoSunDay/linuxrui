@@ -15,6 +15,7 @@
 
 pub mod blur;
 pub mod canvas;
+mod canvas_icons;
 pub mod font_catalog;
 pub mod font_sync;
 pub mod fontconfig_xml;

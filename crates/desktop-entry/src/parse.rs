@@ -8,6 +8,9 @@
 //! breakage (no main group, missing `Type`/`Name`, application without `Exec`)
 //! is fatal.
 
+use std::borrow::Cow;
+use std::collections::HashSet;
+
 use crate::localized::{split_string_list, LocalizedString, LocalizedStringList};
 use crate::{DesktopAction, DesktopEntry, Diagnostic, DiagnosticKind, EntryType, ParseError};
 
@@ -17,7 +20,7 @@ pub fn parse_desktop_entry(text: &str) -> Result<DesktopEntry, ParseError> {
     let mut actions: Vec<DesktopAction> = Vec::new();
     let mut listed_ids: Vec<String> = Vec::new();
     let mut group: Group = Group::BeforeFirst;
-    let mut seen_keys: Vec<String> = Vec::new();
+    let mut seen_keys: HashSet<(&str, Option<&str>)> = HashSet::new();
     for (index, raw) in text.lines().enumerate() {
         let line_no = index + 1;
         let line = raw.trim();
@@ -60,21 +63,27 @@ pub fn parse_desktop_entry(text: &str) -> Result<DesktopEntry, ParseError> {
             push_diag(&mut entry, line_no, DiagnosticKind::InvalidKey, raw_key);
             continue;
         };
-        let unique = format!("{group:?}/{name}/{}", locale.as_deref().unwrap_or_default());
-        if seen_keys.contains(&unique) {
+        if !seen_keys.insert((name, locale)) {
             push_diag(&mut entry, line_no, DiagnosticKind::DuplicateKey, name);
             continue;
         }
-        seen_keys.push(unique);
-        let value = unescape_value(value);
         match group {
             Group::BeforeFirst => {
                 push_diag(&mut entry, line_no, DiagnosticKind::KeyBeforeGroup, name);
             }
             Group::Ignored => {}
-            Group::Main if name == "Actions" => listed_ids = split_string_list(&value),
-            Group::Main => apply_main_key(&mut entry, name, locale, &value),
-            Group::Action(i) => apply_action_key(&mut actions[i], name, locale, &value),
+            Group::Main if name == "Actions" => {
+                let value = unescape_value(value);
+                listed_ids = split_string_list(&value);
+            }
+            Group::Main => {
+                let value = unescape_value(value);
+                apply_main_key(&mut entry, name, locale.map(str::to_string), &value);
+            }
+            Group::Action(i) => {
+                let value = unescape_value(value);
+                apply_action_key(&mut actions[i], name, locale.map(str::to_string), &value);
+            }
         }
     }
     if !seen_main {
@@ -143,7 +152,7 @@ enum Group {
 
 struct KeyRef<'a> {
     name: &'a str,
-    locale: Option<String>,
+    locale: Option<&'a str>,
 }
 
 fn push_diag(entry: &mut DesktopEntry, line: usize, kind: DiagnosticKind, detail: &str) {
@@ -168,7 +177,7 @@ fn parse_key(raw: &str) -> Option<KeyRef<'_>> {
             if !is_locale(locale) {
                 return None;
             }
-            (&raw[..open], Some(locale.to_string()))
+            (&raw[..open], Some(locale))
         }
     };
     if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
@@ -188,8 +197,11 @@ fn is_action_id(id: &str) -> bool {
     !id.is_empty() && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
-/// The spec allows `\s`, `\n`, `\t` and `\\` escapes in values.
-fn unescape_value(value: &str) -> String {
+/// The spec allows `\s`, `\n`, `\t` and `\\` escapes in values (zero-alloc fast path).
+fn unescape_value(value: &str) -> Cow<'_, str> {
+    if !value.contains('\\') {
+        return Cow::Borrowed(value);
+    }
     let mut out = String::with_capacity(value.len());
     let mut chars = value.chars();
     while let Some(c) = chars.next() {
@@ -211,7 +223,7 @@ fn unescape_value(value: &str) -> String {
             out.push(c);
         }
     }
-    out
+    Cow::Owned(out)
 }
 
 fn parse_bool(value: &str) -> Option<bool> {

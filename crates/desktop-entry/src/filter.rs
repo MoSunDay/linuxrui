@@ -3,8 +3,10 @@
 //! `TryExec` PATH lookup. Scanning/watching is a later milestone; these
 //! functions only operate on already-parsed [`LocatedEntry`] values.
 
-use crate::{DesktopEntry, EntryType};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+
+use crate::{DesktopEntry, EntryType};
 
 /// One parsed file with its desktop ID, source path and search priority.
 /// Lower `priority` wins (0 = first `$XDG_DATA_DIRS/applications` entry).
@@ -43,15 +45,16 @@ pub fn parse_current_desktops(raw: Option<&str>) -> Vec<String> {
 /// winning `Hidden=true` masks the whole ID (spec: Hidden means "deleted").
 /// Masked IDs are excluded from the result entirely.
 pub fn resolve_desktop_ids(items: &[LocatedEntry]) -> Vec<&LocatedEntry> {
-    let mut winners: Vec<&LocatedEntry> = Vec::new();
+    let mut winners: Vec<&LocatedEntry> = Vec::with_capacity(items.len());
+    let mut by_id: HashMap<&str, usize> = HashMap::with_capacity(items.len());
     for item in items {
-        match winners.iter_mut().find(|w| w.desktop_id == item.desktop_id) {
-            Some(current) => {
-                if item.priority < current.priority {
-                    *current = item;
-                }
+        if let Some(&idx) = by_id.get(item.desktop_id.as_str()) {
+            if item.priority < winners[idx].priority {
+                winners[idx] = item;
             }
-            None => winners.push(item),
+        } else {
+            by_id.insert(item.desktop_id.as_str(), winners.len());
+            winners.push(item);
         }
     }
     winners.into_iter().filter(|w| !w.entry.hidden).collect()

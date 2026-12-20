@@ -174,6 +174,17 @@ impl PopupSurface {
         false
     }
 
+    /// True when the popup is configured and has a free SHM slot, allowing
+    /// callers to skip expensive software rasterization when a frame would be
+    /// discarded.
+    pub fn can_draw(&self) -> bool {
+        !self.closed
+            && self.configured
+            && (self.slots.is_empty()
+                || (0..self.slots.len())
+                    .any(|i| i != self.attached && self.slots[i].free.load(Ordering::SeqCst)))
+    }
+
     pub fn draw(&mut self, qh: &QueueHandle<PanelState>, pixels: &[u8]) -> Result<bool, String> {
         if self.closed || !self.configured {
             return Ok(false);

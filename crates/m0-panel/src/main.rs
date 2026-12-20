@@ -30,6 +30,7 @@ mod theme;
 // wakeup, and the cross-thread wake socket the workers signal through.
 mod apploop;
 mod housekeeping;
+mod housekeeping_popups;
 mod hw_watch;
 mod wake;
 // T5.5 apply loop (ADR 0011): startup load + inotify self-reload; the
@@ -431,17 +432,21 @@ pub(crate) fn draw_glass(
     let slot = slot.ok_or("no free shm slot (all buffers busy at compositor)")?;
     state.panel.slots[slot].free.store(false, Ordering::SeqCst);
 
-    if state.runtime.glass.blur {
-        state.panel.blur.apply(
-            state.panel.compositor.wl_compositor(),
-            &state.panel.surface,
-            w as i32,
-            h as i32,
-            &mut state.panel.bar_blur,
-            &state.qh,
-        );
-    } else {
-        glass_ui::blur::BlurManager::clear(&mut state.panel.bar_blur);
+    let blur_key = (w, h, state.runtime.glass.blur);
+    if state.panel.bar_blur_key != Some(blur_key) {
+        if state.runtime.glass.blur {
+            state.panel.blur.apply(
+                state.panel.compositor.wl_compositor(),
+                &state.panel.surface,
+                w as i32,
+                h as i32,
+                &mut state.panel.bar_blur,
+                &state.qh,
+            );
+        } else {
+            glass_ui::blur::BlurManager::clear(&mut state.panel.bar_blur);
+        }
+        state.panel.bar_blur_key = Some(blur_key);
     }
 
     let tasks = state.panel.tasklist.items();

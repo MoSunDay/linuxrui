@@ -167,14 +167,17 @@ pub fn load_fonts_for_family(family: &str) -> (FontStack, Vec<PathBuf>) {
     load_fonts_for_pair(family, "")
 }
 
-/// Load a system [`FontStack`] honoring exact `(ui_family, cjk_family)` via fontconfig
-/// lookup first, followed by filesystem tier fallbacks so CJK + Latin glyphs never tofu.
-pub fn load_fonts_for_pair(ui_family: &str, cjk_family: &str) -> (FontStack, Vec<PathBuf>) {
+/// Resolve ordered system font paths honoring `(ui_family, cjk_family)` without
+/// loading or discarding any `FontStack` bytes (used by `m0-xconsoler` and
+/// `load_fonts_for_pair`).
+pub fn resolve_font_paths_for_pair(ui_family: &str, cjk_family: &str) -> Vec<PathBuf> {
     let mut paths: Vec<PathBuf> = Vec::new();
     for fam in [ui_family, cjk_family] {
-        if let Some(p) = crate::font_catalog::resolve_font_file(fam) {
-            if !paths.contains(&p) {
-                paths.push(p);
+        if !fam.trim().is_empty() {
+            if let Some(p) = crate::font_catalog::resolve_font_file(fam) {
+                if !paths.contains(&p) {
+                    paths.push(p);
+                }
             }
         }
     }
@@ -183,40 +186,54 @@ pub fn load_fonts_for_pair(ui_family: &str, cjk_family: &str) -> (FontStack, Vec
             paths.push(p);
         }
     }
+    paths
+}
+
+/// Load a system [`FontStack`] honoring exact `(ui_family, cjk_family)` via fontconfig
+/// lookup first, followed by filesystem tier fallbacks so CJK + Latin glyphs never tofu.
+pub fn load_fonts_for_pair(ui_family: &str, cjk_family: &str) -> (FontStack, Vec<PathBuf>) {
+    let paths = resolve_font_paths_for_pair(ui_family, cjk_family);
     let refs: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();
     (FontStack::from_paths(&refs), paths)
 }
 
-/// Shape `text` at `px`, truncating with `"…"` if its pixel width exceeds `max_w`.
+/// Single-pass `O(L)` elision: measures character advances without rasterizing
+/// and calls `fonts.shape()` exactly once on the final visible string.
 pub fn shape_elided(fonts: &FontStack, text: &str, px: u32, max_w: u32) -> ShapedText {
     if text.is_empty() || max_w == 0 {
         return ShapedText::default();
     }
-    let full = fonts.shape(text, px);
-    if full.width_px <= max_w {
-        return full;
-    }
-    let chars: Vec<char> = text.chars().collect();
-    let mut lo = 0usize;
-    let mut hi = chars.len();
-    let mut best = fonts.shape("…", px);
-    while lo < hi {
-        let mid = (lo + hi).div_ceil(2);
-        let mut candidate: String = chars[..mid].iter().collect();
-        candidate.push('…');
-        let shaped = fonts.shape(&candidate, px);
-        if shaped.width_px <= max_w {
-            best = shaped;
-            lo = mid;
-        } else {
-            hi = mid - 1;
+    let px = px.max(1);
+    let limit = max_w as f32;
+    let ell_w = fonts.char_advance('…', px);
+    let budget = (limit - ell_w).max(0.0);
+
+    let mut used = 0.0_f32;
+    let mut cut_byte = 0usize;
+    let mut overflowed = false;
+    for (byte_idx, ch) in text.char_indices() {
+        let adv = fonts.char_advance(ch, px);
+        if used + adv <= budget {
+            cut_byte = byte_idx + ch.len_utf8();
+        }
+        used += adv;
+        if used.round() > limit {
+            overflowed = true;
+            break;
         }
     }
-    best
+    if !overflowed {
+        return fonts.shape(text, px);
+    }
+    let mut out = String::with_capacity(cut_byte + 3);
+    out.push_str(&text[..cut_byte]);
+    out.push('…');
+    fonts.shape(&out, px)
 }
 
-/// Word-wrap `text` (handles both space-separated Latin and character-breakable CJK)
-/// into at most `max_lines` lines each fitting within `max_w` pixels.
+/// Single-pass `O(L)` word-wrap (handles both space-separated Latin and
+/// character-breakable CJK) into at most `max_lines` lines each fitting within
+/// `max_w` pixels, measuring via `char_advance` and shaping each output line once.
 pub fn wrap_lines(
     fonts: &FontStack,
     text: &str,
@@ -227,18 +244,21 @@ pub fn wrap_lines(
     if text.is_empty() || max_w == 0 || max_lines == 0 {
         return Vec::new();
     }
+    let px = px.max(1);
+    let limit = max_w as f32;
     let mut lines: Vec<String> = Vec::new();
     let mut current = String::new();
+    let mut cur_w = 0.0_f32;
 
     for raw_line in text.lines() {
         for ch in raw_line.chars() {
             if lines.len() >= max_lines {
                 break;
             }
-            let mut trial = current.clone();
-            trial.push(ch);
-            if fonts.shape(&trial, px).width_px <= max_w || current.is_empty() {
-                current = trial;
+            let adv = fonts.char_advance(ch, px);
+            if (cur_w + adv).round() <= limit || current.is_empty() {
+                current.push(ch);
+                cur_w += adv;
             } else {
                 // Prefer breaking at last ASCII whitespace when available.
                 if let Some(sp) = current.rfind(' ') {
@@ -247,23 +267,26 @@ pub fn wrap_lines(
                         let tail = current[sp + 1..].to_string();
                         lines.push(head);
                         current = tail;
-                        if !ch.is_whitespace() {
-                            current.push(ch);
-                        }
+                        current.push(ch);
+                        cur_w = current.chars().map(|c| fonts.char_advance(c, px)).sum();
                         continue;
                     }
                 }
                 lines.push(current.trim_end().to_string());
-                current = if ch.is_whitespace() {
-                    String::new()
+                if ch.is_whitespace() {
+                    current.clear();
+                    cur_w = 0.0;
                 } else {
-                    ch.to_string()
-                };
+                    current.clear();
+                    current.push(ch);
+                    cur_w = adv;
+                }
             }
         }
         if !current.is_empty() && lines.len() < max_lines {
             lines.push(current.trim_end().to_string());
             current.clear();
+            cur_w = 0.0;
         }
     }
     if lines.len() > max_lines {

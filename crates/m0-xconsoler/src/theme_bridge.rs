@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use config_core::{AppearanceConfig, Config, ThemePreference};
-use glass_ui::fonts::load_fonts_for_pair;
+use glass_ui::fonts::pick_fonts_for_pair;
 use glass_ui::palette::{GlassPalette, Rgba as GlassRgba};
 use xconsoler_cui::{
     discover_font_paths, from_font_paths, rgb, rgba, system_font_dirs, typography_from_pt,
@@ -127,14 +127,15 @@ pub fn cui_theme_from_appearance(ap: &AppearanceConfig) -> CuiTheme {
 
 /// Build a [`CuiFontStack`] prioritizing CUI monospace faces (including
 /// `appearance.font_mono_family`) with `glass-ui`'s `(ui_font, cjk_font)` pair
-/// for crisp Chinese/English rendering consistent with `m0-panel`.
+/// using a single deduplicated path list (zero throwaway `FontStack` or
+/// `fc-list` forks, capped to 1 primary + 1 CJK + 1 fallback per role).
 pub fn font_stack_from_config(cfg: &Config) -> CuiFontStack {
     let ap = &cfg.appearance;
-    let (_, glass_ui_paths) = load_fonts_for_pair(&ap.font_family, &ap.font_cjk_family);
-    let (sys_mono, sys_ui) = discover_font_paths(&system_font_dirs());
+    let dirs = system_font_dirs();
+    let (sys_mono, sys_ui) = discover_font_paths(&dirs);
+    let glass_ui_paths = pick_fonts_for_pair(&dirs, &ap.font_family, &ap.font_cjk_family);
 
-    let mut mono_paths: Vec<PathBuf> = Vec::new();
-    // Prefer any discovered mono face matching configured `font_mono_family`.
+    let mut mono_paths: Vec<PathBuf> = Vec::with_capacity(3);
     let mono_needle: String = ap
         .font_mono_family
         .chars()
@@ -150,19 +151,45 @@ pub fn font_stack_from_config(cfg: &Config) -> CuiFontStack {
                 .to_ascii_lowercase();
             if name.contains(&mono_needle) && !mono_paths.contains(p) {
                 mono_paths.push(p.clone());
+                break;
             }
         }
     }
-    for p in sys_mono.iter().chain(glass_ui_paths.iter()) {
+    for p in &sys_mono {
         if !mono_paths.contains(p) {
             mono_paths.push(p.clone());
+            if mono_paths.len() >= 3 {
+                break;
+            }
         }
     }
 
-    let mut ui_paths: Vec<PathBuf> = glass_ui_paths;
-    for p in sys_ui {
-        if !ui_paths.contains(&p) {
-            ui_paths.push(p);
+    // Prefer glass-ui's configured UI/CJK fonts first, capped to 3 files and
+    // sharing the same CJK `.ttc` path when already present in `mono_paths`.
+    let mut ui_paths: Vec<PathBuf> = Vec::with_capacity(3);
+    for p in glass_ui_paths.iter().chain(sys_ui.iter()) {
+        if !ui_paths.contains(p) {
+            // Avoid loading a second multi-10MB NotoSansCJK variant when mono already holds one.
+            let is_cjk = p
+                .file_name()
+                .and_then(|s| s.to_str())
+                .is_some_and(|n| n.contains("NotoSansCJK") || n.contains("PingFang"));
+            if is_cjk {
+                if let Some(existing_cjk) = mono_paths.iter().find(|m| {
+                    m.file_name()
+                        .and_then(|s| s.to_str())
+                        .is_some_and(|n| n.contains("NotoSansCJK") || n.contains("PingFang"))
+                }) {
+                    if !ui_paths.contains(existing_cjk) {
+                        ui_paths.push(existing_cjk.clone());
+                    }
+                    continue;
+                }
+            }
+            ui_paths.push(p.clone());
+            if ui_paths.len() >= 3 {
+                break;
+            }
         }
     }
 

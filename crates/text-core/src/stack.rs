@@ -1,5 +1,7 @@
-//! FontStack: ordered fallback chain over font files + the pure shaper.
+//! FontStack: ordered fallback chain over font files + cached pure shaper.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -11,6 +13,9 @@ use fontdb::{Database, Source};
 
 use crate::{PositionedGlyph, ShapedText};
 
+const MAX_CACHED_GLYPHS: usize = 4096;
+const MAX_CACHED_ADVANCES: usize = 8192;
+
 /// One face loaded from a font file. Owns the file bytes (`Arc`, shared
 /// across the faces of a `.ttc` collection) and a `FontRef` borrowing
 /// them.
@@ -19,6 +24,16 @@ struct LoadedFace {
     // first (Rust drops fields in declaration order).
     font: FontRef<'static>,
     _data: Arc<Vec<u8>>,
+}
+
+#[derive(Debug, Clone)]
+struct CachedGlyph {
+    dx: i32,
+    dy: i32,
+    w: u32,
+    h: u32,
+    advance: f32,
+    coverage: Vec<u8>,
 }
 
 /// Load one face of a font file as an `ab_glyph` handle.
@@ -39,12 +54,13 @@ fn load_face(data: Arc<Vec<u8>>, index: u32) -> Option<LoadedFace> {
     Some(LoadedFace { font, _data: data })
 }
 
-/// An ordered fallback chain of font faces (see crate docs).
-///
-/// Pure data: loading reads the given files once; [`FontStack::shape`]
-/// borrows `&self` and returns owned results. No globals, no caching.
+/// An ordered fallback chain of font faces with split bounded advance-width
+/// and rasterized-bitmap caches so repeated panel/popup repaints avoid
+/// re-rasterizing Bezier outlines.
 pub struct FontStack {
     faces: Vec<LoadedFace>,
+    advances: RefCell<HashMap<(char, u32), f32>>,
+    glyphs: RefCell<HashMap<(char, u32), CachedGlyph>>,
 }
 
 /// Convert CSS/Pango/FreeType EM pixel size (`pt * 96 / 72`) into `ab_glyph`'s
@@ -93,7 +109,11 @@ impl FontStack {
                 }
             }
         }
-        FontStack { faces }
+        FontStack {
+            faces,
+            advances: RefCell::new(HashMap::new()),
+            glyphs: RefCell::new(HashMap::new()),
+        }
     }
 
     /// Whether no face loaded (all paths missing/invalid).
@@ -106,20 +126,103 @@ impl FontStack {
         self.faces.len()
     }
 
+    /// Horizontal advance width (in pixels) of one character at `px`, without
+    /// extracting outlines or rasterizing any bitmap.
+    pub fn char_advance(&self, ch: char, px: u32) -> f32 {
+        let px = px.max(1);
+        let key = (ch, px);
+        if let Some(&adv) = self.advances.borrow().get(&key) {
+            return adv;
+        }
+        let px_f = px as f32;
+        let adv = self
+            .faces
+            .iter()
+            .find_map(|face| {
+                let id = face.font.glyph_id(ch);
+                (id.0 != 0)
+                    .then(|| face.font.as_scaled(em_to_ab_scale(&face.font, px_f)).h_advance(id))
+            })
+            .unwrap_or_else(|| (px_f * 0.8).round().max(1.0));
+        let mut cache = self.advances.borrow_mut();
+        if cache.len() >= MAX_CACHED_ADVANCES {
+            cache.retain(|&(c, _), _| c.is_ascii());
+        }
+        cache.insert(key, adv);
+        adv
+    }
+
+    /// Measure total horizontal pixel advance of `text` at `px` without
+    /// rasterizing any glyph bitmaps.
+    pub fn measure_width(&self, text: &str, px: u32) -> u32 {
+        if text.is_empty() {
+            return 0;
+        }
+        let px = px.max(1);
+        let mut pen = 0.0_f32;
+        for ch in text.chars() {
+            pen += self.char_advance(ch, px);
+        }
+        pen.round().max(0.0) as u32
+    }
+
+    fn lookup_glyph(&self, ch: char, px: u32) -> CachedGlyph {
+        let key = (ch, px);
+        if let Some(hit) = self.glyphs.borrow().get(&key) {
+            return hit.clone();
+        }
+        let built = self.rasterize_char(ch, px);
+        let mut cache = self.glyphs.borrow_mut();
+        if cache.len() >= MAX_CACHED_GLYPHS {
+            cache.retain(|&(c, _), _| c.is_ascii());
+        }
+        cache.insert(key, built.clone());
+        drop(cache);
+        self.advances.borrow_mut().insert(key, built.advance);
+        built
+    }
+
+    fn rasterize_char(&self, ch: char, px: u32) -> CachedGlyph {
+        let px_f = px as f32;
+        let hit = self.faces.iter().find_map(|face| {
+            let id = face.font.glyph_id(ch);
+            (id.0 != 0).then_some((&face.font, id))
+        });
+        match hit {
+            Some((font, id)) => {
+                let ab_px = em_to_ab_scale(font, px_f);
+                let advance = font.as_scaled(ab_px).h_advance(id);
+                match rasterize_origin(font, id, ab_px) {
+                    Some((dx, dy, w, h, coverage)) => CachedGlyph {
+                        dx,
+                        dy,
+                        w,
+                        h,
+                        advance,
+                        coverage,
+                    },
+                    None => CachedGlyph {
+                        dx: 0,
+                        dy: 0,
+                        w: 0,
+                        h: 0,
+                        advance,
+                        coverage: Vec::new(),
+                    },
+                }
+            }
+            None => tofu_cached(px),
+        }
+    }
+
     /// Shape `text` at an em size of `px` pixels, per character (see
     /// crate docs for the shaping limitations).
-    ///
-    /// Baseline sits at `ascent_px` from the line-box top; the pen starts
-    /// at x=0 and advances by each glyph's horizontal advance (no
-    /// kerning, no letter-spacing). Chars missing from every face get a
-    /// tofu box instead of being skipped. Empty text → all-zero dims.
     pub fn shape(&self, text: &str, px: u32) -> ShapedText {
         if text.is_empty() {
             return ShapedText::default();
         }
-        let px_f = px.max(1) as f32;
-        // Line metrics from the primary face; sane defaults when empty so
-        // tofu-only shaping still works without any font.
+        let px_clamped = px.max(1);
+        let px_f = px_clamped as f32;
         let (ascent_px, descent_px) = match self.faces.first() {
             Some(face) => {
                 let scaled = face.font.as_scaled(em_to_ab_scale(&face.font, px_f));
@@ -130,30 +233,21 @@ impl FontStack {
             }
             None => ((px_f * 0.8).round() as i32, (px_f * 0.2).round() as i32),
         };
-        let baseline = ascent_px as f32;
 
-        let mut glyphs: Vec<PositionedGlyph> = Vec::new();
+        let mut glyphs: Vec<PositionedGlyph> = Vec::with_capacity(text.len());
         let mut pen_x = 0.0_f32;
         for ch in text.chars() {
-            // First face with a non-.notdef glyph for this char wins.
-            let hit = self.faces.iter().find_map(|face| {
-                let id = face.font.glyph_id(ch);
-                (id.0 != 0).then_some((&face.font, id))
-            });
-            match hit {
-                Some((font, id)) => {
-                    let ab_px = em_to_ab_scale(font, px_f);
-                    if let Some(glyph) = rasterize(font, id, ab_px, pen_x, baseline) {
-                        glyphs.push(glyph);
-                    }
-                    pen_x += font.as_scaled(ab_px).h_advance(id);
-                }
-                None => {
-                    let (glyph, advance) = tofu_glyph(px.max(1), pen_x, baseline);
-                    glyphs.push(glyph);
-                    pen_x += advance;
-                }
+            let g = self.lookup_glyph(ch, px_clamped);
+            if g.w > 0 && g.h > 0 {
+                glyphs.push(PositionedGlyph {
+                    x: pen_x.round() as i32 + g.dx,
+                    y: ascent_px + g.dy,
+                    w: g.w,
+                    h: g.h,
+                    coverage: g.coverage,
+                });
             }
+            pen_x += g.advance;
         }
 
         ShapedText {
@@ -165,32 +259,24 @@ impl FontStack {
     }
 }
 
-/// Rasterize one glyph's outline at `px` em size with its pen origin at
-/// (`pen_x`, `baseline`), into a coverage bitmap (see crate docs).
-///
-/// Pure transform + fold over the outline curves; returns `None` for
-/// glyphs without an outline or with an empty pixel bounds (e.g. space).
-fn rasterize(
+/// Rasterize one glyph's outline relative to `(0, 0)` baseline origin so the
+/// coverage bitmap can be cached and reused across positions.
+fn rasterize_origin(
     font: &FontRef<'static>,
     id: GlyphId,
     px: f32,
-    pen_x: f32,
-    baseline: f32,
-) -> Option<PositionedGlyph> {
+) -> Option<(i32, i32, u32, u32, Vec<u8>)> {
     let outline: Outline = font.outline(id)?;
     let factor: PxScaleFactor = font.as_scaled(px).scale_factor();
-    let bounds = outline.px_bounds(factor, point(pen_x, baseline));
+    let bounds = outline.px_bounds(factor, point(0.0, 0.0));
     let w = (bounds.max.x - bounds.min.x).ceil().max(0.0) as usize;
     let h = (bounds.max.y - bounds.min.y).ceil().max(0.0) as usize;
     if w == 0 || h == 0 {
         return None;
     }
 
-    // Map unscaled font units into bitmap pixels: x scales up and flips
-    // y (font y-up → raster y-down), then the pen origin minus the bounds
-    // minimum recentres everything into the bitmap.
-    let offset_x = pen_x - bounds.min.x;
-    let offset_y = baseline - bounds.min.y;
+    let offset_x = -bounds.min.x;
+    let offset_y = -bounds.min.y;
     let map = |x: f32, y: f32| {
         point(
             x * factor.horizontal + offset_x,
@@ -214,8 +300,6 @@ fn rasterize(
         }
     }
 
-    // Accumulate signed-area coverage (0..≥1 per pixel) into saturated
-    // u8 alpha; winding is already resolved by the rasterizer.
     let mut coverage = vec![0_u8; w * h];
     rasterizer.for_each_pixel_2d(|x, y, alpha| {
         let i = y as usize * w + x as usize;
@@ -223,23 +307,20 @@ fn rasterize(
         coverage[i] = coverage[i].saturating_add(a);
     });
 
-    Some(PositionedGlyph {
-        x: bounds.min.x.floor() as i32,
-        y: bounds.min.y.floor() as i32,
-        w: w as u32,
-        h: h as u32,
+    Some((
+        bounds.min.x.floor() as i32,
+        bounds.min.y.floor() as i32,
+        w as u32,
+        h as u32,
         coverage,
-    })
+    ))
 }
 
-/// The tofu box for a char no face provides: a 1px-outline rectangle,
-/// `w = 0.8 * px`, `h = px`, sitting on the baseline. Returns the glyph
-/// and the pen advance to use for it.
-fn tofu_glyph(px: u32, pen_x: f32, baseline: f32) -> (PositionedGlyph, f32) {
+/// Cached 1px hollow tofu outline for characters absent from every loaded face.
+fn tofu_cached(px: u32) -> CachedGlyph {
     let w = ((px as f32) * 0.8).round().max(1.0) as u32;
     let h = px.max(1);
     let mut coverage = vec![0_u8; (w * h) as usize];
-    // 1px hollow outline: top & bottom rows, left & right columns.
     for x in 0..w as usize {
         coverage[x] = 255;
         coverage[(h as usize - 1) * w as usize + x] = 255;
@@ -248,13 +329,12 @@ fn tofu_glyph(px: u32, pen_x: f32, baseline: f32) -> (PositionedGlyph, f32) {
         coverage[y * w as usize] = 255;
         coverage[y * w as usize + w as usize - 1] = 255;
     }
-    let x = pen_x.round() as i32;
-    let glyph = PositionedGlyph {
-        x,
-        y: (baseline - h as f32).round() as i32,
+    CachedGlyph {
+        dx: 0,
+        dy: -(h as i32),
         w,
         h,
+        advance: w as f32,
         coverage,
-    };
-    (glyph, w as f32)
+    }
 }

@@ -109,14 +109,31 @@ fn run_ui(cli: &Cli) -> Result<i32, String> {
         Some(dir) => vec![dir],
         None => app_provider::default_app_dirs(),
     };
-    let catalog = Arc::new(RwLock::new(app_provider::scan_catalog(
-        &app_dirs,
-        raw_locale.as_deref(),
-    )));
+    let catalog = if isolated_test {
+        Arc::new(RwLock::new(app_provider::scan_catalog(
+            &app_dirs,
+            raw_locale.as_deref(),
+        )))
+    } else {
+        Arc::new(RwLock::new(app_provider::AppCatalog::default()))
+    };
     let reaper = activation::new_reaper();
     let vault = activation::new_vault(token);
 
     let (host_tx, host_rx) = channel::channel::<HostSignal>();
+    if !isolated_test {
+        let bg_catalog = Arc::clone(&catalog);
+        let bg_tx = host_tx.clone();
+        let bg_locale = raw_locale.clone();
+        std::thread::spawn(move || {
+            let scanned = app_provider::scan_catalog(&app_dirs, bg_locale.as_deref());
+            let metas = scanned.records.iter().map(|r| r.meta.clone()).collect();
+            if let Ok(mut guard) = bg_catalog.write() {
+                *guard = scanned;
+            }
+            let _ = bg_tx.send(HostSignal::UpdateApps(metas));
+        });
+    }
     let _reload_guard = cfg_path
         .filter(|_| !isolated_test)
         .and_then(|p| reload::start_config_watcher(p, lr_cfg.clone(), host_tx));

@@ -89,7 +89,6 @@ pub(crate) fn handle_pointer_samples(state: &mut PanelLoop, now: u64) {
     if samples.is_empty() {
         return;
     }
-    let tray = state.sni.tray_entries();
     let mut fetch: Option<(MenuAnchor, u32)> = None;
     for s in &samples {
         if matches!(
@@ -114,7 +113,7 @@ pub(crate) fn handle_pointer_samples(state: &mut PanelLoop, now: u64) {
             }
             PointerTarget::Bar => {
                 handle_bar_sample(
-                    state, s.kind, s.x, s.y, s.button, s.scroll_y, now, &tray, &mut fetch,
+                    state, s.kind, s.x, s.y, s.button, s.scroll_y, now, &mut fetch,
                 );
             }
             PointerTarget::Other => {}
@@ -280,7 +279,6 @@ fn handle_bar_sample(
     button: u32,
     scroll_y: f64,
     now: u64,
-    tray: &[crate::sni::TrayEntry],
     fetch: &mut Option<(MenuAnchor, u32)>,
 ) {
     match kind {
@@ -325,7 +323,9 @@ fn handle_bar_sample(
                 return;
             };
             let hit = hit_at(&state.bar_zones, x).map(|z| z.hit.clone());
-            if !matches!(hit, Some(BarHit::Launcher)) {
+            if !matches!(hit, Some(BarHit::Launcher))
+                && (state.launcher_state.active || xconsoler_ipc::has_active_socket())
+            {
                 let _ = xconsoler_ipc::dismiss_xconsoler();
                 xconsoler_ipc::mark_dismissed(&mut state.launcher_state, &mut state.panel.dirty);
             }
@@ -353,6 +353,7 @@ fn handle_bar_sample(
                 Some(BarHit::Tray { index, x: chip_x }) => {
                     close_power_menu(state);
                     close_popover(state);
+                    let tray = state.sni.tray_entries();
                     if let Some(entry) = tray.get(index) {
                         if button == BTN_MIDDLE {
                             state.menu.close();

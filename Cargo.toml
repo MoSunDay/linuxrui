@@ -36,9 +36,9 @@ wayland-client = { version = "0.31", default-features = false }
 # Pinned to an immutable rev on GitHub so standalone clones & CI build without
 # a sibling checkout; local dual-repo development can override via
 # `.cargo/config.toml` `[patch."https://github.com/MoSunDay/xconsoler.git"]`.
-xconsoler-core = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "e9807c376cde52a7133e91f1d667c52b3476aa59", default-features = false }
-xconsoler-cui = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "e9807c376cde52a7133e91f1d667c52b3476aa59" }
-xconsoler-wayland = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "e9807c376cde52a7133e91f1d667c52b3476aa59" }
+xconsoler-core = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "fb8c0e28a5a684bfc99aad0a190234101f534f09", default-features = false }
+xconsoler-cui = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "fb8c0e28a5a684bfc99aad0a190234101f534f09" }
+xconsoler-wayland = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "fb8c0e28a5a684bfc99aad0a190234101f534f09" }
 # Session-bus name wrapper for the launcher singleton (T3.4, ADR 0007).
 # Optional + default-off in m0-launcher; exact pin, offline vendor snapshot
 # covers the full closure. M2 re-runs the budget review before flipping it.
@@ -87,3 +87,17 @@ lto = "fat"
 codegen-units = 1
 panic = "abort"
 strip = "symbols"
+
+# Keep software pixel & glyph rasterizers auto-vectorized at O3 so HiDPI
+# panel/popover/CUI repaints stay well inside a single 60/120Hz frame budget.
+[profile.release.package.glass-ui]
+opt-level = 3
+
+[profile.release.package.text-core]
+opt-level = 3
+
+[profile.release.package.xconsoler-cui]
+opt-level = 3
+
+[profile.release.package.tiny-skia]
+opt-level = 3

@@ -111,20 +111,21 @@ pub fn prefer_zh() -> bool {
     false
 }
 
-/// Spawn a detached background desktop utility without blocking or leaving zombies.
-///
-/// Uses a short-lived `/bin/sh` double-fork (`"$@" &`) whose immediate exit is
-/// synchronously reaped via `.status()`, reparenting the launched process to init
-/// without touching `SIGCHLD` (which would break `Command::output()` with `ECHILD`).
+/// Spawn a detached background desktop utility without blocking the Wayland
+/// UI event loop or leaving zombies (offloaded to a short-lived helper thread).
 pub fn spawn_detached(program: &str, args: &[&str]) {
-    let _ = Command::new("/bin/sh")
-        .args(["-c", "\"$@\" </dev/null >/dev/null 2>&1 &", "_"])
-        .arg(program)
-        .args(args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
+    let prog = program.to_string();
+    let owned_args: Vec<String> = args.iter().map(|s| (*s).to_string()).collect();
+    std::thread::spawn(move || {
+        let _ = Command::new("/bin/sh")
+            .args(["-c", "\"$@\" </dev/null >/dev/null 2>&1 &", "_"])
+            .arg(&prog)
+            .args(&owned_args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+    });
 }
 
 /// Open an interactive terminal monitor (`top`) without pulling in XFCE tools.

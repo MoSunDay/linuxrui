@@ -7,6 +7,7 @@
 use std::io::Write;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use crate::power_menu;
@@ -15,13 +16,30 @@ const XCONSOLER_PROTO: &str = "xc-ipc-1";
 const LEGACY_TOGGLE_LINE: &[u8] = b"m0-toggle-1\ttoggle\t-\n";
 const IPC_TIMEOUT: Duration = Duration::from_millis(25);
 const LAUNCH_GRACE: Duration = Duration::from_millis(600);
+const RECONCILE_INTERVAL: Duration = Duration::from_millis(400);
 const LAUNCH_ARGS: &[&str] = &["--toggle", "--close-on-focus-loss"];
 
-/// Active-pill state tracker for the top-left Apps button (zero extra polling).
+/// Active-pill state tracker for the top-left Apps button (zero socket storms).
 #[derive(Debug, Default, Clone, Copy)]
 pub struct LauncherState {
     pub active: bool,
     pending_until: Option<Instant>,
+    last_reconcile: Option<Instant>,
+}
+
+fn cached_xconsoler_socket() -> Option<&'static Path> {
+    static SOCK: OnceLock<Option<PathBuf>> = OnceLock::new();
+    SOCK.get_or_init(|| {
+        let (rt, disp) = env_session();
+        xconsoler_socket_path(rt, disp.as_deref())
+    })
+    .as_deref()
+}
+
+/// Fast stat-only check whether the session's `xconsoler` socket file exists
+/// (never opens a Unix connection or wakes `m0-xconsoler`).
+pub fn has_active_socket() -> bool {
+    cached_xconsoler_socket().is_some_and(Path::exists)
 }
 
 fn sanitize_display(display: Option<&str>) -> Option<String> {
@@ -99,17 +117,10 @@ pub fn send_xconsoler_intent(path: &Path, intent: &str) -> bool {
     write_socket_line(path, encode_intent(intent).as_bytes())
 }
 
-/// Non-blocking liveness probe for `xconsoler`'s session socket.
+/// Non-blocking liveness probe for `xconsoler`'s session socket (used in tests).
+#[cfg(test)]
 pub fn is_xconsoler_open_at(path: &Path) -> bool {
     path.exists() && UnixStream::connect(path).is_ok()
-}
-
-/// True when the current session's `xconsoler` overlay is live.
-pub fn is_xconsoler_open() -> bool {
-    let (rt, disp) = env_session();
-    xconsoler_socket_path(rt, disp.as_deref())
-        .as_deref()
-        .is_some_and(is_xconsoler_open_at)
 }
 
 /// Dismiss a legacy `m0-launcher` socket at `path` if still listening.
@@ -189,12 +200,23 @@ pub fn mark_dismissed(state: &mut LauncherState, dirty: &mut bool) {
     }
 }
 
-/// Reconcile `LauncherState` against live socket presence on normal panel wakeups.
+/// Reconcile `LauncherState` against socket presence without opening any Unix
+/// connections (throttled stat-only check avoids waking `m0-xconsoler` during
+/// high-frequency pointer motion over the panel).
 pub fn reconcile_launcher_state(state: &mut LauncherState, dirty: &mut bool) {
-    let open = is_xconsoler_open();
+    let now = Instant::now();
+    if state.pending_until.is_none()
+        && state
+            .last_reconcile
+            .is_some_and(|t| now.saturating_duration_since(t) < RECONCILE_INTERVAL)
+    {
+        return;
+    }
+    state.last_reconcile = Some(now);
+    let open = has_active_socket();
     if open {
         state.pending_until = None;
-    } else if state.pending_until.is_some_and(|dl| Instant::now() < dl) {
+    } else if state.pending_until.is_some_and(|dl| now < dl) {
         return;
     } else {
         state.pending_until = None;
