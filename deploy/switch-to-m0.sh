@@ -443,7 +443,11 @@ PY
     "$REPO_ROOT/deploy/migrate-xconsoler.sh" --apply
     if [ "${XDG_CURRENT_DESKTOP:-}" = "m0-wayfire" ] && pgrep -u "$(id -u)" -x m0-panel >/dev/null 2>&1; then
         pkill -TERM -u "$(id -u)" -x m0-panel 2>/dev/null || true
-        echo "[OK] Signaled running m0-panel to reload with updated binary & Wayfire config"
+        sleep 0.3
+        if ! pgrep -u "$(id -u)" -x m0-panel >/dev/null 2>&1; then
+            setsid -f /usr/local/bin/m0-panel-supervisor >/dev/null 2>&1 </dev/null
+        fi
+        echo "[OK] Reloaded running m0-panel with updated binary & Wayfire config"
     fi
     install_rollback_helper
 
