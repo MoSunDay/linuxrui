@@ -20,8 +20,8 @@ use zbus::object_server::SignalEmitter;
 use crate::lifecycle::reactivate_delay;
 use crate::sni_attention::now_ms;
 use crate::sni_model::{
-    parse_service, parse_service_with_sender, SniItem, SniModel, SniStatus, ITEM_DEFAULT_PATH,
-    ITEM_IFACE, WATCHER_NAME, WATCHER_PATH,
+    filter_existing_sni_names, parse_service, parse_service_with_sender, SniItem, SniModel,
+    SniStatus, ITEM_DEFAULT_PATH, ITEM_IFACE, WATCHER_NAME, WATCHER_PATH,
 };
 use crate::sni_props;
 use crate::sni_sync::{self, RefreshMask, RefreshQueue};
@@ -334,18 +334,24 @@ impl Shared {
         self.wake.wake();
     }
 
-    /// Insert an item (dedup by name+path, preserving display on re-register) and announce it.
-    fn item_registered(&self, bus_name: String, path: String, unique_name: Option<String>) -> bool {
-        let (added, n) = {
+    /// Insert an item (dedup by name+path or unique_owner+path, preserving display
+    /// on re-register) and announce it. Returns `(added, canonical_bus_name)`.
+    fn item_registered(
+        &self,
+        bus_name: String,
+        path: String,
+        unique_name: Option<String>,
+    ) -> (bool, String) {
+        let (added, canonical, n) = {
             let mut model = self.model.lock().unwrap();
-            let added = model.register(bus_name, path, unique_name);
-            (added, model.len())
+            let (added, canonical) = model.register_canonical(bus_name, path, unique_name);
+            (added, canonical, model.len())
         };
         if added {
             self.touch();
             self.log(format!("SNI_ITEM_ADDED n={n}"));
         }
-        added
+        (added, canonical)
     }
 
     fn owner_changed(&self, bus_name: &str, unique_name: &str) {
@@ -405,12 +411,10 @@ impl WatcherIface {
         } else {
             sender.map(str::to_string)
         };
-        let _ = self
-            .shared
-            .item_registered(bus_name.clone(), path.clone(), unique);
+        let (_added, canonical) = self.shared.item_registered(bus_name, path.clone(), unique);
         self.shared
             .queue
-            .enqueue(bus_name.clone(), path.clone(), RefreshMask::ALL);
+            .enqueue(canonical.clone(), path.clone(), RefreshMask::ALL);
         // The model guard must drop before the await: the future has to
         // be Send, and MutexGuard is not.
         let registered = self
@@ -420,9 +424,9 @@ impl WatcherIface {
             .unwrap()
             .items()
             .iter()
-            .find(|i| i.bus_name == bus_name && i.path == path)
+            .find(|i| i.bus_name == canonical && i.path == path)
             .map(|i| i.registered_string())
-            .unwrap_or_else(|| bus_name.clone());
+            .unwrap_or(canonical);
         let _ = emitter.status_notifier_item_registered(&registered).await;
         Ok(())
     }
@@ -466,6 +470,17 @@ impl WatcherIface {
 
     #[zbus(signal)]
     async fn status_notifier_host_registered(_emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+}
+
+/// Announce a newly adopted registration to hosts (watcher mode only).
+fn emit_registered(conn: &Connection, service: &str) {
+    if let Ok(iface_ref) = conn
+        .object_server()
+        .interface::<_, WatcherIface>(WATCHER_PATH)
+    {
+        let emitter = iface_ref.signal_emitter().clone();
+        let _ = zbus::block_on(emitter.status_notifier_item_registered(service));
+    }
 }
 
 /// Announce an unregistration to hosts (watcher mode only).
@@ -567,12 +582,70 @@ fn become_watcher(conn: &Connection, shared: &Arc<Shared>) -> bool {
         | Ok(zbus::fdo::RequestNameReply::AlreadyOwner) => {
             shared.is_watcher.store(true, Ordering::SeqCst);
             emit_host_registered(conn);
+            spawn_adopt_existing_items(conn, shared);
             true
         }
         _ => {
             shared.host_registered.store(false, Ordering::SeqCst);
             false
         }
+    }
+}
+
+/// Discover pre-existing `org.kde.StatusNotifierItem-*` / `org.freedesktop.StatusNotifierItem-*`
+/// services already on the session bus so running apps that do not re-register on Watcher
+/// restart (such as WeChat and ior-daemon) immediately reappear in the tray.
+fn spawn_adopt_existing_items(conn: &Connection, shared: &Arc<Shared>) {
+    let conn = conn.clone();
+    let shared = shared.clone();
+    std::thread::spawn(move || {
+        let _rt = crate::dbus_rt::enter();
+        adopt_existing_items(&conn, &shared);
+    });
+}
+
+fn adopt_existing_items(conn: &Connection, shared: &Shared) {
+    let candidates = filter_existing_sni_names(sni_props::list_bus_names(conn));
+    for bus_name in candidates {
+        if !shared.is_watcher.load(Ordering::SeqCst) {
+            return;
+        }
+        let Some(owner) = sni_props::resolve_unique_owner(conn, &bus_name) else {
+            continue;
+        };
+        let already_tracked =
+            shared
+                .model
+                .lock()
+                .unwrap()
+                .has_owner(&bus_name, Some(&owner), ITEM_DEFAULT_PATH);
+        if already_tracked {
+            continue;
+        }
+        if !sni_props::probe_sni_item(conn, &owner, ITEM_DEFAULT_PATH) {
+            continue;
+        }
+        if !shared.is_watcher.load(Ordering::SeqCst) {
+            return;
+        }
+        let (added, canonical) = shared.item_registered(
+            bus_name.clone(),
+            ITEM_DEFAULT_PATH.to_string(),
+            Some(owner.clone()),
+        );
+        if !added {
+            continue;
+        }
+        if sni_props::resolve_unique_owner(conn, &bus_name).as_deref() != Some(owner.as_str()) {
+            shared.item_removed(&canonical, ITEM_DEFAULT_PATH);
+            continue;
+        }
+        shared.queue.enqueue(
+            canonical.clone(),
+            ITEM_DEFAULT_PATH.to_string(),
+            RefreshMask::ALL,
+        );
+        emit_registered(conn, &canonical);
     }
 }
 
@@ -589,8 +662,9 @@ fn bind_host_to_watcher(conn: &Connection, shared: &Arc<Shared>) {
         for s in items {
             if let Ok((name, path)) = parse_service(&s) {
                 let unique = sni_props::resolve_unique_owner(conn, &name);
-                if shared.item_registered(name.clone(), path.clone(), unique) {
-                    shared.queue.enqueue(name, path, RefreshMask::ALL);
+                let (added, canonical) = shared.item_registered(name, path.clone(), unique);
+                if added {
+                    shared.queue.enqueue(canonical, path, RefreshMask::ALL);
                 }
             }
         }
@@ -642,8 +716,8 @@ fn spawn_watcher_signal_watcher(
             };
             if added {
                 let unique = sni_props::resolve_unique_owner(&conn, &name);
-                let _ = shared.item_registered(name.clone(), path.clone(), unique);
-                shared.queue.enqueue(name, path, RefreshMask::ALL);
+                let (_added, canonical) = shared.item_registered(name, path.clone(), unique);
+                shared.queue.enqueue(canonical, path, RefreshMask::ALL);
             } else {
                 shared.item_removed(&name, &path);
             }

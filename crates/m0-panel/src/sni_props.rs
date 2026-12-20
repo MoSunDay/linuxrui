@@ -30,6 +30,27 @@ pub(crate) fn resolve_unique_owner(conn: &Connection, bus_name: &str) -> Option<
     msg.body().deserialize::<String>().ok()
 }
 
+/// Enumerate all bus names currently owned on the session D-Bus.
+pub(crate) fn list_bus_names(conn: &Connection) -> Vec<String> {
+    let Ok(msg) = conn.call_method(
+        Some("org.freedesktop.DBus"),
+        "/org/freedesktop/DBus",
+        Some("org.freedesktop.DBus"),
+        "ListNames",
+        &(),
+    ) else {
+        return Vec::new();
+    };
+    msg.body().deserialize::<Vec<String>>().unwrap_or_default()
+}
+
+/// Verify that `(bus_name, path)` actually exports `org.kde.StatusNotifierItem`
+/// before adopting a pre-existing well-known name discovered via `ListNames`.
+pub(crate) fn probe_sni_item(conn: &Connection, bus_name: &str, path: &str) -> bool {
+    get_prop_val(conn, bus_name, path, "Id").is_some()
+        || get_prop_val(conn, bus_name, path, "Status").is_some()
+}
+
 fn get_prop_val(conn: &Connection, bus_name: &str, path: &str, prop: &str) -> Option<OwnedValue> {
     let msg = conn
         .call_method(

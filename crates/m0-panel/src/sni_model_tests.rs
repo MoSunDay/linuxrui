@@ -353,3 +353,84 @@ fn service_with_sender_handles_leading_slash_dialect() {
         )
     );
 }
+
+#[test]
+fn well_known_sni_name_filter_matches_existing_tray_items_only() {
+    assert!(is_sni_well_known_name(
+        "org.kde.StatusNotifierItem-1196056-1"
+    ));
+    assert!(is_sni_well_known_name(
+        "org.freedesktop.StatusNotifierItem-42-1"
+    ));
+    assert!(!is_sni_well_known_name("org.kde.StatusNotifierItem-"));
+    assert!(!is_sni_well_known_name("org.kde.StatusNotifierWatcher"));
+    assert!(!is_sni_well_known_name(":1.380"));
+    assert!(!is_sni_well_known_name("org.freedesktop.DBus"));
+
+    let filtered = filter_existing_sni_names(vec![
+        ":1.380".into(),
+        "org.kde.StatusNotifierWatcher".into(),
+        "org.kde.StatusNotifierItem-408429-1".into(),
+        "org.kde.StatusNotifierItem-1196056-1".into(),
+        "org.kde.StatusNotifierItem-1196056-1".into(),
+        "org.freedesktop.StatusNotifierItem-99-1".into(),
+    ]);
+    assert_eq!(
+        filtered,
+        vec![
+            "org.freedesktop.StatusNotifierItem-99-1",
+            "org.kde.StatusNotifierItem-1196056-1",
+            "org.kde.StatusNotifierItem-408429-1",
+        ]
+    );
+}
+
+#[test]
+fn register_deduplicates_adopted_well_known_name_and_unique_sender_reregistration() {
+    let mut m = SniModel::default();
+    let (added, canonical) = m.register_canonical(
+        "org.kde.StatusNotifierItem-2593-1".into(),
+        ITEM_DEFAULT_PATH.into(),
+        Some(":1.25".into()),
+    );
+    assert!(added);
+    assert_eq!(canonical, "org.kde.StatusNotifierItem-2593-1");
+    assert!(m.has_owner(
+        "org.kde.StatusNotifierItem-2593-1",
+        Some(":1.25"),
+        ITEM_DEFAULT_PATH
+    ));
+    assert!(m.has_owner(":1.25", Some(":1.25"), ITEM_DEFAULT_PATH));
+
+    // Same connection later re-registers via "/StatusNotifierItem" (unique sender):
+    // must deduplicate into the existing well-known slot instead of creating a duplicate icon.
+    let (added2, canonical2) = m.register_canonical(
+        ":1.25".into(),
+        ITEM_DEFAULT_PATH.into(),
+        Some(":1.25".into()),
+    );
+    assert!(!added2);
+    assert_eq!(canonical2, "org.kde.StatusNotifierItem-2593-1");
+    assert_eq!(m.len(), 1);
+
+    // Reverse order: unique sender registers first, then well-known adoption runs.
+    let mut m2 = SniModel::default();
+    assert!(m2.register(
+        ":1.77".into(),
+        ITEM_DEFAULT_PATH.into(),
+        Some(":1.77".into())
+    ));
+    assert!(m2.has_owner(
+        "org.kde.StatusNotifierItem-999-1",
+        Some(":1.77"),
+        ITEM_DEFAULT_PATH
+    ));
+    let (added3, canonical3) = m2.register_canonical(
+        "org.kde.StatusNotifierItem-999-1".into(),
+        ITEM_DEFAULT_PATH.into(),
+        Some(":1.77".into()),
+    );
+    assert!(!added3);
+    assert_eq!(canonical3, ":1.77");
+    assert_eq!(m2.len(), 1);
+}

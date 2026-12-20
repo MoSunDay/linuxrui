@@ -19,6 +19,31 @@ pub const ITEM_IFACE: &str = "org.kde.StatusNotifierItem";
 /// Default object path of an SNI item.
 pub const ITEM_DEFAULT_PATH: &str = "/StatusNotifierItem";
 
+/// True when a D-Bus well-known name follows the SNI item naming convention
+/// (`org.kde.StatusNotifierItem-<pid>-<id>` or `org.freedesktop.StatusNotifierItem-<pid>-<id>`).
+pub fn is_sni_well_known_name(name: &str) -> bool {
+    const PREFIXES: [&str; 2] = [
+        "org.kde.StatusNotifierItem-",
+        "org.freedesktop.StatusNotifierItem-",
+    ];
+    PREFIXES.iter().any(|prefix| {
+        name.strip_prefix(prefix)
+            .is_some_and(|rest| !rest.is_empty())
+    })
+}
+
+/// Filter, deduplicate, and deterministically sort pre-existing SNI well-known
+/// bus names returned by `org.freedesktop.DBus.ListNames`.
+pub fn filter_existing_sni_names(names: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut matched: Vec<String> = names
+        .into_iter()
+        .filter(|name| is_sni_well_known_name(name))
+        .collect();
+    matched.sort();
+    matched.dedup();
+    matched
+}
+
 /// StatusNotifierItem lifecycle/attention status (`org.kde.StatusNotifierItem.Status`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SniStatus {
@@ -165,31 +190,57 @@ impl SniModel {
     }
 
     /// Register `(bus_name, path)` preserving existing display fields on
-    /// re-registration; returns true only when a new slot was inserted.
-    pub fn register(
+    /// re-registration; deduplicates both by `(bus_name, path)` and by
+    /// `(unique_name, path)` so startup adoption and client re-registration
+    /// never create duplicate tray icons. Returns `(added, canonical_bus_name)`.
+    pub fn register_canonical(
         &mut self,
         bus_name: String,
         path: String,
         unique_name: Option<String>,
-    ) -> bool {
+    ) -> (bool, String) {
         let resolved = unique_name.or_else(|| bus_name.starts_with(':').then(|| bus_name.clone()));
-        if let Some(slot) = self
-            .items
-            .iter_mut()
-            .find(|i| i.bus_name == bus_name && i.path == path)
-        {
+        if let Some(slot) = self.items.iter_mut().find(|i| {
+            i.path == path
+                && (i.bus_name == bus_name
+                    || resolved
+                        .as_deref()
+                        .is_some_and(|owner| i.matches_sender(owner)))
+        }) {
             if let Some(owner) = resolved {
                 slot.unique_name = Some(owner);
             }
-            return false;
+            return (false, slot.bus_name.clone());
         }
+        let canonical = bus_name.clone();
         self.items.push(SniItem {
             bus_name,
             path,
             unique_name: resolved,
             ..SniItem::default()
         });
-        true
+        (true, canonical)
+    }
+
+    /// Register `(bus_name, path)` preserving existing display fields on
+    /// re-registration; returns true only when a new slot was inserted.
+    #[cfg_attr(not(test), allow(dead_code, reason = "used by unit tests"))]
+    pub fn register(
+        &mut self,
+        bus_name: String,
+        path: String,
+        unique_name: Option<String>,
+    ) -> bool {
+        self.register_canonical(bus_name, path, unique_name).0
+    }
+
+    /// True when `path` is already tracked for `bus_name` or its `unique_name` owner.
+    pub fn has_owner(&self, bus_name: &str, unique_name: Option<&str>, path: &str) -> bool {
+        self.items.iter().any(|i| {
+            i.path == path
+                && (i.bus_name == bus_name
+                    || unique_name.is_some_and(|owner| i.matches_sender(owner)))
+        })
     }
 
     /// Update the resolved unique owner for every item registered under `bus_name`.
