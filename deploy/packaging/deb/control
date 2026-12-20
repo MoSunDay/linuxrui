@@ -18,13 +18,14 @@ Version: @PKG_VERSION@-@PKG_RELEASE@
 Architecture: @PKG_ARCH@
 Section: x11
 Priority: optional
-Depends: libc6 (>= 2.36), libxkbcommon0, libfontconfig1
-Recommends: wayfire, xdg-desktop-portal-wlr, fonts-noto-cjk, papirus-icon-theme
+Depends: libc6 (>= 2.36), libxkbcommon0
+Recommends: wayfire, xdg-desktop-portal-wlr, wl-clipboard, fonts-noto-cjk, papirus-icon-theme
 Maintainer: m0-shell maintainers <m0-shell@packages.invalid>
-Description: Lightweight frosted-glass Wayland desktop shell (panel, launcher, settings, Wayfire session)
+Description: Lightweight frosted-glass Wayland desktop shell (panel, m0-xconsoler CUI launcher, settings, Wayfire session)
  Three Wayland-native frosted-glass desktop components plus the M0 Wayfire
  session assets from one package: the resident layer-shell panel (tasklist,
  SNI tray with live blinking, DBusMenu, native popovers, and
- org.freedesktop.Notifications), the Slint application launcher, the
- settings center, and the m0-glass Wayfire session launcher/supervisor/portal
- configuration. Pure-Rust UI stack (glass-ui), zero X11 client libraries, no GTK.
+ org.freedesktop.Notifications), the zero-Slint self-drawn pure-CUI unified
+ launcher (m0-xconsoler + m0-xconsoler-toggle), the settings center, and the
+ m0-glass Wayfire session launcher/supervisor/portal configuration. Pure-Rust
+ UI stack (glass-ui + xconsoler-cui), zero X11/GTK/Qt/xterm/xdotool runtime deps.

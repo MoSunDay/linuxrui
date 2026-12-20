@@ -25,21 +25,22 @@ usage() {
 Usage: deploy/switch-to-m0.sh <command>
 
 Commands:
-  --check        Verify release binaries, Wayfire, and staged configs (read-only)
-  --apply        Install m0-shell binaries, Wayfire/foot/m0 frosted-glass configs,
-                 snapshot existing host font/GTK/fcitx5 configs for lossless rollback,
-                 install ~/.local/bin/m0-rollback, and register LightDM Wayland session
-                 "M0 Glass Desktop (Wayfire)" (keeps XFCE as default fallback in LightDM)
-  --set-default  Same as --apply, plus set LightDM, AccountsService XSession,
-                 lightdm-gtk-greeter state, and ~/.dmrc default session to m0-glass
-  --rollback     Remove LightDM default override, restore AccountsService/greeter session,
-                 and restore all backed-up user configs
+  --check            Verify release binaries, Wayfire, and staged configs (read-only)
+  --migrate-dry-run  Preview idempotent legacy spacelaunch/xcspace retirement (read-only)
+  --apply            Install m0-shell binaries (m0-panel, m0-xconsoler, m0-settings),
+                     Wayfire/foot/m0 frosted-glass configs, retire legacy spacelaunch stack
+                     (preserving ~/xconsoler/store.json), snapshot host configs for lossless
+                     rollback, install ~/.local/bin/m0-rollback, and register LightDM session
+  --set-default      Same as --apply, plus set LightDM, AccountsService XSession,
+                     lightdm-gtk-greeter state, and ~/.dmrc default session to m0-glass
+  --rollback         Remove LightDM default override, restore AccountsService/greeter session,
+                     and restore all backed-up user configs
 EOF
 }
 
 check_ready() {
     local missing=0
-    for bin in m0-panel m0-launcher m0-settings; do
+    for bin in m0-panel m0-xconsoler m0-settings; do
         if [ ! -x "$RELEASE_DIR/$bin" ]; then
             echo "[MISSING] $RELEASE_DIR/$bin (build release binaries first)" >&2
             missing=1
@@ -47,6 +48,9 @@ check_ready() {
             echo "[OK] binary: $RELEASE_DIR/$bin ($(stat -c%s "$RELEASE_DIR/$bin") bytes)"
         fi
     done
+    if [ -x "$RELEASE_DIR/m0-launcher" ]; then
+        echo "[INFO] legacy fallback binary present (deprecated): $RELEASE_DIR/m0-launcher"
+    fi
     if [ ! -f "$RELEASE_DIR/libm0-decor.so" ]; then
         echo "[MISSING] $RELEASE_DIR/libm0-decor.so (run deploy/m0-decor/build.sh)" >&2
         missing=1
@@ -97,6 +101,12 @@ check_ready() {
             missing=1
         fi
     done
+    if [ -x "$REPO_ROOT/deploy/migrate-xconsoler.sh" ]; then
+        echo "[OK] script: $REPO_ROOT/deploy/migrate-xconsoler.sh"
+    else
+        echo "[MISSING] script: $REPO_ROOT/deploy/migrate-xconsoler.sh" >&2
+        missing=1
+    fi
     return "$missing"
 }
 
@@ -256,7 +266,7 @@ apply_install() {
     check_ready
     echo "== Installing release binaries to /usr/local/bin =="
     sudo install -Dm755 "$RELEASE_DIR/m0-panel" /usr/local/bin/m0-panel
-    sudo install -Dm755 "$RELEASE_DIR/m0-launcher" /usr/local/bin/m0-launcher
+    sudo install -Dm755 "$RELEASE_DIR/m0-xconsoler" /usr/local/bin/m0-xconsoler
     sudo install -Dm755 "$RELEASE_DIR/m0-settings" /usr/local/bin/m0-settings
     sudo install -Dm755 "$RELEASE_DIR/libm0-decor.so" "$DECOR_PLUGIN"
     sudo install -Dm644 "$DECOR_DIR/m0-decor.xml" "$DECOR_META"
@@ -289,7 +299,7 @@ apply_install() {
     # Note: do NOT install a system-wide org.freedesktop.Notifications.service so
     # XFCE's xfce4-notifyd stays conflict-free when switching back to XFCE;
     # Wayfire autostarts m0-panel which owns org.freedesktop.Notifications in-session.
-    for icon in m0-launcher.svg m0-panel.svg m0-settings.svg; do
+    for icon in m0-xconsoler.svg m0-panel.svg m0-settings.svg; do
         sudo install -Dm644 "$REPO_ROOT/deploy/packaging/icons/$icon" "/usr/share/icons/hicolor/scalable/apps/$icon"
     done
 
@@ -430,6 +440,11 @@ PY
         > "$HOME/.local/share/dbus-1/services/org.freedesktop.Notifications.service"
     xdg-mime default m0-file-manager.desktop inode/directory 2>/dev/null || true
     echo "[OK] Installed session-aware FileManager1/Notifications D-Bus services & pcmanfm MIME default"
+    "$REPO_ROOT/deploy/migrate-xconsoler.sh" --apply
+    if [ "${XDG_CURRENT_DESKTOP:-}" = "m0-wayfire" ] && pgrep -u "$(id -u)" -x m0-panel >/dev/null 2>&1; then
+        pkill -TERM -u "$(id -u)" -x m0-panel 2>/dev/null || true
+        echo "[OK] Signaled running m0-panel to reload with updated binary & Wayfire config"
+    fi
     install_rollback_helper
 
     echo ""
@@ -650,6 +665,7 @@ rollback() {
 
 case "${1:-}" in
     --check) check_ready ;;
+    --migrate-dry-run) "$REPO_ROOT/deploy/migrate-xconsoler.sh" --dry-run ;;
     --apply) apply_install ;;
     --set-default) set_lightdm_default ;;
     --rollback) rollback ;;

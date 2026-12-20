@@ -1,6 +1,6 @@
 [package]
 name = "m0-launcher"
-description = "M0 launcher popup probe (T2.3): Slint software rendering on a wlr-layer-shell Overlay surface, driven by a calloop event loop"
+description = "DEPRECATED (superseded by zero-Slint pure-CUI m0-xconsoler; retained for legacy CI harness compatibility): M0 Slint launcher popup"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

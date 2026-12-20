@@ -7,11 +7,11 @@ set -euo pipefail
 # Canonical package identity. The user-facing name "m0-shell" is the
 # option ADR 0009 left open for M4 packaging: one package carries all
 # three components because plan §10.3 ships them as a single
-# deployment list; the binary names stay m0-panel/m0-launcher/
-# m0-settings so no harness/doc reference churns.
+# deployment list; the binary names are m0-panel/m0-xconsoler/m0-settings
+# (m0-xconsoler supersedes legacy Slint m0-launcher).
 M4_PKG_NAME=m0-shell
-M4_PKG_BINARIES="m0-launcher m0-panel m0-settings"
-M4_PKG_SCRIPTS="m0-glass-session m0-panel-supervisor m0-session-ready"
+M4_PKG_BINARIES="m0-xconsoler m0-panel m0-settings"
+M4_PKG_SCRIPTS="m0-glass-session m0-panel-supervisor m0-session-ready m0-xconsoler-toggle"
 
 # ---- version policy (single source; rationale in deploy/README.md) ----
 # Resolution order for the package version:
@@ -84,6 +84,7 @@ m4_pkg_file_source() {  # <binaries-dir> <packaging-dir> <wayfire-dir> <rel> -> 
     usr/bin/m0-glass-session)      printf '%s/m0-glass-session.sh\n' "$wfdir" ;;
     usr/bin/m0-panel-supervisor)   printf '%s/m0-panel-supervisor.sh\n' "$wfdir" ;;
     usr/bin/m0-session-ready)      printf '%s/m0-session-ready.sh\n' "$wfdir" ;;
+    usr/bin/m0-xconsoler-toggle)   printf '%s/m0-xconsoler-toggle.sh\n' "$wfdir" ;;
     usr/bin/*)                     printf '%s/%s\n' "$bindir" "$base" ;;
     usr/share/icons/*)             printf '%s/icons/%s\n' "$packdir" "$base" ;;
     usr/share/applications/*)      printf '%s/desktop/%s\n' "$packdir" "$base" ;;

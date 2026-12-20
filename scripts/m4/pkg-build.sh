@@ -2,7 +2,7 @@
 # T6.6 scaffolding: assemble m0-shell packages from PREBUILT binaries.
 #
 # Usage: pkg-build.sh <deb|rpm> <binaries-dir> <outdir>
-#   <binaries-dir> must contain m0-launcher / m0-panel / m0-settings.
+#   <binaries-dir> must contain m0-xconsoler / m0-panel / m0-settings.
 #   Scaffolding trial: /data/caches/t56-target/release works. The
 #   RELEASE packages must be built from the VM binaries pulled back by
 #   scripts/m4/vm-build.sh (plan §10.2) — anything else is not a release.
