@@ -1,0 +1,14 @@
+[package]
+name = "m0-xconsoler"
+description = "Zero-Slint self-drawn pure-CUI unified launcher for LinuxRUI backed by xconsoler-{core,cui,wayland}"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+xconsoler-core = { workspace = true }
+xconsoler-cui = { workspace = true }
+xconsoler-wayland = { workspace = true }
+config-core = { path = "../config-core" }
+desktop-entry = { path = "../desktop-entry" }

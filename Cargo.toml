@@ -15,6 +15,7 @@ members = [
     "crates/m0-settings",
     "crates/glass-ui",
     "crates/m0-decor-core",
+    "crates/m0-xconsoler",
 ]
 
 [workspace.package]
@@ -30,6 +31,14 @@ serde_json = "1.0"
 toml = "0.9"
 # Direct Wayland client stack for wayland-probe (client-only, Rust backend).
 wayland-client = { version = "0.31", default-features = false }
+
+# Self-drawn pure-CUI xconsoler library crates (zero Slint/GTK/Qt/X11).
+# Local dual-repo development references ../xconsoler-src directly; CI/release
+# builds can pin `git = "https://github.com/MoSunDay/xconsoler.git", rev = "..."`
+# and keep local overrides via `.cargo/config.toml` `[patch]`.
+xconsoler-core = { path = "../xconsoler-src/crates/xconsoler-core", default-features = false }
+xconsoler-cui = { path = "../xconsoler-src/crates/xconsoler-cui" }
+xconsoler-wayland = { path = "../xconsoler-src/crates/xconsoler-wayland" }
 # Session-bus name wrapper for the launcher singleton (T3.4, ADR 0007).
 # Optional + default-off in m0-launcher; exact pin, offline vendor snapshot
 # covers the full closure. M2 re-runs the budget review before flipping it.
