@@ -34,6 +34,7 @@ use crate::popovers::{PopoverAction, PopoverKind};
 use crate::reload::{ConfigWatch, PanelRuntime};
 use crate::state::PanelState;
 use crate::wake::WakeRx;
+use crate::xconsoler_ipc::LauncherState;
 use crate::{dbusmenu::MenuHandle, notifyd::NotifydHandle, sni::SniHandle};
 use glass_ui::icons::IconCache;
 use glass_ui::sysinfo::{BatteryDetail, CpuSnapshot, SysStatus};
@@ -79,6 +80,7 @@ pub(crate) struct PanelLoop {
     pub(crate) notify_badge_key: (usize, bool),
     pub(crate) bar_hover_x: Option<u32>,
     pub(crate) bar_zones: Vec<BarZone>,
+    pub(crate) launcher_state: LauncherState,
     pub(crate) fonts: FontStack,
     pub(crate) icons: IconCache,
     pub(crate) sys: SysStatus,

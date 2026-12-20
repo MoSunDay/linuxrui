@@ -105,6 +105,10 @@ pub fn is_system_task(app_id: &str, title: &str) -> bool {
         "xfdesktop",
         "m0-panel",
         "m0-launcher",
+        "m0-xconsoler",
+        "xconsoler",
+        "xconsoler-dismiss",
+        "xcbar",
         "at-spi",
         "system-config-printer",
         "org.freedesktop.policykit",
@@ -558,12 +562,14 @@ mod tests {
             mk(5, "pcmanfm", "linuxrui", false),
             mk(6, "xconsoler", "xconsoler", false),
             mk(7, "fcitx", "fcitx", false),
+            mk(8, "m0-xconsoler", "m0-xconsoler", true),
+            mk(9, "xconsoler-dismiss", "", false),
+            mk(10, "xcbar", "xcbar", false),
         ];
         let wins = filter_user_windows(&tasks);
-        assert_eq!(wins.len(), 4);
+        assert_eq!(wins.len(), 3);
         assert_eq!(wins[0].id, 2);
         assert_eq!(wins[1].id, 3);
         assert_eq!(wins[2].id, 5);
-        assert_eq!(wins[3].id, 6);
     }
 }

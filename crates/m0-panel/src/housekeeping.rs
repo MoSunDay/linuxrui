@@ -308,6 +308,7 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
     let now = crate::unix_now();
 
     pointer_dispatch::handle_pointer_samples(state, now);
+    crate::xconsoler_ipc::reconcile_launcher_state(&mut state.launcher_state, &mut state.panel.dirty);
     reconcile_notify_popup(state);
     reconcile_power_popup(state);
     reconcile_popover_popup(state, now);

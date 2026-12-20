@@ -42,6 +42,9 @@ mod reload;
 mod lifecycle;
 // T4.2: wlr-foreign-toplevel tasklist (model + protocol adapter).
 mod tasklist;
+mod xconsoler_ipc;
+#[cfg(test)]
+mod xconsoler_ipc_tests;
 // T4.3: SNI Watcher+Host — pure model + session-bus glue + live signal sync.
 mod sni;
 mod sni_attention;
@@ -267,6 +270,7 @@ fn run() -> Result<(), String> {
         notify_badge_key: (0, initial_dnd),
         bar_hover_x: None,
         bar_zones: Vec::new(),
+        launcher_state: xconsoler_ipc::LauncherState::default(),
         fonts,
         icons,
         sys,
@@ -457,6 +461,7 @@ pub(crate) fn draw_glass(
         state.notifyd.unread(),
         state.notifyd.dnd(),
         state.bar_hover_x,
+        state.launcher_state.active,
         state.zh,
         state.runtime.popup_above,
         state.tray_blink_on,

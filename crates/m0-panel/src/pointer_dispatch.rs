@@ -1,11 +1,6 @@
 //! Interactive pointer & touch event dispatch for the panel bar, tray menu,
 //! notification toast, and power dropdown (popover actions live in `popover_actions.rs`).
 
-use std::io::Write;
-use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
-use std::time::Duration;
-
 use glass_ui::sysinfo;
 
 use crate::apploop::PanelLoop;
@@ -20,6 +15,7 @@ use crate::popover_worker::SysCmd;
 use crate::popovers::PopoverKind;
 use crate::power_menu;
 use crate::state::{PointerTarget, SampleKind};
+use crate::xconsoler_ipc;
 
 /// Linux input event button codes (`linux/input-event-codes.h`).
 const BTN_RIGHT: u32 = 273;
@@ -330,16 +326,19 @@ fn handle_bar_sample(
             };
             let hit = hit_at(&state.bar_zones, x).map(|z| z.hit.clone());
             if !matches!(hit, Some(BarHit::Launcher)) {
-                dismiss_running_launcher();
+                let _ = xconsoler_ipc::dismiss_xconsoler();
+                xconsoler_ipc::mark_dismissed(&mut state.launcher_state, &mut state.panel.dirty);
             }
             match hit {
                 Some(BarHit::Launcher) => {
                     state.menu.close();
                     close_power_menu(state);
                     close_popover(state);
-                    power_menu::spawn_detached(
-                        "m0-launcher",
-                        &["--toggle", "--close-on-focus-loss"],
+                    let opened = xconsoler_ipc::toggle_xconsoler();
+                    xconsoler_ipc::mark_toggled(
+                        &mut state.launcher_state,
+                        opened,
+                        &mut state.panel.dirty,
                     );
                 }
                 Some(BarHit::Task { id }) => {
@@ -499,67 +498,9 @@ fn handle_bar_sample(
     }
 }
 
-fn launcher_socket_path(runtime_dir: Option<PathBuf>, display: Option<&str>) -> Option<PathBuf> {
-    let display = display.filter(|d| !d.is_empty())?;
-    let key: String = display
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_') {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    let mut path = runtime_dir?;
-    path.push(format!("m0-launcher-{key}.sock"));
-    Some(path)
-}
-
-/// Send a toggle dismissal to an active launcher socket if one listens at `path`.
-fn send_launcher_toggle(path: &std::path::Path) -> bool {
-    if let Ok(mut stream) = UnixStream::connect(path) {
-        let _ = stream.set_write_timeout(Some(Duration::from_millis(50)));
-        if stream.write_all(b"m0-toggle-1\ttoggle\t-\n").is_ok() {
-            let _ = stream.shutdown(std::net::Shutdown::Write);
-            return true;
-        }
-    }
-    false
-}
-
-/// Best-effort close of a running `m0-launcher` via its per-session singleton
-/// socket when the user clicks elsewhere on the panel bar.
-fn dismiss_running_launcher() {
-    let Some(path) = launcher_socket_path(
-        std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from),
-        std::env::var("WAYLAND_DISPLAY").ok().as_deref(),
-    ) else {
-        return;
-    };
-    let _ = send_launcher_toggle(&path);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Read;
-    use std::os::unix::net::UnixListener;
-
-    #[test]
-    fn launcher_socket_path_matches_launcher_convention() {
-        let dir = PathBuf::from("/run/user/1000");
-        assert_eq!(
-            launcher_socket_path(Some(dir.clone()), Some("wayland-1")),
-            Some(PathBuf::from("/run/user/1000/m0-launcher-wayland-1.sock"))
-        );
-        assert_eq!(
-            launcher_socket_path(Some(dir.clone()), Some("a/b c")),
-            Some(PathBuf::from("/run/user/1000/m0-launcher-a_b_c.sock"))
-        );
-        assert_eq!(launcher_socket_path(Some(dir), Some("")), None);
-        assert_eq!(launcher_socket_path(None, Some("wayland-1")), None);
-    }
 
     #[test]
     fn point_in_size_rejects_outside_and_non_finite_coordinates() {
@@ -616,24 +557,5 @@ mod tests {
             next_bar_hover(&zones, bar_size, Some(500), 520.0, 20.0),
             (None, true)
         );
-    }
-
-    #[test]
-    fn send_launcher_toggle_writes_toggle_line_when_listener_is_present() {
-        let dir =
-            std::env::temp_dir().join(format!("m0-panel-dismiss-launcher-{}", std::process::id()));
-        let _ = std::fs::create_dir_all(&dir);
-        let sock = dir.join("m0-launcher-wayland-0.sock");
-        let _ = std::fs::remove_file(&sock);
-        let listener = UnixListener::bind(&sock).unwrap();
-        assert!(send_launcher_toggle(&sock));
-        let (mut stream, _) = listener.accept().unwrap();
-        let mut msg = String::new();
-        stream.read_to_string(&mut msg).unwrap();
-        assert_eq!(msg, "m0-toggle-1\ttoggle\t-\n");
-        drop(listener);
-        let _ = std::fs::remove_file(&sock);
-        let _ = std::fs::remove_dir(&dir);
-        assert!(!send_launcher_toggle(&sock));
     }
 }

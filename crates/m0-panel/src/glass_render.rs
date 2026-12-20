@@ -64,6 +64,7 @@ pub fn paint_glass_bar(
     notify_unread: usize,
     notify_dnd: bool,
     hover_x: Option<u32>,
+    launcher_active: bool,
     zh: bool,
     popup_above: bool,
     tray_blink_on: bool,
@@ -112,10 +113,17 @@ pub fn paint_glass_bar(
     let apps_shaped = fonts.shape(apps_label, bar_text_px);
     let apps_w = pill_pad_x + icon_sz + 6 * s + apps_shaped.width_px + pill_pad_x;
     let apps_x = bar_pad_x;
-    let apps_bg = if hovered(apps_x, apps_w) {
+    let apps_bg = if launcher_active {
+        pal.pill_active
+    } else if hovered(apps_x, apps_w) {
         pal.pill_hover
     } else {
         pal.pill_bg
+    };
+    let apps_border = if launcher_active {
+        pal.accent
+    } else {
+        pal.border
     };
     c.fill_rounded_rect(apps_x as i32, pill_y, apps_w, pill_h, pill_r, apps_bg);
     c.stroke_rounded_rect(
@@ -125,7 +133,7 @@ pub fn paint_glass_bar(
         pill_h,
         pill_r,
         s as f32,
-        pal.border,
+        apps_border,
     );
     let icon_y = pill_y + ((pill_h.saturating_sub(icon_sz)) / 2) as i32;
     c.draw_apps_icon((apps_x + pill_pad_x) as i32, icon_y, icon_sz, pal.accent);

@@ -54,6 +54,7 @@ fn tray_blink_off_empty_icon_preserves_slot_width_and_changes_pixels() {
         0,
         false,
         None,
+        false,
         true,
         false,
         true,
@@ -73,6 +74,7 @@ fn tray_blink_off_empty_icon_preserves_slot_width_and_changes_pixels() {
         0,
         false,
         None,
+        false,
         true,
         false,
         true,
@@ -104,6 +106,7 @@ fn tray_blink_off_empty_icon_preserves_slot_width_and_changes_pixels() {
         0,
         false,
         None,
+        false,
         true,
         false,
         true,
@@ -123,6 +126,7 @@ fn tray_blink_off_empty_icon_preserves_slot_width_and_changes_pixels() {
         0,
         false,
         None,
+        false,
         true,
         false,
         false,
@@ -159,6 +163,7 @@ fn desktop_without_builtin_battery_hides_battery_pill_and_laptop_shows_both_batt
         0,
         false,
         None,
+        false,
         true,
         false,
         true,
@@ -197,6 +202,7 @@ fn desktop_without_builtin_battery_hides_battery_pill_and_laptop_shows_both_batt
         0,
         false,
         None,
+        false,
         true,
         false,
         true,
@@ -242,9 +248,32 @@ fn desktop_without_builtin_battery_hides_battery_pill_and_laptop_shows_both_batt
         0,
         false,
         None,
+        false,
         true,
         false,
         true,
     );
     assert_ne!(px_chg, px_low);
+}
+
+#[test]
+fn launcher_active_highlights_apps_pill_with_same_hit_zone() {
+    let pal = GlassPalette::from_params(config_core::ThemePreference::Dark, 78, true);
+    let (fonts, _) = glass_ui::fonts::load_fonts_for_pair("", "");
+    let font = FontScale::from_pt(11);
+    let mut icons = IconCache::new("hicolor");
+    let sys = SysStatus::default();
+
+    let (px_idle, z_idle) = paint_glass_bar(
+        800, 42, 1, &pal, &fonts, font, &mut icons, &[], &[], &sys, "19:05", 0, false, None, false,
+        true, false, true,
+    );
+    let (px_active, z_active) = paint_glass_bar(
+        800, 42, 1, &pal, &fonts, font, &mut icons, &[], &[], &sys, "19:05", 0, false, None, true,
+        true, false, true,
+    );
+    let l_idle = z_idle.iter().find(|z| z.hit == BarHit::Launcher).unwrap();
+    let l_active = z_active.iter().find(|z| z.hit == BarHit::Launcher).unwrap();
+    assert_eq!((l_idle.x, l_idle.w), (l_active.x, l_active.w));
+    assert_ne!(px_idle, px_active);
 }
