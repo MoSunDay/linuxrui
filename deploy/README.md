@@ -32,10 +32,11 @@ scripts; it is not a release.
 | `packaging/deb/postinst` / `postrm` | shipped as intentional no-ops; the "don't call update-desktop-database / gtk-update-icon-cache" decisions are documented inside |
 | `packaging/rpm/m0-shell.spec` | binary-only spec (`Version`/`Release`/asset paths arrive via `--define` from the build script; no Source/%prep/%build by design) |
 | `packaging/desktop/m0-settings.desktop` | the one menu entry (moved from `deploy/m0-settings.desktop`, now with `Icon=m0-settings`) |
-| `packaging/icons/m0-{launcher,panel,settings}.svg` | three **original** 48x48 SVGs (own flat geometry, ScalableMate spirit; not derived from any existing icon set) → `/usr/share/icons/hicolor/scalable/apps/` |
+| `packaging/icons/m0-{xconsoler,panel,settings}.svg` | three **original** 48x48 SVGs (own flat geometry; `m0-xconsoler.svg` supersedes legacy `m0-launcher.svg`) → `/usr/share/icons/hicolor/scalable/apps/` |
 | `packaging/dbus/org.freedesktop.Notifications.service` | session-bus activation file → `/usr/share/dbus-1/services/`, `Exec=/usr/bin/m0-panel` (ADR 0009: the panel hosts Notifications in-process) |
 | `packaging/wayland-sessions/m0-glass.desktop` | Wayfire frosted-glass session entry → `/usr/share/wayland-sessions/` (`Exec=/usr/bin/m0-glass-session`, `DesktopNames=m0-wayfire`) |
-| `wayfire/{m0-glass-session,m0-panel-supervisor,m0-session-ready}.sh` | session launcher, bounded panel restart supervisor, and sequenced portal/IME init hook → `/usr/bin/` |
+| `wayfire/{m0-glass-session,m0-panel-supervisor,m0-session-ready,m0-xconsoler-toggle}.sh` | session launcher, bounded panel restart supervisor, sequenced portal/IME init hook, and thin `m0-xconsoler` toggle wrapper → `/usr/bin/` |
+| `migrate-xconsoler.sh` | idempotent retirement of legacy `xcspace.service`, `xconsoler-super-space.desktop` (`.migrated-bak`), `spcrelay`, and `spacelaunch-autoclose.py` while preserving `~/xconsoler/store.json` |
 | `wayfire/{m0-wayfire-portals.conf,wayfire.ini,m0-config.toml,wallpaper.png}` | portal routing (`Screenshot`/`Screencast=wlr`) → `/usr/share/xdg-desktop-portal/`, plus default seed configs & wallpaper → `/usr/share/m0-shell/` |
 | `sway-autostart-example` | compositor snippet for the PRIMARY reference startup path |
 | `labwc-autostart-example` | secondary compositor snippet (packaging-era addition for the rpm/Fedora audience) |
@@ -77,9 +78,9 @@ and `scripts/m4/pkg-verify.sh <deb|rpm> <pkg-file>` (shared rules in
 
 `m0-shell` is the package name (ADR 0009 explicitly left this
 user-facing name to M4 packaging): one package for all three components
-because §10.3 ships them as one deployment list; binary names stay
-`m0-panel` / `m0-launcher` / `m0-settings` so no harness/doc reference
-churns.
+because §10.3 ships them as one deployment list; shipped binaries are now
+`m0-panel` / `m0-xconsoler` / `m0-settings` (ADR 0014: zero-Slint pure-CUI
+`m0-xconsoler` supersedes legacy `m0-launcher`).
 
 Version rule (single source: `m4_pkg_version()` in
 `scripts/m4/pkg-lib.sh`, overridable with `PKG_VER`):
@@ -149,3 +150,36 @@ preview a future version with `PKG_VER=<X.Y.Z>`. Packaging release is
   Schema v3 seed configs/wallpaper (17 shipped entries, `.deb`/`.rpm`
   manifest parity verified). Local host `PKG_VER=1.4.0` build +
   `pkg-verify.sh deb` PASS (`m0-shell_1.4.0-1_amd64.deb`, 6.9 MB).
+- Status (v1.5.0-cui unified launcher, 2026-12-20, ADR 0014): switched
+  `deploy/switch-to-m0.sh`, `packaging/deb/control`, `packaging/rpm/m0-shell.spec`,
+  and `scripts/m4/pkg-lib.sh` from legacy Slint `m0-launcher` (11.4 MiB) to
+  zero-Slint pure-CUI `m0-xconsoler` (1.74 MiB, `-84.8%`) + `m0-xconsoler.svg`
+  + `m0-xconsoler-toggle` (recommends `wl-clipboard`, zero `xterm`/`xdotool`/
+  `libfontconfig1` runtime deps).
+
+## Building, Switching & Pinning `xconsoler`
+
+```bash
+# 1. Build release binaries (m0-xconsoler pulls ../xconsoler-src crates directly)
+cargo build --release -p m0-panel -p m0-xconsoler -p m0-settings
+
+# 2. Preview legacy spacelaunch migration (read-only; ~/xconsoler/store.json untouched)
+./deploy/switch-to-m0.sh --migrate-dry-run
+
+# 3. Verify readiness & install (retires xcspace/spcrelay/autoclose idempotently)
+./deploy/switch-to-m0.sh --check
+./deploy/switch-to-m0.sh --apply
+
+# 4. Run end-to-end headless Wayland & quantitative quality gates
+./scripts/sway-headless-xconsoler.sh target/release /tmp/m0-xconsoler-e2e
+python3 ./scripts/audit-xconsoler-cui.py
+```
+
+### Cross-repo `xconsoler` dependency pinning
+
+- **Local dual-repo development**: root `Cargo.toml` references
+  `../xconsoler-src/crates/xconsoler-{core,cui,wayland}` directly (`default-features = false`
+  on `xconsoler-core` to keep `arboard`/`x11rb` out of `m0-xconsoler`).
+- **CI / release builds**: replace the workspace path entries with
+  `git = "https://github.com/MoSunDay/xconsoler.git", rev = "<commit-sha>"` and
+  optionally override locally via `.cargo/config.toml` `[patch."https://github.com/MoSunDay/xconsoler.git"]`.
