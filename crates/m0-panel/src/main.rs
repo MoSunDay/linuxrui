@@ -237,7 +237,9 @@ fn run() -> Result<(), String> {
         glass_ui::fonts::load_fonts_for_pair(&runtime.font_family, &runtime.font_cjk_family);
     let icons = glass_ui::icons::IconCache::new(&runtime.icon_theme);
     let cpu_prev = glass_ui::sysinfo::read_cpu_snapshot();
-    let sys = glass_ui::sysinfo::sample_sys_status(true);
+    // Skip blocking wpctl/pactl subprocess forks before frame 1; fetch volume async.
+    let sys = glass_ui::sysinfo::sample_sys_status(false);
+    sys_worker.request_volume_refresh();
     let battery_detail = glass_ui::sysinfo::read_battery_detail();
     let zh = power_menu::prefer_zh();
 
@@ -451,7 +453,10 @@ pub(crate) fn draw_glass(
 
     let tasks = state.panel.tasklist.items();
     let tray = state.sni.tray_entries();
-    let (pixels, zones) = glass_render::paint_glass_bar(
+    let mmap = state.panel.pool.mmap();
+    let dst = &mut mmap[slot * frame_bytes..(slot + 1) * frame_bytes];
+    let zones = glass_render::paint_glass_bar_into(
+        dst,
         w,
         h,
         s,
@@ -471,10 +476,6 @@ pub(crate) fn draw_glass(
         state.runtime.popup_above,
         state.tray_blink_on,
     );
-
-    let n = pixels.len().min(frame_bytes);
-    state.panel.pool.mmap()[slot * frame_bytes..slot * frame_bytes + n]
-        .copy_from_slice(&pixels[..n]);
 
     let buffer = state.panel.slots[slot].buffer.clone();
     state.panel.attached = slot;

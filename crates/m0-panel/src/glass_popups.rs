@@ -2,7 +2,7 @@
 //! DBusMenu, Notification toast cards, and the Session / Power dropdown menu.
 
 use glass_ui::canvas::Canvas;
-use glass_ui::fonts::{shape_elided, wrap_lines, FontScale};
+use glass_ui::fonts::{shape_elided, wrap_line_count, wrap_lines, FontScale};
 use glass_ui::palette::{GlassPalette, Rgba};
 use text_core::FontStack;
 
@@ -14,11 +14,11 @@ pub fn glass_menu_row_h(font: FontScale) -> u32 {
     (font.body_px * 155 / 100 + 10).max(34)
 }
 
-/// Compute logical size for the frosted-glass DBusMenu popup.
+/// Compute logical size for the frosted-glass DBusMenu popup (zero glyph shaping).
 pub fn glass_menu_size(fonts: &FontStack, font: FontScale, items: &[MenuItem]) -> (u32, u32) {
     let max_text = items
         .iter()
-        .map(|i| fonts.shape(&i.label, font.body_px).width_px)
+        .map(|i| fonts.measure_width(&i.label, font.body_px))
         .max()
         .unwrap_or(80);
     let row_h = glass_menu_row_h(font);
@@ -36,9 +36,10 @@ pub fn glass_menu_row_at(y: f64, count: usize, font: FontScale) -> Option<usize>
     (row < count).then_some(row)
 }
 
-/// Paint the frosted-glass DBusMenu popup at `scale` (full Unicode/CJK).
+/// Paint the frosted-glass DBusMenu popup directly into caller-owned SHM `dst`.
 #[allow(clippy::too_many_arguments)]
-pub fn paint_glass_menu(
+pub fn paint_glass_menu_into(
+    dst: &mut [u8],
     width: u32,
     height: u32,
     scale: u32,
@@ -48,15 +49,14 @@ pub fn paint_glass_menu(
     font: FontScale,
     items: &[MenuItem],
     hover: Option<usize>,
-) -> Vec<u8> {
+) {
     let s = scale.clamp(1, 4);
     let bw = width * s;
     let bh = height * s;
     let f = font.scaled(s);
     let row_h = glass_menu_row_h(font) * s;
     let item_h = row_h.saturating_sub(4 * s);
-    let mut buf = vec![0u8; (bw * bh * 4) as usize];
-    let mut c = Canvas::new(&mut buf, bw, bh);
+    let mut c = Canvas::new(dst, bw, bh);
     c.clear_transparent();
     c.fill_glass_surface(0, 0, bw, bh, (radius * s) as f32, pal);
 
@@ -83,7 +83,6 @@ pub fn paint_glass_menu(
         let ty = y0 as i32 + ((item_h.saturating_sub(shaped.height_px)) / 2) as i32;
         c.draw_shaped((14 * s) as i32, ty, &shaped, ink);
     }
-    buf
 }
 
 fn notify_card_w(font: FontScale) -> u32 {
@@ -98,7 +97,7 @@ fn notify_metrics(font: FontScale) -> (u32, u32, u32) {
 }
 
 /// Logical layout metrics for a frosted-glass CJK notification toast:
-/// `(height, body_lines, actions_y0)`.
+/// `(height, body_lines, actions_y0)` using zero-shape line counting.
 pub fn glass_notify_layout(
     fonts: &FontStack,
     font: FontScale,
@@ -107,14 +106,13 @@ pub fn glass_notify_layout(
     let card_w = notify_card_w(font);
     let body_w = card_w.saturating_sub(32);
     let (summary_h, line_h, action_h) = notify_metrics(font);
-    let body_lines = wrap_lines(
+    let body_lines = wrap_line_count(
         fonts,
         &view.body,
         font.body_px,
         body_w,
         NOTIFY_MAX_BODY_LINES as usize,
-    )
-    .len() as u32;
+    ) as u32;
     let mut y = 14 + summary_h;
     if body_lines > 0 {
         y += 6 + body_lines * line_h;
@@ -146,9 +144,10 @@ pub fn glass_notify_action_at(
     (row < view.actions.len()).then_some(row)
 }
 
-/// Paint a frosted-glass CJK notification toast card at `scale`.
+/// Paint a frosted-glass CJK notification toast card directly into SHM `dst`.
 #[allow(clippy::too_many_arguments)]
-pub fn paint_glass_notify(
+pub fn paint_glass_notify_into(
+    dst: &mut [u8],
     width: u32,
     height: u32,
     scale: u32,
@@ -158,14 +157,13 @@ pub fn paint_glass_notify(
     font: FontScale,
     view: &NotifyView,
     hover: Option<usize>,
-) -> Vec<u8> {
+) {
     let s = scale.clamp(1, 4);
     let bw = width * s;
     let bh = height * s;
     let f = font.scaled(s);
     let (summary_h, line_h, action_h) = notify_metrics(font);
-    let mut buf = vec![0u8; (bw * bh * 4) as usize];
-    let mut c = Canvas::new(&mut buf, bw, bh);
+    let mut c = Canvas::new(dst, bw, bh);
     c.clear_transparent();
     c.fill_glass_surface(0, 0, bw, bh, (radius * s) as f32, pal);
 
@@ -225,12 +223,12 @@ pub fn paint_glass_notify(
         let ty = y0 as i32 + ((btn_h.saturating_sub(sh.height_px)) / 2) as i32;
         c.draw_shaped((26 * s) as i32, ty, &sh, ink);
     }
-    buf
 }
 
-/// Paint the frosted-glass Session / Power dropdown popup at `scale`.
+/// Paint the frosted-glass Session / Power dropdown popup directly into SHM `dst`.
 #[allow(clippy::too_many_arguments)]
-pub fn paint_glass_power_menu(
+pub fn paint_glass_power_menu_into(
+    dst: &mut [u8],
     width: u32,
     height: u32,
     scale: u32,
@@ -240,15 +238,14 @@ pub fn paint_glass_power_menu(
     font: FontScale,
     hover: Option<usize>,
     zh: bool,
-) -> Vec<u8> {
+) {
     let s = scale.clamp(1, 4);
     let bw = width * s;
     let bh = height * s;
     let f = font.scaled(s);
     let row_h = power_menu::row_height_for(font) * s;
     let item_h = row_h.saturating_sub(4 * s);
-    let mut buf = vec![0u8; (bw * bh * 4) as usize];
-    let mut c = Canvas::new(&mut buf, bw, bh);
+    let mut c = Canvas::new(dst, bw, bh);
     c.clear_transparent();
     c.fill_glass_surface(0, 0, bw, bh, (radius * s) as f32, pal);
 
@@ -282,5 +279,4 @@ pub fn paint_glass_power_menu(
         let ty = y0 as i32 + ((item_h.saturating_sub(shaped.height_px)) / 2) as i32;
         c.draw_shaped((16 * s) as i32, ty, &shaped, ink);
     }
-    buf
 }

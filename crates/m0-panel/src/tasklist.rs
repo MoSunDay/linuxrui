@@ -294,6 +294,7 @@ pub struct TasklistState {
     /// Log lines the main loop drains once per tick.
     pending: Vec<String>,
     last_logged_len: usize,
+    dirty: bool,
 }
 
 impl TasklistState {
@@ -307,6 +308,7 @@ impl TasklistState {
             handles: HashMap::new(),
             pending: Vec::new(),
             last_logged_len: usize::MAX,
+            dirty: true,
         };
         match globals.bind::<ZwlrForeignToplevelManagerV1, PanelState, ()>(qh, 1..=3, ()) {
             Ok(manager) => {
@@ -375,14 +377,20 @@ impl TasklistState {
         std::mem::take(&mut self.pending)
     }
 
+    /// Return `true` once after any committed toplevel change (`Done`/`Closed`).
+    pub fn take_dirty(&mut self) -> bool {
+        std::mem::replace(&mut self.dirty, false)
+    }
+
     // Both callbacks run from the Dispatch impls below; the dead-code
     // lint cannot see through the trait-object call sites.
     #[allow(dead_code)]
-    fn on_manager_event(&mut self, _mgr: &ZwlrForeignToplevelManagerV1, event: MgrEvent) {
+    fn on_manager_event(&mut self, _mgr: &ZwlrForeignToplevelManagerV1, event: MgrEvent) -> bool {
         match event {
             MgrEvent::Toplevel { toplevel } => {
                 let id = self.model.add_new();
                 self.handles.insert(toplevel.id(), (id, toplevel));
+                false
             }
             MgrEvent::Finished => {
                 self.disabled = Some(Disabled::Finished);
@@ -391,32 +399,56 @@ impl TasklistState {
                     "TASKLIST_DISABLED reason={}",
                     Disabled::Finished.token()
                 ));
+                self.dirty = true;
+                true
             }
-            _ => {}
+            _ => false,
         }
     }
 
     #[allow(dead_code)]
-    fn on_handle_event(&mut self, handle: &ZwlrForeignToplevelHandleV1, event: HandleEvent) {
+    fn on_handle_event(
+        &mut self,
+        handle: &ZwlrForeignToplevelHandleV1,
+        event: HandleEvent,
+    ) -> bool {
         let Some(id) = self.handles.get(&handle.id()).map(|(id, _)| *id) else {
-            return; // events for an already-closed handle: model dropped it
+            return false; // events for an already-closed handle: model dropped it
         };
         match event {
-            HandleEvent::Title { title } => self.model.set_title(id, title),
-            HandleEvent::AppId { app_id } => self.model.set_app_id(id, app_id),
+            HandleEvent::Title { title } => {
+                self.model.set_title(id, title);
+                false
+            }
+            HandleEvent::AppId { app_id } => {
+                self.model.set_app_id(id, app_id);
+                false
+            }
             HandleEvent::State { state } => {
                 self.model.set_states_packed(id, &state);
+                false
             }
-            HandleEvent::OutputEnter { .. } => self.model.output_delta(id, 1),
-            HandleEvent::OutputLeave { .. } => self.model.output_delta(id, -1),
-            HandleEvent::Done => {}
+            HandleEvent::OutputEnter { .. } => {
+                self.model.output_delta(id, 1);
+                false
+            }
+            HandleEvent::OutputLeave { .. } => {
+                self.model.output_delta(id, -1);
+                false
+            }
+            HandleEvent::Done => {
+                self.dirty = true;
+                true
+            }
             HandleEvent::Closed => {
                 self.model.remove(id);
                 if let Some((_, proxy)) = self.handles.remove(&handle.id()) {
                     proxy.destroy();
                 }
+                self.dirty = true;
+                true
             }
-            _ => {} // `parent` (v3) and anything newer: not needed for a bar
+            _ => false, // `parent` (v3) and anything newer: not needed for a bar
         }
     }
 }
@@ -430,8 +462,9 @@ impl Dispatch<ZwlrForeignToplevelManagerV1, ()> for PanelState {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        state.tasklist.on_manager_event(mgr, event);
-        state.dirty = true;
+        if state.tasklist.on_manager_event(mgr, event) {
+            state.dirty = true;
+        }
     }
 
     // The server creates handle objects inside the `toplevel` event; the
@@ -451,8 +484,9 @@ impl Dispatch<ZwlrForeignToplevelHandleV1, ()> for PanelState {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        state.tasklist.on_handle_event(handle, event);
-        state.dirty = true;
+        if state.tasklist.on_handle_event(handle, event) {
+            state.dirty = true;
+        }
     }
 }
 

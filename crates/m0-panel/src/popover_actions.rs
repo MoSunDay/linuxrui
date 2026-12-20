@@ -10,12 +10,13 @@ use crate::popovers::{self, PopoverAction, PopoverKind};
 use crate::power_menu;
 use crate::state::SampleKind;
 
-/// Toggle Do-Not-Disturb in memory, persist it atomically to `config.toml`,
-/// and schedule repaints for both the top bar bell and Notification Center.
+/// Toggle Do-Not-Disturb in memory, offload atomic `config.toml` persistence to
+/// `sys_worker` (zero `fsync` stall on the Wayland event loop), and schedule
+/// repaints for both the top bar bell and Notification Center.
 pub(crate) fn toggle_dnd_and_persist(state: &mut PanelLoop) {
     let dnd = state.notifyd.toggle_dnd();
     state.runtime.dnd = dnd;
-    crate::reload::persist_dnd(dnd);
+    state.sys_worker.send(SysCmd::PersistDnd(dnd));
     state.notify_badge_key = (state.notifyd.unread(), dnd);
     state.panel.dirty = true;
     if matches!(state.popover, Some(PopoverKind::NotifyCenter)) {

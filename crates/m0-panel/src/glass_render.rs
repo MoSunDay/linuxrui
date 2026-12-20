@@ -20,7 +20,7 @@ use crate::tasklist::TaskItem;
 
 pub use crate::glass_popups::{
     glass_menu_row_at, glass_menu_size, glass_notify_action_at, glass_notify_size,
-    paint_glass_menu, paint_glass_notify, paint_glass_power_menu,
+    paint_glass_menu_into, paint_glass_notify_into, paint_glass_power_menu_into,
 };
 
 /// Horizontal hit-box target on the panel bar (logical coordinates).
@@ -47,9 +47,12 @@ pub struct BarZone {
     pub hit: BarHit,
 }
 
-/// Paint the frosted-glass panel bar at `scale` (1..=4) and return logical interactive hit zones.
+/// Paint the frosted-glass panel bar directly into caller-owned SHM slice `dst`
+/// at `scale` (1..=4) and return logical interactive hit zones (zero per-frame
+/// heap allocation or memcpy).
 #[allow(clippy::too_many_arguments)]
-pub fn paint_glass_bar(
+pub fn paint_glass_bar_into(
+    dst: &mut [u8],
     width: u32,
     height: u32,
     scale: u32,
@@ -68,16 +71,17 @@ pub fn paint_glass_bar(
     zh: bool,
     popup_above: bool,
     tray_blink_on: bool,
-) -> (Vec<u8>, Vec<BarZone>) {
+) -> Vec<BarZone> {
     let s = scale.clamp(1, 4);
     let bw = width * s;
     let bh = height * s;
-    let mut buf = vec![0u8; (bw * bh * 4) as usize];
     let mut zones = Vec::new();
     if width < 64 || height < 20 {
-        return (buf, zones);
+        let len = ((bw as usize) * (bh as usize) * 4).min(dst.len());
+        dst[..len].fill(0);
+        return zones;
     }
-    let mut c = Canvas::new(&mut buf, bw, bh);
+    let mut c = Canvas::new(dst, bw, bh);
     c.clear_transparent();
     // Smooth borderless frosted-glass bar (no white top/bottom edge lines).
     let _ = popup_above;
@@ -655,7 +659,7 @@ pub fn paint_glass_bar(
         }
     }
 
-    (buf, zones)
+    zones
 }
 
 fn resolve_app_icon(

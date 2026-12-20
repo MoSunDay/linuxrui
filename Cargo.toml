@@ -36,9 +36,9 @@ wayland-client = { version = "0.31", default-features = false }
 # Pinned to an immutable rev on GitHub so standalone clones & CI build without
 # a sibling checkout; local dual-repo development can override via
 # `.cargo/config.toml` `[patch."https://github.com/MoSunDay/xconsoler.git"]`.
-xconsoler-core = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "fb8c0e28a5a684bfc99aad0a190234101f534f09", default-features = false }
-xconsoler-cui = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "fb8c0e28a5a684bfc99aad0a190234101f534f09" }
-xconsoler-wayland = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "fb8c0e28a5a684bfc99aad0a190234101f534f09" }
+xconsoler-core = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "5e2dd4d33c1397a83d1d0742441f7d6c6c132779", default-features = false }
+xconsoler-cui = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "5e2dd4d33c1397a83d1d0742441f7d6c6c132779" }
+xconsoler-wayland = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "5e2dd4d33c1397a83d1d0742441f7d6c6c132779" }
 # Session-bus name wrapper for the launcher singleton (T3.4, ADR 0007).
 # Optional + default-off in m0-launcher; exact pin, offline vendor snapshot
 # covers the full closure. M2 re-runs the budget review before flipping it.

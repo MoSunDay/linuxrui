@@ -9,7 +9,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
 use glass_ui::sysinfo::{self, VolumeStatus};
-use glass_ui::sysinfo_extra::{self, AudioSink, NetDetail};
+use glass_ui::sysinfo_extra::{self, AudioSink, NetDetail, NetSnapshot, SysLoadDetail};
 
 use crate::wake::Waker;
 
@@ -25,6 +25,13 @@ pub enum SysCmd {
     RefreshNet { rescan: bool },
     SetWifiEnabled(bool),
     ConnectWifi(String),
+    RefreshSysLoad {
+        cpu_pct: u8,
+        net_prev: Option<NetSnapshot>,
+        now_ms: u64,
+        iface: String,
+    },
+    PersistDnd(bool),
 }
 
 pub enum SysReply {
@@ -35,6 +42,10 @@ pub enum SysReply {
     },
     Brightness(Option<u8>),
     Network(NetDetail),
+    SysLoad {
+        detail: SysLoadDetail,
+        net_prev: Option<NetSnapshot>,
+    },
 }
 
 pub struct SysWorkerHandle {
@@ -169,6 +180,19 @@ fn run(
                 sysinfo_extra::connect_wifi_ssid(&ssid);
                 let detail = sysinfo_extra::read_net_detail(false);
                 push_reply(&replies, &wake, SysReply::Network(detail));
+            }
+            SysCmd::RefreshSysLoad {
+                cpu_pct,
+                mut net_prev,
+                now_ms,
+                iface,
+            } => {
+                let detail =
+                    sysinfo_extra::read_sys_load_detail(cpu_pct, 6, &mut net_prev, now_ms, &iface);
+                push_reply(&replies, &wake, SysReply::SysLoad { detail, net_prev });
+            }
+            SysCmd::PersistDnd(dnd) => {
+                crate::reload::persist_dnd(dnd);
             }
         }
     }

@@ -2,6 +2,53 @@ use super::*;
 use glass_ui::fonts::FontScale;
 use glass_ui::palette::GlassPalette;
 
+#[allow(clippy::too_many_arguments)]
+fn paint_glass_bar(
+    width: u32,
+    height: u32,
+    scale: u32,
+    pal: &GlassPalette,
+    fonts: &FontStack,
+    font: FontScale,
+    icons: &mut IconCache,
+    tasks: &[TaskItem],
+    tray: &[TrayEntry],
+    sys: &SysStatus,
+    clock: &str,
+    notify_unread: usize,
+    notify_dnd: bool,
+    hover_x: Option<u32>,
+    launcher_active: bool,
+    zh: bool,
+    popup_above: bool,
+    tray_blink_on: bool,
+) -> (Vec<u8>, Vec<BarZone>) {
+    let s = scale.clamp(1, 4);
+    let mut buf = vec![0u8; (width * s * height * s * 4) as usize];
+    let zones = paint_glass_bar_into(
+        &mut buf,
+        width,
+        height,
+        s,
+        pal,
+        fonts,
+        font,
+        icons,
+        tasks,
+        tray,
+        sys,
+        clock,
+        notify_unread,
+        notify_dnd,
+        hover_x,
+        launcher_active,
+        zh,
+        popup_above,
+        tray_blink_on,
+    );
+    (buf, zones)
+}
+
 fn mk_tray(icon_pixmap: Option<RgbaIcon>, had_icon: bool, status: SniStatus) -> TrayEntry {
     TrayEntry {
         bus_name: "org.kde.StatusNotifierItem-3059-1".into(),

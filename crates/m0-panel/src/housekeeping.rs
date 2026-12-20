@@ -14,7 +14,7 @@ use crate::housekeeping_popups::{
 };
 use crate::lifecycle;
 use crate::pointer_dispatch;
-use crate::popover_worker::SysReply;
+use crate::popover_worker::{SysCmd, SysReply};
 use crate::popovers::{self, PopoverKind};
 use crate::popup;
 use crate::power_menu;
@@ -39,21 +39,17 @@ fn sample_bar_net_pct(state: &mut PanelLoop) -> u8 {
     rate.bar_pct
 }
 
+/// Queue an off-thread `/proc` + network detail scan on `sys_worker` so
+/// opening or refreshing the System Monitor never blocks the Wayland loop.
 pub(crate) fn refresh_sys_detail(state: &mut PanelLoop) {
-    let cpu = state.sys.load.map(|l| l.cpu_pct).unwrap_or(0);
-    state.sys_detail = sysinfo_extra::read_sys_load_detail(
-        cpu,
-        6,
-        &mut state.net_prev,
-        monotonic_ms(),
-        &state.net_selected_iface,
-    );
-    if let Some(load) = state.sys.load.as_mut() {
-        load.net_pct = state.sys_detail.net_bar_pct;
-    }
+    let cpu_pct = state.sys.load.map(|l| l.cpu_pct).unwrap_or(0);
+    state.sys_worker.send(SysCmd::RefreshSysLoad {
+        cpu_pct,
+        net_prev: state.net_prev.clone(),
+        now_ms: monotonic_ms(),
+        iface: state.net_selected_iface.clone(),
+    });
     state.last_sys_detail_poll = Instant::now();
-    state.panel.dirty = true;
-    state.popover_dirty = true;
 }
 
 /// Drain worker state, reconcile popups, paint what is due, feed the
@@ -65,17 +61,19 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
     for line in state.sni.drain_log() {
         eprintln!("m0-panel: {line}");
     }
-    // Keep SNI active-window tracking in sync so opening/focusing an app stops blinking.
-    let active_wins: Vec<(String, String)> = state
-        .panel
-        .tasklist
-        .items()
-        .into_iter()
-        .filter(|t| t.activated && !t.minimized)
-        .map(|t| (t.app_id, t.title))
-        .collect();
-    if state.sni.sync_active_windows(active_wins) {
-        state.panel.dirty = true;
+    // Keep SNI active-window tracking in sync only when the toplevel list changed.
+    if state.panel.tasklist.take_dirty() {
+        let active_wins: Vec<(String, String)> = state
+            .panel
+            .tasklist
+            .items()
+            .into_iter()
+            .filter(|t| t.activated && !t.minimized)
+            .map(|t| (t.app_id, t.title))
+            .collect();
+        if state.sni.sync_active_windows(active_wins) {
+            state.panel.dirty = true;
+        }
     }
     for origin in state.notifyd.drain_origins() {
         if state.sni.notify_app_message(
@@ -153,6 +151,19 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
                 }
                 state.net_detail = detail;
                 if matches!(state.popover, Some(PopoverKind::Network)) {
+                    state.popover_dirty = true;
+                }
+            }
+            SysReply::SysLoad { detail, net_prev } => {
+                state.net_prev = net_prev;
+                if let Some(load) = state.sys.load.as_mut() {
+                    if load.net_pct != detail.net_bar_pct {
+                        load.net_pct = detail.net_bar_pct;
+                        state.panel.dirty = true;
+                    }
+                }
+                state.sys_detail = detail;
+                if matches!(state.popover, Some(PopoverKind::SysLoad)) {
                     state.popover_dirty = true;
                 }
             }

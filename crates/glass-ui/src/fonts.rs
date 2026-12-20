@@ -231,6 +231,63 @@ pub fn shape_elided(fonts: &FontStack, text: &str, px: u32, max_w: u32) -> Shape
     fonts.shape(&out, px)
 }
 
+/// Fast line count for [`wrap_lines`] using pure `char_advance` width math
+/// (zero glyph shaping or bitmap allocations; used by hover hit-testing).
+pub fn wrap_line_count(
+    fonts: &FontStack,
+    text: &str,
+    px: u32,
+    max_w: u32,
+    max_lines: usize,
+) -> usize {
+    if text.is_empty() || max_w == 0 || max_lines == 0 {
+        return 0;
+    }
+    let px = px.max(1);
+    let limit = max_w as f32;
+    let mut lines = 0usize;
+    let mut current = String::new();
+    let mut cur_w = 0.0_f32;
+
+    for raw_line in text.lines() {
+        for ch in raw_line.chars() {
+            if lines >= max_lines {
+                return max_lines;
+            }
+            let adv = fonts.char_advance(ch, px);
+            if (cur_w + adv).round() <= limit || current.is_empty() {
+                current.push(ch);
+                cur_w += adv;
+            } else {
+                if let Some(sp) = current.rfind(' ') {
+                    if sp > 0 && !ch.is_whitespace() {
+                        lines += 1;
+                        let tail = current[sp + 1..].to_string();
+                        current = tail;
+                        current.push(ch);
+                        cur_w = current.chars().map(|c| fonts.char_advance(c, px)).sum();
+                        continue;
+                    }
+                }
+                lines += 1;
+                current.clear();
+                if ch.is_whitespace() {
+                    cur_w = 0.0;
+                } else {
+                    current.push(ch);
+                    cur_w = adv;
+                }
+            }
+        }
+        if !current.is_empty() && lines < max_lines {
+            lines += 1;
+            current.clear();
+            cur_w = 0.0;
+        }
+    }
+    lines.min(max_lines)
+}
+
 /// Single-pass `O(L)` word-wrap (handles both space-separated Latin and
 /// character-breakable CJK) into at most `max_lines` lines each fitting within
 /// `max_w` pixels, measuring via `char_advance` and shaping each output line once.

@@ -145,9 +145,10 @@ pub fn hit_test(
     }
 }
 
-/// Paint the active frosted-glass popover at `scale` (1..=4).
+/// Paint the active frosted-glass popover directly into caller-owned SHM `dst`.
 #[allow(clippy::too_many_arguments)]
-pub fn paint_popover(
+pub fn paint_popover_into(
+    dst: &mut [u8],
     kind: PopoverKind,
     width: u32,
     height: u32,
@@ -157,12 +158,11 @@ pub fn paint_popover(
     fonts: &FontStack,
     font: FontScale,
     view: &PopoverView<'_>,
-) -> Vec<u8> {
+) {
     let s = scale.clamp(1, 4);
     let bw = width * s;
     let bh = height * s;
-    let mut buf = vec![0u8; (bw * bh * 4) as usize];
-    let mut c = Canvas::new(&mut buf, bw, bh);
+    let mut c = Canvas::new(dst, bw, bh);
     c.clear_transparent();
     c.fill_glass_surface(0, 0, bw, bh, (radius * s) as f32, pal);
 
@@ -253,6 +253,24 @@ pub fn paint_popover(
             );
         }
     }
+}
+
+#[cfg(test)]
+#[allow(clippy::too_many_arguments)]
+pub fn paint_popover(
+    kind: PopoverKind,
+    width: u32,
+    height: u32,
+    scale: u32,
+    pal: &GlassPalette,
+    radius: u32,
+    fonts: &FontStack,
+    font: FontScale,
+    view: &PopoverView<'_>,
+) -> Vec<u8> {
+    let s = scale.clamp(1, 4);
+    let mut buf = vec![0u8; (width * s * height * s * 4) as usize];
+    paint_popover_into(&mut buf, kind, width, height, s, pal, radius, fonts, font, view);
     buf
 }
 

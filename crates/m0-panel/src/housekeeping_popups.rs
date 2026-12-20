@@ -110,22 +110,22 @@ pub(crate) fn reconcile_notify_popup(state: &mut PanelLoop) {
             .panel
             .notify_popup
             .as_mut()
-            .map(|p| match (&state.notify_view, p.can_draw()) {
-                (Some(v), true) => p.draw(
-                    &state.qh,
-                    &glass_render::paint_glass_notify(
-                        p.size.0,
-                        p.size.1,
-                        p.scale,
+            .map(|p| match &state.notify_view {
+                Some(v) => p.draw_with(&state.qh, |buf, w, h, s| {
+                    glass_render::paint_glass_notify_into(
+                        buf,
+                        w,
+                        h,
+                        s,
                         &state.runtime.glass,
                         state.runtime.corner_radius,
                         &state.fonts,
                         state.runtime.font_scale,
                         v,
                         state.notify_hover,
-                    ),
-                ),
-                _ => Ok(false),
+                    );
+                }),
+                None => Ok(false),
             });
         match painted {
             Some(Ok(true)) => state.notify_popup_dirty = false,
@@ -153,23 +153,20 @@ pub(crate) fn reconcile_power_popup(state: &mut PanelLoop) {
     }
     if state.power_popup_dirty {
         match state.panel.power_popup.as_mut().map(|p| {
-            if !p.can_draw() {
-                return Ok(false);
-            }
-            p.draw(
-                &state.qh,
-                &glass_render::paint_glass_power_menu(
-                    p.size.0,
-                    p.size.1,
-                    p.scale,
+            p.draw_with(&state.qh, |buf, w, h, s| {
+                glass_render::paint_glass_power_menu_into(
+                    buf,
+                    w,
+                    h,
+                    s,
                     &state.runtime.glass,
                     state.runtime.corner_radius,
                     &state.fonts,
                     state.runtime.font_scale,
                     state.power_hover,
                     state.zh,
-                ),
-            )
+                );
+            })
         }) {
             Some(Ok(true)) => state.power_popup_dirty = false,
             Some(Ok(false)) => {}
@@ -260,20 +257,20 @@ pub(crate) fn reconcile_popover_popup(state: &mut PanelLoop, now: u64) {
         timezone: &state.runtime.timezone,
     };
     let painted = state.panel.popover_popup.as_mut().map(|p| {
-        p.draw(
-            &state.qh,
-            &popovers::paint_popover(
+        p.draw_with(&state.qh, |buf, w, h, s| {
+            popovers::paint_popover_into(
+                buf,
                 kind,
-                p.size.0,
-                p.size.1,
-                p.scale,
+                w,
+                h,
+                s,
                 &state.runtime.glass,
                 state.runtime.corner_radius,
                 &state.fonts,
                 state.runtime.font_scale,
                 &view,
-            ),
-        )
+            );
+        })
     });
     match painted {
         Some(Ok(true)) => state.popover_dirty = false,
@@ -303,23 +300,20 @@ pub(crate) fn reconcile_menu_popup(state: &mut PanelLoop) {
     }
     if state.popup_dirty {
         match state.panel.popup.as_mut().map(|p| {
-            if !p.can_draw() {
-                return Ok(false);
-            }
-            p.draw(
-                &state.qh,
-                &glass_render::paint_glass_menu(
-                    p.size.0,
-                    p.size.1,
-                    p.scale,
+            p.draw_with(&state.qh, |buf, w, h, s| {
+                glass_render::paint_glass_menu_into(
+                    buf,
+                    w,
+                    h,
+                    s,
                     &state.runtime.glass,
                     state.runtime.corner_radius,
                     &state.fonts,
                     state.runtime.font_scale,
                     state.menu.items(),
                     state.menu.hover(),
-                ),
-            )
+                );
+            })
         }) {
             Some(Ok(true)) => state.popup_dirty = false,
             Some(Ok(false)) => {}

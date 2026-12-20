@@ -185,8 +185,15 @@ impl PopupSurface {
                     .any(|i| i != self.attached && self.slots[i].free.load(Ordering::SeqCst)))
     }
 
-    pub fn draw(&mut self, qh: &QueueHandle<PanelState>, pixels: &[u8]) -> Result<bool, String> {
-        if self.closed || !self.configured {
+    /// Paint directly into a free double-buffered `wl_shm` slot without allocating
+    /// an intermediate `Vec<u8>` or copying pixels. Returns `Ok(false)` without
+    /// invoking `paint` if the surface is unconfigured or all slots are busy.
+    pub fn draw_with(
+        &mut self,
+        qh: &QueueHandle<PanelState>,
+        paint: impl FnOnce(&mut [u8], u32, u32, u32),
+    ) -> Result<bool, String> {
+        if !self.can_draw() {
             return Ok(false);
         }
         let (w, h) = self.size;
@@ -219,8 +226,8 @@ impl PopupSurface {
             return Ok(false);
         };
         self.slots[slot].free.store(false, Ordering::SeqCst);
-        let n = pixels.len().min(frame_bytes);
-        self.pool.mmap()[slot * frame_bytes..slot * frame_bytes + n].copy_from_slice(&pixels[..n]);
+        let mmap = self.pool.mmap();
+        paint(&mut mmap[slot * frame_bytes..(slot + 1) * frame_bytes], w, h, s);
         let buffer = self.slots[slot].buffer.clone();
         self.attached = slot;
         self.surface.set_buffer_scale(s as i32);
