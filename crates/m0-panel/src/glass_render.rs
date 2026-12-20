@@ -7,7 +7,7 @@
 
 use glass_ui::canvas::Canvas;
 use glass_ui::fonts::{shape_elided, FontScale};
-use glass_ui::icons::{resize_icon, IconCache, RgbaIcon};
+use glass_ui::icons::{IconCache, RgbaIcon};
 use glass_ui::palette::{GlassPalette, Rgba};
 use glass_ui::sysinfo::{BatteryState, BatteryStatus, NetStatus, SysStatus};
 use text_core::FontStack;
@@ -459,29 +459,47 @@ pub fn paint_glass_bar_into(
 
     // SNI Tray items (placed right-to-left before system load)
     let resolve_tray_icon =
-        |icons: &mut IconCache, name: &str, pixmap: &Option<RgbaIcon>| -> Option<RgbaIcon> {
+        |icons: &mut IconCache, id: &str, name: &str, pixmap: &Option<RgbaIcon>| -> Option<RgbaIcon> {
             if !name.is_empty() {
                 icons.get(name, icon_sz).cloned()
             } else {
                 None
             }
-            .or_else(|| pixmap.as_ref().map(|raw| resize_icon(raw, icon_sz)))
+            .or_else(|| {
+                pixmap
+                    .as_ref()
+                    .map(|raw| icons.resize_cached(id, raw, icon_sz))
+            })
         };
     for (idx, item) in tray.iter().enumerate().rev() {
-        let base_icon = resolve_tray_icon(icons, &item.icon_name, &item.icon_pixmap);
-        let visible_base = if is_icon_blank(&item.icon_name, item.icon_pixmap.as_ref()) {
-            resolve_tray_icon(icons, &item.fallback_icon_name, &item.fallback_icon_pixmap)
+        let base_icon = resolve_tray_icon(icons, &item.id, &item.icon_name, &item.icon_pixmap);
+        let needs_attention = item.status == SniStatus::NeedsAttention || item.latched_attention;
+        let visible_base = if needs_attention && is_icon_blank(&item.icon_name, item.icon_pixmap.as_ref()) {
+            resolve_tray_icon(
+                icons,
+                &item.id,
+                &item.fallback_icon_name,
+                &item.fallback_icon_pixmap,
+            )
         } else {
             base_icon.clone()
         };
-        let attention_icon = resolve_tray_icon(
+        let attention_icon = if needs_attention {
+            resolve_tray_icon(
+                icons,
+                &item.id,
+                &item.attention_icon_name,
+                &item.attention_icon_pixmap,
+            )
+        } else {
+            None
+        };
+        let overlay_icon = resolve_tray_icon(
             icons,
-            &item.attention_icon_name,
-            &item.attention_icon_pixmap,
+            &item.id,
+            &item.overlay_icon_name,
+            &item.overlay_icon_pixmap,
         );
-        let overlay_icon =
-            resolve_tray_icon(icons, &item.overlay_icon_name, &item.overlay_icon_pixmap);
-        let needs_attention = item.status == SniStatus::NeedsAttention || item.latched_attention;
         let (shown_icon, attention_highlight) = if needs_attention {
             if tray_blink_on {
                 (attention_icon.or(visible_base), true)

@@ -145,6 +145,32 @@ impl IconCache {
         self.cache.get(&key).and_then(Option::as_ref)
     }
 
+    /// Resize `raw` to `size × size` once and cache the scaled bitmap under
+    /// `cache_key` so SNI tray pixmaps avoid repeating bilinear resampling on
+    /// every panel redraw.
+    pub fn resize_cached(&mut self, cache_key: &str, raw: &RgbaIcon, size: u32) -> RgbaIcon {
+        let target = size.clamp(8, 128);
+        if raw.width == target && raw.height == target {
+            return raw.clone();
+        }
+        let sample = raw.rgba.first().copied().unwrap_or(0) as u32
+            | ((raw.rgba.get(raw.rgba.len() / 2).copied().unwrap_or(0) as u32) << 8)
+            | ((raw.rgba.last().copied().unwrap_or(0) as u32) << 16);
+        let key = (
+            format!("__sni:{cache_key}:{}x{}:{}:{sample:x}", raw.width, raw.height, raw.rgba.len()),
+            target,
+        );
+        if let Some(Some(hit)) = self.cache.get(&key) {
+            return hit.clone();
+        }
+        if self.cache.len() >= MAX_CACHE_ENTRIES {
+            self.cache.clear();
+        }
+        let resized = resize_icon(raw, target);
+        self.cache.insert(key, Some(resized.clone()));
+        resized
+    }
+
     fn find_icon_path(&self, name: &str, size: u32) -> Option<PathBuf> {
         let direct = Path::new(name);
         if direct.is_absolute() && direct.is_file() {

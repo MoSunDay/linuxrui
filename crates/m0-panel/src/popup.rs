@@ -174,6 +174,41 @@ impl PopupSurface {
         false
     }
 
+    /// Resize an existing popup surface in place (avoids destroy/recreate flicker
+    /// when popover or notification content height changes dynamically).
+    pub fn resize_in_place(
+        &mut self,
+        compositor: &CompositorState,
+        blur_mgr: &BlurManager,
+        blur_enabled: bool,
+        qh: &QueueHandle<PanelState>,
+        new_size: (u32, u32),
+    ) -> bool {
+        if self.closed || new_size == self.size {
+            return false;
+        }
+        for slot in self.slots.drain(..) {
+            slot.buffer.destroy();
+        }
+        self.attached = usize::MAX;
+        self.size = new_size;
+        self.layer.set_size(new_size.0, new_size.1);
+        if blur_enabled {
+            blur_mgr.apply(
+                compositor.wl_compositor(),
+                &self.surface,
+                new_size.0 as i32,
+                new_size.1 as i32,
+                &mut self.blur_handle,
+                qh,
+            );
+        } else {
+            BlurManager::clear(&mut self.blur_handle);
+        }
+        self.surface.commit();
+        true
+    }
+
     /// True when the popup is configured and has a free SHM slot, allowing
     /// callers to skip expensive software rasterization when a frame would be
     /// discarded.

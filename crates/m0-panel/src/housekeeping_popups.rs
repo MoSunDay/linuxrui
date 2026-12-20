@@ -80,30 +80,14 @@ pub(crate) fn reconcile_notify_popup(state: &mut PanelLoop) {
         if let Some(v) = &state.notify_view {
             let desired =
                 glass_render::glass_notify_size(&state.fonts, state.runtime.font_scale, v);
-            if state
-                .panel
-                .notify_popup
-                .as_ref()
-                .is_some_and(|p| p.size != desired)
-            {
-                if let Some(p) = state.panel.notify_popup.take() {
-                    p.destroy();
-                }
-                if let Ok(p) = popup::PopupSurface::new(
+            if let Some(p) = state.panel.notify_popup.as_mut() {
+                p.resize_in_place(
                     &state.panel.compositor,
-                    &state.panel.shell,
-                    &state.panel.shm,
                     &state.panel.blur,
                     state.runtime.glass.blur,
                     &state.qh,
-                    popup::Placement::BelowRightEdge,
-                    state.runtime.bar_height,
-                    state.runtime.popup_above,
                     desired,
-                    state.panel.scale,
-                ) {
-                    state.panel.notify_popup = Some(p);
-                }
+                );
             }
         }
         let painted = state
@@ -213,30 +197,14 @@ pub(crate) fn reconcile_popover_popup(state: &mut PanelLoop, now: u64) {
         &state.net_detail,
         state.zh,
     );
-    if state
-        .panel
-        .popover_popup
-        .as_ref()
-        .is_some_and(|p| p.size != desired)
-    {
-        if let Some(p) = state.panel.popover_popup.take() {
-            p.destroy();
-        }
-        if let Ok(p) = popup::PopupSurface::new(
+    if let Some(p) = state.panel.popover_popup.as_mut() {
+        p.resize_in_place(
             &state.panel.compositor,
-            &state.panel.shell,
-            &state.panel.shm,
             &state.panel.blur,
             state.runtime.glass.blur,
             &state.qh,
-            popup::Placement::Popover,
-            state.runtime.bar_height,
-            state.runtime.popup_above,
             desired,
-            state.panel.scale,
-        ) {
-            state.panel.popover_popup = Some(p);
-        }
+        );
     }
     if !state.panel.popover_popup.as_ref().is_some_and(|p| p.can_draw()) {
         return;

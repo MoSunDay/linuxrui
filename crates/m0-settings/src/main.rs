@@ -9,10 +9,10 @@
 //! both feed the same pure reducer (`model.rs`).
 
 use std::env;
+use std::os::unix::io::AsRawFd;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use smithay_client_toolkit::reexports::client::globals::registry_queue_init;
 use text_core::FontStack;
@@ -26,6 +26,7 @@ mod model;
 mod model_tests;
 mod paint;
 mod save_once;
+mod save_worker;
 mod seat;
 mod singleton;
 mod view;
@@ -34,11 +35,9 @@ mod view_tests;
 mod window;
 
 use config_core::Config;
-use model::{Edits, Effect};
+use model::Effect;
+use save_worker::SaveWorker;
 use window::App;
-
-/// Housekeeping cadence (dispatch + injection + repaint gate).
-const TICK: Duration = Duration::from_millis(50);
 
 const HELP_TEXT: &str = "m0-settings - settings window for the M0 desktop prototype (T5.4)
 
@@ -336,24 +335,42 @@ fn diag_rows_for(
     )
 }
 
-/// Execute a Save effect: overlay the edits on the loaded base and
-/// persist atomically (apply.rs logs the SETTINGS_SAVE_* token).
-fn do_save(save_path: &Option<PathBuf>, base: &Config, edits: &Edits) {
-    match save_path {
-        Some(path) => {
-            let disk = path.is_file().then(|| config_core::io::load(path));
-            match apply::resolve_save_base(base, disk) {
-                Ok(latest_base) => {
-                    let cfg = apply::edits_to_config(&latest_base, edits);
-                    let _ = apply::save_config(path, &cfg);
-                }
-                Err(e) => {
-                    eprintln!("m0-settings: {}", apply::save_token(path, &Err(e)));
-                }
-            }
+/// Wait for Wayland socket readability without 50ms polling: blocks in kernel
+/// `poll()` with `timeout_ms` (`-1` when completely idle, short timeout only
+/// while saved-flash or scripted key injection is active).
+fn wait_wayland_events(
+    conn: &Connection,
+    event_queue: &mut wayland_client::EventQueue<App>,
+    app: &mut App,
+    timeout_ms: i32,
+) -> Result<(), String> {
+    let _ = conn.flush();
+    let Some(guard) = event_queue.prepare_read() else {
+        event_queue
+            .dispatch_pending(app)
+            .map_err(|e| format!("dispatch failed ({e})"))?;
+        return Ok(());
+    };
+    let mut pfd = libc::pollfd {
+        fd: guard.connection_fd().as_raw_fd(),
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    let rc = unsafe { libc::poll(&mut pfd, 1, timeout_ms) };
+    if rc > 0 && (pfd.revents & (libc::POLLIN | libc::POLLHUP | libc::POLLERR)) != 0 {
+        match guard.read() {
+            Ok(_) => {}
+            Err(wayland_client::backend::WaylandError::Io(e))
+                if e.kind() == std::io::ErrorKind::WouldBlock => {}
+            Err(e) => return Err(format!("wayland read failed ({e})")),
         }
-        None => eprintln!("m0-settings: SETTINGS_SAVE_ERR kind=no-path"),
+    } else {
+        drop(guard);
     }
+    event_queue
+        .dispatch_pending(app)
+        .map_err(|e| format!("dispatch failed ({e})"))?;
+    Ok(())
 }
 
 /// Connect, map the toplevel, run the dispatch loop; returns the exit code.
@@ -399,9 +416,16 @@ fn run_window(
     // connection, classified by wayland-probe's pure functions. Paths
     // only — file content never enters the model or the log.
     model.diag = diag_rows_for(&globals, save_path.as_deref(), base, model.dirty);
+    let save_worker = SaveWorker::spawn(save_path, base.clone());
     let mut flash_from: Option<Instant> = None;
     let mut injector: Option<input::Injector> = None;
     let mut dragging_slider: Option<usize> = None;
+
+    // Initial roundtrip so the compositor configure arrives before the first paint.
+    event_queue
+        .roundtrip(&mut app)
+        .map_err(|e| format!("initial roundtrip failed ({e})"))?;
+
     loop {
         if let Some(code) = app.quit {
             return Ok(code);
@@ -423,11 +447,9 @@ fn run_window(
             );
             app.dirty = true;
         }
-        // Roundtrip per tick: dispatch configures/releases + sync (the
-        // dispatch_pending-only loop starves events — T2.3 finding).
         event_queue
-            .roundtrip(&mut app)
-            .map_err(|e| format!("roundtrip failed ({e})"))?;
+            .dispatch_pending(&mut app)
+            .map_err(|e| format!("dispatch failed ({e})"))?;
         app.apply_pending();
 
         if app.configured && app.dirty && app.buffer_free() {
@@ -458,14 +480,7 @@ fn run_window(
             let (next, effects) = model::key_action(&model, key);
             model = next;
             app.dirty = true;
-            run_effects(
-                effects,
-                &save_path,
-                base,
-                &model.edits,
-                &mut app,
-                &mut flash_from,
-            );
+            run_effects(effects, &save_worker, &model.edits, &mut app, &mut flash_from);
         }
         for ev in app.take_pointer() {
             match ev {
@@ -480,8 +495,7 @@ fn run_window(
                                 app.dirty = true;
                                 run_effects(
                                     effects,
-                                    &save_path,
-                                    base,
+                                    &save_worker,
                                     &model.edits,
                                     &mut app,
                                     &mut flash_from,
@@ -529,8 +543,7 @@ fn run_window(
                                 model = next;
                                 run_effects(
                                     effects,
-                                    &save_path,
-                                    base,
+                                    &save_worker,
                                     &model.edits,
                                     &mut app,
                                     &mut flash_from,
@@ -543,8 +556,7 @@ fn run_window(
                                 app.dirty = true;
                                 run_effects(
                                     effects,
-                                    &save_path,
-                                    base,
+                                    &save_worker,
                                     &model.edits,
                                     &mut app,
                                     &mut flash_from,
@@ -568,8 +580,7 @@ fn run_window(
                                 app.dirty = true;
                                 run_effects(
                                     effects,
-                                    &save_path,
-                                    base,
+                                    &save_worker,
                                     &model.edits,
                                     &mut app,
                                     &mut flash_from,
@@ -594,8 +605,7 @@ fn run_window(
                         app.dirty = true;
                         run_effects(
                             effects,
-                            &save_path,
-                            base,
+                            &save_worker,
                             &model.edits,
                             &mut app,
                             &mut flash_from,
@@ -605,7 +615,7 @@ fn run_window(
             }
         }
         // T5.5 reduced-motion flash gate: time-based only when
-        // animations are on; otherwise the next tick clears it.
+        // animations are on; otherwise the next cycle clears it.
         if model.saved_flash
             && !view::flash_active(flash_from, Instant::now(), model.edits.animations)
         {
@@ -613,15 +623,29 @@ fn run_window(
             flash_from = None;
             app.dirty = true;
         }
-        thread::sleep(TICK);
+        if app.quit.is_some() || app.closed {
+            continue;
+        }
+        if app.configured && app.dirty && app.buffer_free() {
+            let first = app.draw(&model, lang, &fonts, &qh)?;
+            app.dirty = false;
+            if first {
+                eprintln!("m0-settings: SETTINGS_READY");
+            }
+        }
+        let timeout_ms = if injector.is_some() || model.saved_flash {
+            16
+        } else {
+            -1
+        };
+        wait_wayland_events(&conn, &mut event_queue, &mut app, timeout_ms)?;
     }
 }
 
 fn run_effects(
     effects: Vec<Effect>,
-    save_path: &Option<PathBuf>,
-    base: &Config,
-    edits: &Edits,
+    save_worker: &SaveWorker,
+    edits: &model::Edits,
     app: &mut App,
     flash_from: &mut Option<Instant>,
 ) {
@@ -629,7 +653,7 @@ fn run_effects(
         match effect {
             Effect::Token(token) => eprintln!("m0-settings: {token}"),
             Effect::Save => {
-                do_save(save_path, base, edits);
+                save_worker.enqueue(edits.clone());
                 *flash_from = Some(Instant::now());
             }
             Effect::Launch("m0-sysmon") => {

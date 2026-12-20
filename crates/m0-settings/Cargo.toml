@@ -18,6 +18,7 @@ smithay-client-toolkit = { version = "=0.19.2", default-features = false, featur
     "xkbcommon",
 ] }
 wayland-client = { workspace = true, default-features = false }
+libc = { workspace = true }
 # ADR 0007 dbus-name singleton: unlike m0-launcher (optional, M1 budget),
 # the settings window is core UX, so zbus is default-on here like m0-panel.
 zbus = { workspace = true }

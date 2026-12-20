@@ -2513,6 +2513,7 @@ dependencies = [
  "glass-ui",
  "icu_locale_core",
  "icu_locale_fallback",
+ "libc",
  "smithay-client-toolkit",
  "sys-locale",
  "text-core",

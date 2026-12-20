@@ -137,6 +137,11 @@ pub fn pick_fonts_for_pair(dirs: &[PathBuf], ui_family: &str, cjk_family: &str) 
         candidates.sort();
         if let Some((_, _, path)) = candidates.into_iter().next() {
             picked.push(path);
+            // Cap to 3 fonts (primary UI + CJK + symbol/Latin fallback) so
+            // m0-panel, m0-settings, and m0-decor avoid loading redundant faces.
+            if picked.len() >= 3 {
+                break;
+            }
         }
     }
     picked

@@ -93,6 +93,7 @@ pub struct App {
     pub hover: HoverState,
     pub blur: BlurManager,
     pub surface_blur: Option<SurfaceBlur>,
+    pub blur_key: Option<(u32, u32, bool)>,
     pub dirty: bool,
     pub first_frame: Option<Instant>,
 }
@@ -148,6 +149,7 @@ impl App {
             hover: HoverState::default(),
             blur,
             surface_blur: None,
+            blur_key: None,
             dirty: true,
             first_frame: None,
         })
@@ -231,23 +233,30 @@ impl App {
             .ok_or("no free shm slot (all buffers busy at compositor)")?;
         self.slots[slot].free.store(false, Ordering::SeqCst);
 
-        if model.edits.blur {
-            self.blur.apply(
-                self.compositor.wl_compositor(),
-                &self.surface,
-                w as i32,
-                h as i32,
-                &mut self.surface_blur,
-                qh,
-            );
-        } else {
-            BlurManager::clear(&mut self.surface_blur);
+        let blur_key = (w, h, model.edits.blur);
+        if self.blur_key != Some(blur_key) {
+            if model.edits.blur {
+                self.blur.apply(
+                    self.compositor.wl_compositor(),
+                    &self.surface,
+                    w as i32,
+                    h as i32,
+                    &mut self.surface_blur,
+                    qh,
+                );
+            } else {
+                BlurManager::clear(&mut self.surface_blur);
+            }
+            self.blur_key = Some(blur_key);
         }
 
         let frame = view::layout_rows_scaled(model, lang, fonts, w, h, s);
-        let mut pixels = vec![0u8; frame_bytes];
-        view::paint(&frame, self.hover, &mut pixels);
-        self.pool.mmap()[slot * frame_bytes..(slot + 1) * frame_bytes].copy_from_slice(&pixels);
+        let mmap = self.pool.mmap();
+        view::paint(
+            &frame,
+            self.hover,
+            &mut mmap[slot * frame_bytes..(slot + 1) * frame_bytes],
+        );
 
         let buffer = self.slots[slot].buffer.clone();
         self.attached = slot;
