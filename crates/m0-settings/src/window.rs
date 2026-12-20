@@ -62,6 +62,18 @@ pub struct BufferSlot {
     pub free: Arc<AtomicBool>,
 }
 
+type FrameCacheKey = (
+    crate::model::Edits,
+    usize,
+    crate::model::Page,
+    bool,
+    Lang,
+    u32,
+    u32,
+    u32,
+    u64,
+);
+
 #[allow(
     dead_code,
     reason = "protocol objects are kept alive for their lifetime"
@@ -96,7 +108,9 @@ pub struct App {
     pub blur_key: Option<(u32, u32, bool)>,
     pub dirty: bool,
     pub frame_pending: bool,
+    pub needs_configure_commit: bool,
     pub first_frame: Option<Instant>,
+    cached_frame: Option<(FrameCacheKey, view::Frame)>,
 }
 
 impl App {
@@ -153,7 +167,9 @@ impl App {
             blur_key: None,
             dirty: true,
             frame_pending: false,
+            needs_configure_commit: false,
             first_frame: None,
+            cached_frame: None,
         })
     }
 
@@ -167,6 +183,7 @@ impl App {
                 self.size = size;
                 self.dirty = true;
             }
+            self.needs_configure_commit = true;
         }
     }
 
@@ -191,7 +208,7 @@ impl App {
     }
 
     pub fn buffer_free(&self) -> bool {
-        !self.frame_pending
+        (!self.frame_pending || self.needs_configure_commit)
             && (self.slots.is_empty()
                 || (0..self.slots.len())
                     .any(|i| i != self.attached && self.slots[i].free.load(Ordering::SeqCst)))
@@ -202,6 +219,7 @@ impl App {
         model: &SettingsModel,
         lang: Lang,
         fonts: &FontStack,
+        font_gen: u64,
         qh: &QueueHandle<Self>,
     ) -> Result<bool, String> {
         let (w, h) = self.size;
@@ -213,10 +231,12 @@ impl App {
         let bh = h * s;
         let stride = bw as i32 * 4;
         let frame_bytes = (bw * bh * 4) as usize;
-        self.pool
-            .resize(frame_bytes * 2)
-            .map_err(|e| format!("pool resize failed ({e})"))?;
         if self.slots.is_empty() {
+            // Allocate a fresh RawPool whenever slots were destroyed (size or
+            // scale change) to avoid libwayland 1.20 `destroy->resize` crashes.
+            let bytes = (frame_bytes * 2).max(4096);
+            self.pool = RawPool::new(bytes, &self.shm)
+                .map_err(|e| format!("pool alloc failed ({e})"))?;
             for slot in 0..2 {
                 let free = Arc::new(AtomicBool::new(true));
                 let buffer = self.pool.create_buffer(
@@ -253,10 +273,29 @@ impl App {
             self.blur_key = Some(blur_key);
         }
 
-        let frame = view::layout_rows_scaled(model, lang, fonts, w, h, s);
+        let cache_key: FrameCacheKey = (
+            model.edits.clone(),
+            model.focus,
+            model.page,
+            model.saved_flash,
+            lang,
+            w,
+            h,
+            s,
+            font_gen,
+        );
+        let needs_layout = self
+            .cached_frame
+            .as_ref()
+            .is_none_or(|(k, _)| *k != cache_key);
+        if needs_layout {
+            let built = view::layout_rows_scaled(model, lang, fonts, w, h, s);
+            self.cached_frame = Some((cache_key, built));
+        }
+        let frame = &self.cached_frame.as_ref().expect("cached frame").1;
         let mmap = self.pool.mmap();
         view::paint(
-            &frame,
+            frame,
             self.hover,
             &mut mmap[slot * frame_bytes..(slot + 1) * frame_bytes],
         );
@@ -266,8 +305,11 @@ impl App {
         self.surface.set_buffer_scale(s as i32);
         self.surface.attach(Some(&buffer), 0, 0);
         self.surface.damage_buffer(0, 0, bw as i32, bh as i32);
-        self.surface.frame(qh, self.surface.clone());
-        self.frame_pending = true;
+        if !self.frame_pending {
+            self.surface.frame(qh, self.surface.clone());
+            self.frame_pending = true;
+        }
+        self.needs_configure_commit = false;
         self.surface.commit();
         self.conn
             .flush()

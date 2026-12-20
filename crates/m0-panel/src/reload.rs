@@ -10,7 +10,6 @@
 
 use std::os::unix::io::{AsFd, BorrowedFd};
 use std::path::{Path, PathBuf};
-use std::time::Instant;
 
 use config_core::watch::Watcher;
 use config_core::{Config, ConfigError, PanelPosition, ThemePreference, CURRENT_SCHEMA_VERSION};
@@ -262,7 +261,7 @@ pub fn watch_startup() -> Option<ConfigWatch> {
 /// crashes and never writes the file; a bad file keeps the current
 /// runtime with one `CONFIG_RELOAD_ERR kind=…` token.
 pub fn poll_and_apply(watch: &mut ConfigWatch, runtime: &mut PanelRuntime, panel: &mut PanelState) {
-    if !watch.watcher.poll_change(Instant::now()) {
+    if !watch.watcher.poll_change_raw() {
         return;
     }
     match config_core::io::load(&watch.path) {

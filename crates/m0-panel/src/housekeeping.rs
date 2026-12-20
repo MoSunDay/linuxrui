@@ -2,6 +2,7 @@
 //! `pointer_dispatch`, reconciles floating frosted-glass popups, and renders
 //! `Argb8888` frames.
 
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use glass_ui::sysinfo;
@@ -25,10 +26,8 @@ pub(crate) const SYS_POLL_INTERVAL: Duration = Duration::from_secs(2);
 pub(crate) const SYS_DETAIL_LIVE_INTERVAL: Duration = Duration::from_secs(1);
 
 fn monotonic_ms() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
+    static START: OnceLock<Instant> = OnceLock::new();
+    START.get_or_init(Instant::now).elapsed().as_millis() as u64
 }
 
 fn sample_bar_net_pct(state: &mut PanelLoop) -> u8 {
@@ -239,18 +238,30 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
         if let Some(l) = load.as_mut() {
             l.net_pct = net_pct;
         }
-        let poll_bat = state.battery_detail.is_none()
-            || matches!(state.popover, Some(PopoverKind::Battery))
-            || (crate::unix_now() / 2).is_multiple_of(5);
+        // On batteryless desktops (`battery_detail.is_none()`), poll only every
+        // 30s instead of every 2s; with a battery present, poll every 10s (or 2s
+        // while Battery popover is open).
+        let tick = crate::unix_now() / 2;
+        let poll_bat = matches!(state.popover, Some(PopoverKind::Battery))
+            || if state.battery_detail.is_some() {
+                tick.is_multiple_of(5)
+            } else {
+                tick.is_multiple_of(15)
+            };
         if poll_bat {
             state.sys_worker.request_battery_refresh();
         }
+        let brightness = if state.has_backlight_watch {
+            state.sys.brightness
+        } else {
+            sysinfo::read_brightness()
+        };
         let next_sys = sysinfo::SysStatus {
             net: sysinfo::read_network(),
             battery: state.sys.battery,
             volume: state.sys.volume,
             load,
-            brightness: sysinfo::read_brightness(),
+            brightness,
         };
         if next_sys != state.sys {
             let brightness_changed = next_sys.brightness != state.sys.brightness;
@@ -379,7 +390,8 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
     let clock =
         glass_ui::time::format_panel_clock(now, state.runtime.hour12, &state.runtime.timezone);
     let clock_changed = clock != state.drawn_clock;
-    let buffer_free = crate::has_free_slot(&state.panel) && !state.panel.frame_pending;
+    let buffer_free = crate::has_free_slot(&state.panel)
+        && (!state.panel.frame_pending || state.panel.needs_configure_commit);
     if crate::redraw_due(state.panel.dirty, clock_changed, buffer_free) && state.panel.size.0 > 0 {
         state.bar_zones = crate::draw_glass(state, &clock)?;
         state.drawn_clock = clock;

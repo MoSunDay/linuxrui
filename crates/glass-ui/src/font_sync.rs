@@ -128,6 +128,7 @@ pub fn sync_all_in(cfg: &AppearanceConfig, config_home: &Path, live_daemons: boo
     }
 
     // 1. GTK3 & GTK4 settings.ini (also inherited by Qt5/Qt6 via QT_QPA_PLATFORMTHEME=gtk3).
+    let mut gtk_changed = false;
     for sub in ["gtk-3.0/settings.ini", "gtk-4.0/settings.ini"] {
         let path = config_home.join(sub);
         let existing = fs::read_to_string(&path).unwrap_or_default();
@@ -146,6 +147,7 @@ pub fn sync_all_in(cfg: &AppearanceConfig, config_home: &Path, live_daemons: boo
         );
         if write_if_changed(&path, &updated) {
             report.files_updated += 1;
+            gtk_changed = true;
         }
     }
 
@@ -279,17 +281,20 @@ pub fn sync_all_in(cfg: &AppearanceConfig, config_home: &Path, live_daemons: boo
          Xft/HintStyle \"hintslight\"\n\
          Xft/RGBA \"rgb\"\n"
     );
-    if write_if_changed(&xsd_path, &xsd_content) {
+    let xsd_changed = write_if_changed(&xsd_path, &xsd_content);
+    if xsd_changed {
         report.files_updated += 1;
     }
 
     // 5. fcitx5 classicui candidate popup (only when classicui.conf already exists).
+    let mut fcitx_changed = false;
     let fcitx_path = config_home.join("fcitx5/conf/classicui.conf");
     if fcitx_path.is_file() {
         if let Ok(existing) = fs::read_to_string(&fcitx_path) {
             let updated = update_fcitx5_classicui(&existing, &family, pt);
             if write_if_changed(&fcitx_path, &updated) {
                 report.files_updated += 1;
+                fcitx_changed = true;
             }
         }
     }
@@ -308,31 +313,33 @@ pub fn sync_all_in(cfg: &AppearanceConfig, config_home: &Path, live_daemons: boo
     }
 
     if live_daemons {
-        let color_scheme = if dark { "prefer-dark" } else { "prefer-light" };
-        let gsettings_ops: [(&str, &str); 9] = [
-            ("gtk-theme", gtk_theme),
-            ("font-name", &font_spec),
-            ("document-font-name", &font_spec),
-            ("monospace-font-name", &mono_spec),
-            ("icon-theme", &icon_theme),
-            ("cursor-theme", DEFAULT_CURSOR_THEME),
-            ("cursor-size", &cursor_size_str),
-            ("text-scaling-factor", "1.0"),
-            ("color-scheme", color_scheme),
-        ];
-        let mut any_gs = false;
-        for (key, val) in gsettings_ops {
-            if run_quiet(
-                "gsettings",
-                &["set", "org.gnome.desktop.interface", key, val],
-            ) {
-                any_gs = true;
+        if gtk_changed {
+            let color_scheme = if dark { "prefer-dark" } else { "prefer-light" };
+            let gsettings_ops: [(&str, &str); 9] = [
+                ("gtk-theme", gtk_theme),
+                ("font-name", &font_spec),
+                ("document-font-name", &font_spec),
+                ("monospace-font-name", &mono_spec),
+                ("icon-theme", &icon_theme),
+                ("cursor-theme", DEFAULT_CURSOR_THEME),
+                ("cursor-size", &cursor_size_str),
+                ("text-scaling-factor", "1.0"),
+                ("color-scheme", color_scheme),
+            ];
+            let mut any_gs = false;
+            for (key, val) in gsettings_ops {
+                if run_quiet(
+                    "gsettings",
+                    &["set", "org.gnome.desktop.interface", key, val],
+                ) {
+                    any_gs = true;
+                }
+            }
+            if any_gs {
+                report.daemons_notified += 1;
             }
         }
-        if any_gs {
-            report.daemons_notified += 1;
-        }
-        if run_quiet("pkill", &["-HUP", "-x", "xsettingsd"]) {
+        if xsd_changed && run_quiet("pkill", &["-HUP", "-x", "xsettingsd"]) {
             report.daemons_notified += 1;
         }
         let has_display = std::env::var("WAYLAND_DISPLAY")
@@ -342,19 +349,22 @@ pub fn sync_all_in(cfg: &AppearanceConfig, config_home: &Path, live_daemons: boo
         // Never D-Bus-activate fcitx5 before a display exists (doing so would
         // prematurely trigger xdg-desktop-portal-gtk without DISPLAY and cause
         // 25s portal timeouts for early GTK apps).
-        if has_display
+        if fcitx_changed
+            && has_display
             && run_quiet("pgrep", &["-x", "fcitx5"])
             && run_quiet("fcitx5-remote", &["-r"])
         {
             report.daemons_notified += 1;
         }
-        let xrdb_payload = format!(
-            "Xft.dpi: {xft_dpi}\nXcursor.theme: {DEFAULT_CURSOR_THEME}\nXcursor.size: {DEFAULT_CURSOR_SIZE}\n"
-        );
-        if std::env::var("DISPLAY").ok().is_some_and(|d| !d.is_empty())
-            && pipe_to_cmd("xrdb", &["-merge"], &xrdb_payload)
-        {
-            report.daemons_notified += 1;
+        if xsd_changed {
+            let xrdb_payload = format!(
+                "Xft.dpi: {xft_dpi}\nXcursor.theme: {DEFAULT_CURSOR_THEME}\nXcursor.size: {DEFAULT_CURSOR_SIZE}\n"
+            );
+            if std::env::var("DISPLAY").ok().is_some_and(|d| !d.is_empty())
+                && pipe_to_cmd("xrdb", &["-merge"], &xrdb_payload)
+            {
+                report.daemons_notified += 1;
+            }
         }
     }
 

@@ -237,10 +237,17 @@ fn run() -> Result<(), String> {
         glass_ui::fonts::load_fonts_for_pair(&runtime.font_family, &runtime.font_cjk_family);
     let icons = glass_ui::icons::IconCache::new(&runtime.icon_theme);
     let cpu_prev = glass_ui::sysinfo::read_cpu_snapshot();
-    // Skip blocking wpctl/pactl subprocess forks before frame 1; fetch volume async.
-    let sys = glass_ui::sysinfo::sample_sys_status(false);
+    // Skip blocking wpctl/pactl and ACPI EC battery scans before frame 1; fetch async.
+    let sys = glass_ui::sysinfo::SysStatus {
+        net: glass_ui::sysinfo::read_network(),
+        battery: None,
+        volume: None,
+        load: None,
+        brightness: glass_ui::sysinfo::read_brightness(),
+    };
     sys_worker.request_volume_refresh();
-    let battery_detail = glass_ui::sysinfo::read_battery_detail();
+    sys_worker.request_battery_refresh();
+    let battery_detail = None;
     let zh = power_menu::prefer_zh();
 
     let mut state = apploop::PanelLoop {
@@ -287,6 +294,7 @@ fn run() -> Result<(), String> {
         net_selected_iface: glass_ui::sysinfo_extra::load_selected_iface(),
         last_sys_poll: std::time::Instant::now(),
         last_sys_detail_poll: std::time::Instant::now(),
+        has_backlight_watch: false,
         zh,
         phase: lifecycle::Phase::Panel,
         last_busy: false,
@@ -485,11 +493,14 @@ pub(crate) fn draw_glass(
         .panel
         .surface
         .damage_buffer(0, 0, bw as i32, bh as i32);
-    state
-        .panel
-        .surface
-        .frame(&state.qh, state.panel.surface.clone());
-    state.panel.frame_pending = true;
+    if !state.panel.frame_pending {
+        state
+            .panel
+            .surface
+            .frame(&state.qh, state.panel.surface.clone());
+        state.panel.frame_pending = true;
+    }
+    state.panel.needs_configure_commit = false;
     state.panel.surface.commit();
     state
         .conn

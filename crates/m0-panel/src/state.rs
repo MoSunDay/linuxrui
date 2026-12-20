@@ -64,6 +64,7 @@ pub struct PanelState {
     pub closed: bool,
     pub dirty: bool,
     pub frame_pending: bool,
+    pub needs_configure_commit: bool,
     pub popup_scale_dirty: bool,
     /// T4.2: wlr-foreign-toplevel tasklist (hidden+diagnosed when the
     /// compositor lacks the protocol; see tasklist.rs).
@@ -209,6 +210,7 @@ impl PanelState {
             closed: false,
             dirty: true,
             frame_pending: false,
+            needs_configure_commit: false,
             popup_scale_dirty: false,
             tasklist: TasklistState::bind(globals, qh),
             seat_state,
@@ -234,20 +236,14 @@ impl PanelState {
         std::mem::take(&mut self.pointer_log)
     }
 
-    /// Apply a pending configure: drop the old buffer when the size changed.
-    ///
-    /// T5.5: on a size change the pool is **replaced**, not resized —
-    /// resizing the same pool after destroying a buffer the compositor
-    /// has committed trips libwayland 1.20's pool accounting
-    /// (`invalid width, height or stride` → fatal protocol error), which
-    /// live height/position edits used to hit every time. Repro and the
-    /// ordering matrix: `src/bin/t55-pool-repro.rs`
-    /// (destroy→resize fails; resize→destroy and fresh pool pass).
+    /// Apply a pending configure: replaces `RawPool` on size change (avoids
+    /// libwayland 1.20 `destroy->resize` protocol error; see `t55-pool-repro.rs`).
     pub fn apply_pending(&mut self) {
         if let Some(size) = self.pending_size.take() {
             if size != self.size {
                 self.reset_buffers(size, self.scale);
             }
+            self.needs_configure_commit = true;
             self.dirty = true;
         }
     }

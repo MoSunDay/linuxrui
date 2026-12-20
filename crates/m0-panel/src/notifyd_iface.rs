@@ -122,11 +122,14 @@ impl NotificationsIface {
             .map(|s| s.to_string())
             .unwrap_or_else(|| ":anonymous".to_string());
         let ((outcome, event), aged_out) = self.shared.with_model(|m| m.close(&sender, id));
+        let had_aged = !aged_out.is_empty();
         for (cid, reason) in aged_out {
             self.shared.say(format!("NOTIFY_EXPIRED id={cid}"));
             let _ = emitter.notification_closed(cid, reason.reason()).await;
         }
-        self.shared.publish();
+        if outcome == CloseOutcome::Closed || had_aged {
+            self.shared.publish();
+        }
         match outcome {
             CloseOutcome::Closed => {
                 self.shared.say(format!("NOTIFY_CLOSED id={id}"));

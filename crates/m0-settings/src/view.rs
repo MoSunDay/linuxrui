@@ -371,9 +371,10 @@ pub fn layout_rows_scaled(
         "Diag"
     };
     let diag_shaped = shape_elided(fonts, diag_lbl, font.small_px, (dw - 8) * s);
+    let diag_w = diag_shaped.width_px;
     let diag_btn = centered(
-        diag_shaped.clone(),
-        dx * s + (dw * s).saturating_sub(diag_shaped.width_px) / 2,
+        diag_shaped,
+        dx * s + (dw * s).saturating_sub(diag_w) / 2,
         dy * s,
         dh * s,
         palette.text_muted,

@@ -90,12 +90,13 @@ pub(crate) fn reconcile_notify_popup(state: &mut PanelLoop) {
                 );
             }
         }
+        let shm = &state.panel.shm;
         let painted = state
             .panel
             .notify_popup
             .as_mut()
             .map(|p| match &state.notify_view {
-                Some(v) => p.draw_with(&state.qh, |buf, w, h, s| {
+                Some(v) => p.draw_with(shm, &state.qh, |buf, w, h, s| {
                     glass_render::paint_glass_notify_into(
                         buf,
                         w,
@@ -136,8 +137,9 @@ pub(crate) fn reconcile_power_popup(state: &mut PanelLoop) {
         state.power_popup_dirty = true;
     }
     if state.power_popup_dirty {
+        let shm = &state.panel.shm;
         match state.panel.power_popup.as_mut().map(|p| {
-            p.draw_with(&state.qh, |buf, w, h, s| {
+            p.draw_with(shm, &state.qh, |buf, w, h, s| {
                 glass_render::paint_glass_power_menu_into(
                     buf,
                     w,
@@ -224,8 +226,9 @@ pub(crate) fn reconcile_popover_popup(state: &mut PanelLoop, now: u64) {
         zh: state.zh,
         timezone: &state.runtime.timezone,
     };
+    let shm = &state.panel.shm;
     let painted = state.panel.popover_popup.as_mut().map(|p| {
-        p.draw_with(&state.qh, |buf, w, h, s| {
+        p.draw_with(shm, &state.qh, |buf, w, h, s| {
             popovers::paint_popover_into(
                 buf,
                 kind,
@@ -267,8 +270,9 @@ pub(crate) fn reconcile_menu_popup(state: &mut PanelLoop) {
         }
     }
     if state.popup_dirty {
+        let shm = &state.panel.shm;
         match state.panel.popup.as_mut().map(|p| {
-            p.draw_with(&state.qh, |buf, w, h, s| {
+            p.draw_with(shm, &state.qh, |buf, w, h, s| {
                 glass_render::paint_glass_menu_into(
                     buf,
                     w,

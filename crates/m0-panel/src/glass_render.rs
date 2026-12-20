@@ -459,7 +459,11 @@ pub fn paint_glass_bar_into(
 
     // SNI Tray items (placed right-to-left before system load)
     let resolve_tray_icon =
-        |icons: &mut IconCache, id: &str, name: &str, pixmap: &Option<RgbaIcon>| -> Option<std::sync::Arc<RgbaIcon>> {
+        |icons: &mut IconCache,
+         id: &str,
+         name: &str,
+         pixmap: &Option<std::sync::Arc<RgbaIcon>>|
+         -> Option<std::sync::Arc<RgbaIcon>> {
             if !name.is_empty() {
                 icons.get_arc(name, icon_sz)
             } else {
@@ -467,14 +471,15 @@ pub fn paint_glass_bar_into(
             }
             .or_else(|| {
                 pixmap
-                    .as_ref()
+                    .as_deref()
                     .map(|raw| icons.resize_cached(id, raw, icon_sz))
             })
         };
     for (idx, item) in tray.iter().enumerate().rev() {
         let base_icon = resolve_tray_icon(icons, &item.id, &item.icon_name, &item.icon_pixmap);
         let needs_attention = item.status == SniStatus::NeedsAttention || item.latched_attention;
-        let visible_base = if needs_attention && is_icon_blank(&item.icon_name, item.icon_pixmap.as_ref()) {
+        let visible_base =
+            if needs_attention && is_icon_blank(&item.icon_name, item.icon_pixmap.as_deref()) {
             resolve_tray_icon(
                 icons,
                 &item.id,
@@ -685,7 +690,7 @@ fn resolve_app_icon(
     app_id: &str,
     title: &str,
     icon_sz: u32,
-) -> Option<glass_ui::icons::RgbaIcon> {
+) -> Option<std::sync::Arc<glass_ui::icons::RgbaIcon>> {
     let lower = app_id.trim().to_ascii_lowercase();
     let stripped = lower.strip_suffix(".desktop").unwrap_or(&lower);
     let tail = stripped.rsplit('.').next().unwrap_or(stripped);
@@ -731,8 +736,8 @@ fn resolve_app_icon(
         cands.push(title.trim());
     }
     for name in cands {
-        if let Some(ic) = icons.get(name, icon_sz) {
-            return Some(ic.clone());
+        if let Some(ic) = icons.get_arc(name, icon_sz) {
+            return Some(ic);
         }
     }
     None

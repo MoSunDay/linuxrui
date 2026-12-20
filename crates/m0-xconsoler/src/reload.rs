@@ -8,7 +8,6 @@
 
 use std::path::PathBuf;
 use std::thread::{self, JoinHandle};
-use std::time::Instant;
 
 use calloop::channel::{self, Event as ChannelEvent, Sender};
 use calloop::generic::Generic;
@@ -70,7 +69,7 @@ pub fn start_config_watcher(
             let src = Generic::new(dup_fd, Interest::READ, Mode::Level);
             if handle
                 .insert_source(src, |_, _, st| {
-                    if st.watcher.poll_change(Instant::now()) {
+                    if st.watcher.poll_change_raw() {
                         on_config_changed(st);
                     }
                     Ok(PostAction::Continue)

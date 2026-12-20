@@ -47,10 +47,16 @@ uint8_t *m0_decor_render_titlebar(
     uint8_t blur, uint32_t font_px, size_t *out_len);
 
 void m0_decor_free_buf(uint8_t *ptr, size_t len);
+void m0_decor_preload(const char *icon_theme);
 }
 
 namespace m0_decor
 {
+#ifdef M0_DECOR_WF_RENDER_PASS
+using decor_region_t = wf::regionf_t;
+#else
+using decor_region_t = wf::region_t;
+#endif
 constexpr uint32_t HIT_NONE = 0;
 constexpr uint32_t HIT_TITLE = 1;
 constexpr uint32_t HIT_MINIMIZE = 2;
@@ -171,15 +177,15 @@ struct decor_node_t : wf::scene::node_t, wf::pointer_interaction_t
     decor_node_t(wayfire_toplevel_view v, std::shared_ptr<decor_config_t> config)
         : wf::scene::node_t(false), view_ref(v->weak_from_this()), cfg(std::move(config))
     {
-        auto dmg = [this]() { wf::scene::damage_node(shared_from_this(), get_bounding_box()); };
+        auto dmg_decor = [this]() { wf::scene::damage_node(shared_from_this(), get_decor_region()); };
         auto dmg_title = [this]() { wf::scene::damage_node(shared_from_this(), get_titlebar_box()); };
         auto relayout = [this]()
         {
             wf::scene::update(shared_from_this(), wf::scene::update_flag::GEOMETRY);
-            wf::scene::damage_node(shared_from_this(), get_bounding_box());
+            wf::scene::damage_node(shared_from_this(), get_decor_region());
         };
         on_title = [dmg_title](wf::view_title_changed_signal *) { dmg_title(); };
-        on_active = [dmg](wf::view_activated_state_signal *) { dmg(); };
+        on_active = [dmg_decor](wf::view_activated_state_signal *) { dmg_decor(); };
         on_geom = [relayout](wf::view_geometry_changed_signal *) { relayout(); };
         on_tiled = [relayout](wf::view_tiled_signal *) { relayout(); };
         on_fullscreen = [relayout](wf::view_fullscreen_signal *) { relayout(); };
@@ -201,6 +207,31 @@ struct decor_node_t : wf::scene::node_t, wf::pointer_interaction_t
         auto g = v->get_geometry();
         if (m.top <= 0 || g.width <= 0 || g.height <= 0) return {0, 0, 0, 0};
         return {-m.left, -m.top, g.width, m.top};
+    }
+
+    decor_region_t get_decor_region() const
+    {
+        auto v = view_ref.lock();
+        if (!v) return {};
+        auto m = v->toplevel()->current().margins;
+        auto g = v->get_geometry();
+        if (m.top <= 0 || g.width <= 0 || g.height <= 0) return {};
+        decor_region_t reg;
+        reg |= wf::geometry_t{-m.left, -m.top, g.width, m.top};
+        auto side_h = std::max(decltype(g.height)(0), g.height - m.top - m.bottom);
+        if (side_h > 0 && m.left > 0)
+        {
+            reg |= wf::geometry_t{-m.left, 0, m.left, side_h};
+        }
+        if (side_h > 0 && m.right > 0)
+        {
+            reg |= wf::geometry_t{-m.left + g.width - m.right, 0, m.right, side_h};
+        }
+        if (m.bottom > 0)
+        {
+            reg |= wf::geometry_t{-m.left, -m.top + g.height - m.bottom, g.width, m.bottom};
+        }
+        return reg;
     }
 
     wf::geometry_t get_bounding_box() override
@@ -407,7 +438,7 @@ struct decor_render_instance_t : wf::scene::render_instance_t
         std::vector<wf::scene::render_instruction_t>& instructions,
         const wf::render_target_t& target, wf::regionf_t& damage) override
     {
-        wf::regionf_t our = damage & node->get_bounding_box();
+        wf::regionf_t our = damage & node->get_decor_region();
         if (!our.empty())
         {
             instructions.push_back(wf::scene::render_instruction_t{
@@ -429,12 +460,16 @@ struct decor_render_instance_t : wf::scene::render_instance_t
         int gw = static_cast<int>(std::lround(g.width));
         if (gw <= 0 || (th + b) <= 0) return;
 
-        uint32_t scale = static_cast<uint32_t>(std::clamp<long>(std::lround(data.target.scale), 1, 4));
-        refresh_titlebar_tex(*node, v, gw, th, b, scale);
-        if (node->title_tex)
+        wf::geometry_t title_box{-m.left, -m.top, g.width, m.top};
+        wf::regionf_t title_dmg = data.damage & title_box;
+        if (!title_dmg.empty())
         {
-            wf::geometry_t title_box{-m.left, -m.top, g.width, m.top};
-            data.pass->add_texture(node->title_tex, data.target, title_box, data.damage);
+            uint32_t scale = static_cast<uint32_t>(std::clamp<long>(std::lround(data.target.scale), 1, 4));
+            refresh_titlebar_tex(*node, v, gw, th, b, scale);
+            if (node->title_tex)
+            {
+                data.pass->add_texture(node->title_tex, data.target, title_box, title_dmg);
+            }
         }
         if (m.left > 0.0 || m.right > 0.0 || m.bottom > 0.0)
         {
@@ -442,19 +477,21 @@ struct decor_render_instance_t : wf::scene::render_instance_t
             double side_h = std::max(0.0, g.height - m.top - m.bottom);
             if (side_h > 0.0 && m.left > 0.0)
             {
-                data.pass->add_rect(bcol, data.target, {-m.left, 0.0, m.left, side_h}, data.damage);
+                wf::geometry_t lbox{-m.left, 0.0, m.left, side_h};
+                wf::regionf_t ldmg = data.damage & lbox;
+                if (!ldmg.empty()) data.pass->add_rect(bcol, data.target, lbox, ldmg);
             }
             if (side_h > 0.0 && m.right > 0.0)
             {
-                data.pass->add_rect(
-                    bcol, data.target,
-                    {-m.left + g.width - m.right, 0.0, m.right, side_h}, data.damage);
+                wf::geometry_t rbox{-m.left + g.width - m.right, 0.0, m.right, side_h};
+                wf::regionf_t rdmg = data.damage & rbox;
+                if (!rdmg.empty()) data.pass->add_rect(bcol, data.target, rbox, rdmg);
             }
             if (m.bottom > 0.0)
             {
-                data.pass->add_rect(
-                    bcol, data.target,
-                    {-m.left, -m.top + g.height - m.bottom, g.width, m.bottom}, data.damage);
+                wf::geometry_t bbox{-m.left, -m.top + g.height - m.bottom, g.width, m.bottom};
+                wf::regionf_t bdmg = data.damage & bbox;
+                if (!bdmg.empty()) data.pass->add_rect(bcol, data.target, bbox, bdmg);
             }
         }
     }
@@ -463,7 +500,7 @@ struct decor_render_instance_t : wf::scene::render_instance_t
         std::vector<wf::scene::render_instruction_t>& instructions,
         const wf::render_target_t& target, wf::region_t& damage) override
     {
-        wf::region_t our = damage & node->get_bounding_box();
+        wf::region_t our = damage & node->get_decor_region();
         if (!our.empty())
         {
             instructions.push_back(wf::scene::render_instruction_t{
@@ -484,15 +521,19 @@ struct decor_render_instance_t : wf::scene::render_instance_t
         int th = std::max(0, m.top - b);
         uint32_t scale = static_cast<uint32_t>(std::clamp<long>(std::lround(target.scale), 1, 4));
         wf::geometry_t title_box{-m.left, -m.top, g.width, m.top};
+        bool draw_title = !(region & title_box).empty();
+        if (draw_title)
+        {
+            refresh_titlebar_tex(*node, v, g.width, th, b, scale);
+        }
         wf::color_t bcol = border_glass_color(*node->cfg, v->activated);
         glm::mat4 ortho = target.get_orthographic_projection();
 
         OpenGL::render_begin(target);
-        refresh_titlebar_tex(*node, v, g.width, th, b, scale);
         for (const auto& box : region)
         {
             target.logic_scissor(wlr_box_from_pixman_box(box));
-            if (node->title_tex.tex != (GLuint)-1)
+            if (draw_title && node->title_tex.tex != (GLuint)-1)
             {
                 OpenGL::render_texture(
                     wf::texture_t{node->title_tex.tex}, target, title_box,

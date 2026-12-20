@@ -246,8 +246,43 @@ pub fn load_or_scan_catalog(roots: &[PathBuf], locale: Option<&str>) -> AppCatal
     catalog
 }
 
-/// Load cached `(mono_paths, ui_paths)` when font config & root dir mtimes
-/// match and every cached file still exists; otherwise compute & persist cache.
+fn collect_font_dir_stamps(dirs: &[PathBuf]) -> Vec<FileStamp> {
+    let mut out = Vec::new();
+    for dir in dirs {
+        walk_dir_mtimes(dir, 0, 2, &mut out);
+    }
+    out
+}
+
+fn walk_dir_mtimes(dir: &Path, depth: usize, max_depth: usize, out: &mut Vec<FileStamp>) {
+    let Ok(meta) = fs::metadata(dir) else {
+        return;
+    };
+    if !meta.is_dir() {
+        return;
+    }
+    out.push(stamp_meta(dir, &meta));
+    if depth >= max_depth {
+        return;
+    }
+    let Ok(rd) = fs::read_dir(dir) else {
+        return;
+    };
+    let mut subdirs: Vec<PathBuf> = rd
+        .flatten()
+        .filter_map(|e| {
+            let p = e.path();
+            e.file_type().ok().filter(|ft| ft.is_dir()).map(|_| p)
+        })
+        .collect();
+    subdirs.sort();
+    for sub in subdirs {
+        walk_dir_mtimes(&sub, depth + 1, max_depth, out);
+    }
+}
+
+/// Load cached `(mono_paths, ui_paths)` when font config & font dir/subdir
+/// mtimes match and every cached file still exists; otherwise compute & persist.
 pub fn load_or_discover_font_paths(
     dirs: &[PathBuf],
     font_family: &str,
@@ -256,10 +291,7 @@ pub fn load_or_discover_font_paths(
     compute: impl FnOnce() -> (Vec<PathBuf>, Vec<PathBuf>),
 ) -> (Vec<PathBuf>, Vec<PathBuf>) {
     let cache_path = cache_dir().map(|d| d.join("fonts.json"));
-    let dir_stamps: Vec<FileStamp> = dirs
-        .iter()
-        .filter_map(|d| fs::metadata(d).ok().map(|m| stamp_meta(d, &m)))
-        .collect();
+    let dir_stamps = collect_font_dir_stamps(dirs);
 
     if let Some(path) = cache_path.as_deref() {
         if let Ok(bytes) = fs::read(path) {

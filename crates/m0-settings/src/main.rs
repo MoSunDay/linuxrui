@@ -254,7 +254,7 @@ fn main() -> ExitCode {
             "on"
         }
     );
-    match run_window(&cli, lang, fonts, &base, save_path) {
+    match run_window(&cli, lang, fonts, &base, save_path, _name_guard) {
         Ok(code) => ExitCode::from(code as u8),
         Err(detail) => {
             eprintln!("m0-settings: {detail}");
@@ -390,9 +390,11 @@ fn run_window(
     mut fonts: FontStack,
     base: &Config,
     save_path: Option<PathBuf>,
+    name_guard: Option<zbus::blocking::Connection>,
 ) -> Result<i32, String> {
-    // Declare `save_worker` before `app` so `app` (Wayland toplevel) unmaps
-    // immediately on return while `save_worker` finishes flushing off-screen.
+    // Declare `save_worker` first so `app` (Wayland toplevel) and `name_guard`
+    // (D-Bus singleton) release immediately on return while `save_worker`
+    // finishes flushing off-screen.
     let save_worker = SaveWorker::spawn(save_path.clone(), base.clone());
     let conn = Connection::connect_to_env()
         .map_err(|e| format!("could not connect to a Wayland compositor ({e})"))?;
@@ -432,6 +434,7 @@ fn run_window(
         model.edits.font_family.clone(),
         model.edits.font_cjk_family.clone(),
     );
+    let mut font_gen: u64 = 0;
     model.diag = diag_rows_for(&globals, save_path.as_deref(), base, model.dirty);
     let mut flash_from: Option<Instant> = None;
     let mut injector: Option<input::Injector> = None;
@@ -459,6 +462,7 @@ fn run_window(
                 font_worker::FontReply::Fonts { ui, cjk, stack } => {
                     if ui == model.edits.font_family && cjk == model.edits.font_cjk_family {
                         fonts = stack;
+                        font_gen = font_gen.wrapping_add(1);
                         app.dirty = true;
                     }
                 }
@@ -479,7 +483,7 @@ fn run_window(
         app.apply_pending();
 
         if app.configured && app.dirty && app.buffer_free() {
-            let first = app.draw(&model, lang, &fonts, &qh)?;
+            let first = app.draw(&model, lang, &fonts, font_gen, &qh)?;
             app.dirty = false;
             if first {
                 eprintln!("m0-settings: SETTINGS_READY");
@@ -658,7 +662,7 @@ fn run_window(
             continue;
         }
         if app.configured && app.dirty && app.buffer_free() {
-            let first = app.draw(&model, lang, &fonts, &qh)?;
+            let first = app.draw(&model, lang, &fonts, font_gen, &qh)?;
             app.dirty = false;
             if first {
                 eprintln!("m0-settings: SETTINGS_READY");
@@ -687,6 +691,7 @@ fn run_window(
     };
     drop(app);
     let _ = conn.flush();
+    drop(name_guard);
     Ok(exit_code)
 }
 

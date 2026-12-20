@@ -36,9 +36,9 @@ wayland-client = { version = "0.31", default-features = false }
 # Pinned to an immutable rev on GitHub so standalone clones & CI build without
 # a sibling checkout; local dual-repo development can override via
 # `.cargo/config.toml` `[patch."https://github.com/MoSunDay/xconsoler.git"]`.
-xconsoler-core = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "871fe9751fec5e366f983b27c12e9441d8767805", default-features = false }
-xconsoler-cui = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "871fe9751fec5e366f983b27c12e9441d8767805" }
-xconsoler-wayland = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "871fe9751fec5e366f983b27c12e9441d8767805" }
+xconsoler-core = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "28ac065c9a170877862e764fdf00cf83405ab151", default-features = false }
+xconsoler-cui = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "28ac065c9a170877862e764fdf00cf83405ab151" }
+xconsoler-wayland = { git = "https://github.com/MoSunDay/xconsoler.git", rev = "28ac065c9a170877862e764fdf00cf83405ab151" }
 # Session-bus name wrapper for the launcher singleton (T3.4, ADR 0007).
 # Optional + default-off in m0-launcher; exact pin, offline vendor snapshot
 # covers the full closure. M2 re-runs the budget review before flipping it.
@@ -88,8 +88,9 @@ codegen-units = 1
 panic = "abort"
 strip = "symbols"
 
-# Keep software pixel & glyph rasterizers auto-vectorized at O3 so HiDPI
-# panel/popover/CUI repaints stay well inside a single 60/120Hz frame budget.
+# Keep software pixel, glyph, SVG/PNG, and UI paint hot loops auto-vectorized
+# at O3 so HiDPI panel/popover/settings/decor/CUI repaints stay well inside a
+# single 60/120Hz frame budget.
 [profile.release.package.glass-ui]
 opt-level = 3
 
@@ -99,5 +100,44 @@ opt-level = 3
 [profile.release.package.xconsoler-cui]
 opt-level = 3
 
+[profile.release.package.xconsoler-core]
+opt-level = 3
+
+[profile.release.package.xconsoler-wayland]
+opt-level = 3
+
+[profile.release.package.m0-panel]
+opt-level = 3
+
+[profile.release.package.m0-settings]
+opt-level = 3
+
+[profile.release.package.m0-decor-core]
+opt-level = 3
+
 [profile.release.package.tiny-skia]
+opt-level = 3
+
+[profile.release.package.ab_glyph]
+opt-level = 3
+
+[profile.release.package.ab_glyph_rasterizer]
+opt-level = 3
+
+[profile.release.package.owned_ttf_parser]
+opt-level = 3
+
+[profile.release.package.ttf-parser]
+opt-level = 3
+
+[profile.release.package.fontdb]
+opt-level = 3
+
+[profile.release.package.png]
+opt-level = 3
+
+[profile.release.package.resvg]
+opt-level = 3
+
+[profile.release.package.usvg]
 opt-level = 3

@@ -10,6 +10,7 @@
 #include <wayfire/plugin.hpp>
 #include <wayfire/scene-operations.hpp>
 #include <wayfire/txn/transaction-manager.hpp>
+#include <wayfire/util.hpp>
 #include <wayfire/workarea.hpp>
 
 namespace m0_decor
@@ -54,6 +55,8 @@ struct decor_plugin_t : wf::plugin_interface_t
 
     std::shared_ptr<decor_config_t> cfg = std::make_shared<decor_config_t>();
     std::unordered_map<wf::toplevel_view_interface_t *, std::shared_ptr<decor_node_t>> nodes;
+    wf::wl_idle_call idle_restyle;
+    bool pending_margins = false;
 
     wf::signal::connection_t<wf::txn::new_transaction_signal> on_new_tx;
     wf::signal::connection_t<wf::view_decoration_state_updated_signal> on_decor_state;
@@ -95,6 +98,20 @@ struct decor_plugin_t : wf::plugin_interface_t
         nodes.erase(it);
     }
 
+    void schedule_restyle(bool reschedule_margins)
+    {
+        pending_margins = pending_margins || reschedule_margins;
+        if (!idle_restyle.is_connected())
+        {
+            idle_restyle.run_once([this]()
+            {
+                bool margins = pending_margins;
+                pending_margins = false;
+                restyle_all(margins);
+            });
+        }
+    }
+
     void restyle_all(bool reschedule_margins)
     {
         sync_cfg();
@@ -108,7 +125,7 @@ struct decor_plugin_t : wf::plugin_interface_t
                 if (reschedule_margins) wf::get_core().tx_manager->schedule_object(tl->toplevel());
                 if (auto it = nodes.find(tl.get()); it != nodes.end())
                 {
-                    wf::scene::damage_node(it->second, it->second->get_bounding_box());
+                    wf::scene::damage_node(it->second, it->second->get_decor_region());
                 }
             }
             else if (nodes.count(tl.get()))
@@ -121,8 +138,8 @@ struct decor_plugin_t : wf::plugin_interface_t
 
     void init() override
     {
-        auto on_visual = [this]() { restyle_all(false); };
-        auto on_layout = [this]() { restyle_all(true); };
+        auto on_visual = [this]() { schedule_restyle(false); };
+        auto on_layout = [this]() { schedule_restyle(true); };
         try_load_opt(opt_title_height, "m0-decor/title_height", on_layout);
         try_load_opt(opt_border_size, "m0-decor/border_size", on_layout);
         try_load_opt(opt_font_size, "m0-decor/font_size", on_visual);
@@ -138,6 +155,7 @@ struct decor_plugin_t : wf::plugin_interface_t
         {
         }
         sync_cfg();
+        m0_decor_preload(cfg->icon_theme.c_str());
 
         on_new_tx = [this](wf::txn::new_transaction_signal *ev)
         {
@@ -198,7 +216,7 @@ struct decor_plugin_t : wf::plugin_interface_t
             attach(tl);
             if (auto it = nodes.find(tl.get()); it != nodes.end())
             {
-                wf::scene::damage_node(it->second, it->second->get_bounding_box());
+                wf::scene::damage_node(it->second, it->second->get_decor_region());
             }
         };
         on_unmapped = [this](wf::view_unmapped_signal *ev)
@@ -215,6 +233,7 @@ struct decor_plugin_t : wf::plugin_interface_t
 
     void fini() override
     {
+        idle_restyle.disconnect();
         on_new_tx.disconnect();
         on_decor_state.disconnect();
         on_mapped.disconnect();

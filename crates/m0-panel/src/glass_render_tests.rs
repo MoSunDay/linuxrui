@@ -50,6 +50,7 @@ fn paint_glass_bar(
 }
 
 fn mk_tray(icon_pixmap: Option<RgbaIcon>, had_icon: bool, status: SniStatus) -> TrayEntry {
+    let icon_pixmap = icon_pixmap.map(std::sync::Arc::new);
     TrayEntry {
         bus_name: "org.kde.StatusNotifierItem-3059-1".into(),
         path: "/StatusNotifierItem".into(),

@@ -70,6 +70,21 @@ unsafe fn cstr_to_str<'a>(ptr: *const c_char) -> &'a str {
     }
 }
 
+/// Preload shared font stack + icon theme index on a background thread during
+/// Wayfire plugin init so the compositor's render thread never stalls on the
+/// first decorated window.
+///
+/// # Safety
+///
+/// `icon_theme` must be either null or a valid NUL-terminated C string.
+#[no_mangle]
+pub unsafe extern "C" fn m0_decor_preload(icon_theme: *const c_char) {
+    let theme = cstr_to_str(icon_theme).to_string();
+    std::thread::spawn(move || {
+        with_assets(&theme, |_, _| {});
+    });
+}
+
 #[no_mangle]
 pub extern "C" fn m0_decor_hit_test(
     width: u32,

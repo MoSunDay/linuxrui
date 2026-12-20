@@ -111,10 +111,12 @@ fn run_ui(cli: &Cli) -> Result<i32, String> {
         None => app_provider::default_app_dirs(),
     };
     let catalog = if isolated_test {
-        Arc::new(RwLock::new(app_provider::scan_catalog(
-            &app_dirs,
-            raw_locale.as_deref(),
-        )))
+        let scanned = if cli.apps_dir.is_some() {
+            app_provider::scan_catalog(&app_dirs, raw_locale.as_deref())
+        } else {
+            app_cache::load_or_scan_catalog(&app_dirs, raw_locale.as_deref())
+        };
+        Arc::new(RwLock::new(scanned))
     } else {
         Arc::new(RwLock::new(app_provider::AppCatalog::default()))
     };

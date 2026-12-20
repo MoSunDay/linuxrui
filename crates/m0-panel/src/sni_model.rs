@@ -5,6 +5,8 @@
 //! the name. This module owns the item table and its derivations; the
 //! bus glue lives in `sni.rs`.
 
+use std::sync::Arc;
+
 use glass_ui::icons::RgbaIcon;
 
 use crate::sni_attention::{app_identifiers_match, CLEAR_GRACE_MS, OSCILLATION_WINDOW_MS};
@@ -83,11 +85,11 @@ pub struct SniItem {
     /// True when the SNI item declares left-click should open its menu instead of Activate().
     pub item_is_menu: bool,
     /// Optional decoded `IconPixmap` fallback (or directly decoded file/theme-path icon).
-    pub icon_pixmap: Option<RgbaIcon>,
+    pub icon_pixmap: Option<Arc<RgbaIcon>>,
     pub attention_icon_name: String,
-    pub attention_icon_pixmap: Option<RgbaIcon>,
+    pub attention_icon_pixmap: Option<Arc<RgbaIcon>>,
     pub overlay_icon_name: String,
-    pub overlay_icon_pixmap: Option<RgbaIcon>,
+    pub overlay_icon_pixmap: Option<Arc<RgbaIcon>>,
     /// Sticky flag: once an item has provided any icon, transient empty icons
     /// (e.g. WeChat's blank blink-off frame) keep a stable icon slot instead of
     /// collapsing to text.
@@ -97,10 +99,10 @@ pub struct SniItem {
     pub latched_attention: bool,
     /// Most recent non-blank icon so blink-ON frames always draw a visible icon.
     pub last_visible_icon_name: String,
-    pub last_visible_icon_pixmap: Option<RgbaIcon>,
+    pub last_visible_icon_pixmap: Option<Arc<RgbaIcon>>,
     pub had_visible_icon: bool,
     /// Previous pixmap + timestamp for detecting pixmap-only `A -> B -> A` blink bursts.
-    pub prev_osc_pixmap: Option<Option<RgbaIcon>>,
+    pub prev_osc_pixmap: Option<Option<Arc<RgbaIcon>>>,
     pub last_pixmap_change_ms: Option<u64>,
     /// Timestamp when user cleared a latched blink (guards trailing cleanup frames).
     pub last_cleared_ms: Option<u64>,
@@ -510,7 +512,7 @@ impl SniModel {
                 slot.icon_name = icon;
                 slot.menu = menu;
                 slot.item_is_menu = item_is_menu;
-                slot.icon_pixmap = icon_pixmap;
+                slot.icon_pixmap = icon_pixmap.map(Arc::new);
                 slot.had_icon |= slot.has_decoded_icon();
                 true
             }
@@ -594,8 +596,9 @@ impl SniModel {
         let Some(slot) = self.slot_mut(bus_name, path) else {
             return false;
         };
-        let was_blank = is_icon_blank(&slot.icon_name, slot.icon_pixmap.as_ref());
-        let now_blank = is_icon_blank(&icon_name, icon_pixmap.as_ref());
+        let icon_pixmap = icon_pixmap.map(Arc::new);
+        let was_blank = is_icon_blank(&slot.icon_name, slot.icon_pixmap.as_deref());
+        let now_blank = is_icon_blank(&icon_name, icon_pixmap.as_deref());
         let in_grace = slot
             .last_cleared_ms
             .is_some_and(|t| now_ms.saturating_sub(t) < CLEAR_GRACE_MS);
@@ -651,6 +654,7 @@ impl SniModel {
         let Some(slot) = self.slot_mut(bus_name, path) else {
             return false;
         };
+        let pixmap = pixmap.map(Arc::new);
         let changed = slot.attention_icon_name != name || slot.attention_icon_pixmap != pixmap;
         slot.attention_icon_name = name;
         slot.attention_icon_pixmap = pixmap;
@@ -668,6 +672,7 @@ impl SniModel {
         let Some(slot) = self.slot_mut(bus_name, path) else {
             return false;
         };
+        let pixmap = pixmap.map(Arc::new);
         let changed = slot.overlay_icon_name != name || slot.overlay_icon_pixmap != pixmap;
         slot.overlay_icon_name = name;
         slot.overlay_icon_pixmap = pixmap;

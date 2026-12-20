@@ -389,6 +389,7 @@ fn run_slow(
     wake: Waker,
     bat_refresh_queued: Arc<AtomicBool>,
 ) {
+    let mut last_battery: Option<Option<BatteryDetail>> = None;
     for cmd in rx {
         match cmd {
             SlowCmd::RefreshNet { rescan } => {
@@ -409,7 +410,11 @@ fn run_slow(
             SlowCmd::RefreshBattery => {
                 bat_refresh_queued.store(false, Ordering::Release);
                 let detail = sysinfo::read_battery_detail();
-                push_reply(&replies, &wake, SysReply::Battery(detail));
+                // Avoid waking calloop on batteryless desktops or unchanged readings.
+                if last_battery.as_ref() != Some(&detail) {
+                    last_battery = Some(detail.clone());
+                    push_reply(&replies, &wake, SysReply::Battery(detail));
+                }
             }
             SlowCmd::PersistDnd(dnd) => {
                 crate::reload::persist_dnd(dnd);

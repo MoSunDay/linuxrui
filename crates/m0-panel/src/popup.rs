@@ -61,6 +61,7 @@ pub struct PopupSurface {
     configured: bool,
     pub closed: bool,
     pub(crate) frame_pending: bool,
+    pub(crate) needs_configure_commit: bool,
 }
 
 impl PopupSurface {
@@ -145,6 +146,7 @@ impl PopupSurface {
             configured: false,
             closed: false,
             frame_pending: false,
+            needs_configure_commit: false,
         })
     }
 
@@ -171,13 +173,16 @@ impl PopupSurface {
                 self.size = size;
             }
             self.configured = true;
+            self.needs_configure_commit = true;
             return true;
         }
         false
     }
 
     /// Resize an existing popup surface in place (avoids destroy/recreate flicker
-    /// when popover or notification content height changes dynamically).
+    /// when popover or notification content height changes dynamically). Resets
+    /// `configured` and `frame_pending` so the popup waits cleanly for the
+    /// compositor's matching `configure(new_size)` and paints once.
     pub fn resize_in_place(
         &mut self,
         compositor: &CompositorState,
@@ -194,6 +199,9 @@ impl PopupSurface {
         }
         self.attached = usize::MAX;
         self.size = new_size;
+        self.configured = false;
+        self.pending_size = None;
+        self.frame_pending = false;
         self.layer.set_size(new_size.0, new_size.1);
         if blur_enabled {
             blur_mgr.apply(
@@ -212,21 +220,23 @@ impl PopupSurface {
     }
 
     /// True when the popup is configured, not waiting on a compositor vsync
-    /// frame callback, and has a free SHM slot.
+    /// frame callback (or owes a mandatory configure commit), and has a free SHM slot.
     pub fn can_draw(&self) -> bool {
         !self.closed
             && self.configured
-            && !self.frame_pending
+            && (!self.frame_pending || self.needs_configure_commit)
             && (self.slots.is_empty()
                 || (0..self.slots.len())
                     .any(|i| i != self.attached && self.slots[i].free.load(Ordering::SeqCst)))
     }
 
     /// Paint directly into a free double-buffered `wl_shm` slot without allocating
-    /// an intermediate `Vec<u8>` or copying pixels. Returns `Ok(false)` without
-    /// invoking `paint` if the surface is unconfigured or all slots are busy.
+    /// an intermediate `Vec<u8>` or copying pixels. Replaces `RawPool` cleanly
+    /// whenever slots were reset (preventing libwayland 1.20 `destroy->resize`
+    /// protocol errors). Returns `Ok(false)` without invoking `paint` if busy.
     pub fn draw_with(
         &mut self,
+        shm: &Shm,
         qh: &QueueHandle<PanelState>,
         paint: impl FnOnce(&mut [u8], u32, u32, u32),
     ) -> Result<bool, String> {
@@ -239,10 +249,10 @@ impl PopupSurface {
         let bh = h * s;
         let stride = bw as usize * 4;
         let frame_bytes = stride * bh as usize;
-        self.pool
-            .resize(frame_bytes * 2)
-            .map_err(|e| format!("popup pool resize: {e}"))?;
         if self.slots.is_empty() {
+            let bytes = (frame_bytes * 2).max(4096);
+            self.pool = RawPool::new(bytes, shm)
+                .map_err(|e| format!("popup pool alloc: {e}"))?;
             for slot in 0..2 {
                 let free = Arc::new(AtomicBool::new(true));
                 let buffer = self.pool.create_buffer(
@@ -270,8 +280,11 @@ impl PopupSurface {
         self.surface.set_buffer_scale(s as i32);
         self.surface.attach(Some(&buffer), 0, 0);
         self.surface.damage_buffer(0, 0, bw as i32, bh as i32);
-        self.surface.frame(qh, self.surface.clone());
-        self.frame_pending = true;
+        if !self.frame_pending {
+            self.surface.frame(qh, self.surface.clone());
+            self.frame_pending = true;
+        }
+        self.needs_configure_commit = false;
         self.surface.commit();
         Ok(true)
     }

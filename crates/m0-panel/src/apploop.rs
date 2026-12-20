@@ -89,6 +89,7 @@ pub(crate) struct PanelLoop {
     pub(crate) net_selected_iface: String,
     pub(crate) last_sys_poll: std::time::Instant,
     pub(crate) last_sys_detail_poll: std::time::Instant,
+    pub(crate) has_backlight_watch: bool,
     pub(crate) zh: bool,
     pub(crate) phase: Phase,
     pub(crate) last_busy: bool,
@@ -117,6 +118,7 @@ pub(crate) fn run(
         event_queue,
         state.watch.as_ref(),
         wake_rx,
+        &mut state.has_backlight_watch,
     )?;
     try_attach_audio_watch(&event_loop.handle(), state);
     while state.quit.is_none() && !state.panel.closed {
@@ -153,6 +155,7 @@ fn install_sources(
     event_queue: EventQueue<PanelState>,
     watch: Option<&ConfigWatch>,
     wake_rx: WakeRx,
+    has_backlight_watch: &mut bool,
 ) -> Result<(), String> {
     // Wayland first: configures, buffer releases and pointer samples all
     // arrive here. The adapter owns the queue and flushes before sleeping;
@@ -240,19 +243,24 @@ fn install_sources(
     // external tools write `/sys/class/backlight/*/brightness` (zero polling).
     if let Some(backlight) = BacklightWatch::open() {
         let source = Generic::new(backlight, Interest::READ, Mode::Level);
-        let _ = handle.insert_source(source, |_, watch, state: &mut PanelLoop| {
-            if watch.drain_backlight_change() {
-                let next = glass_ui::sysinfo::read_brightness();
-                if next != state.sys.brightness {
-                    state.sys.brightness = next;
-                    state.panel.dirty = true;
-                    if matches!(state.popover, Some(PopoverKind::Brightness)) {
-                        state.popover_dirty = true;
+        if handle
+            .insert_source(source, |_, watch, state: &mut PanelLoop| {
+                if watch.drain_backlight_change() {
+                    let next = glass_ui::sysinfo::read_brightness();
+                    if next != state.sys.brightness {
+                        state.sys.brightness = next;
+                        state.panel.dirty = true;
+                        if matches!(state.popover, Some(PopoverKind::Brightness)) {
+                            state.popover_dirty = true;
+                        }
                     }
                 }
-            }
-            Ok(PostAction::Continue)
-        });
+                Ok(PostAction::Continue)
+            })
+            .is_ok()
+        {
+            *has_backlight_watch = true;
+        }
     }
     Ok(())
 }

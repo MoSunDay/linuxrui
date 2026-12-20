@@ -172,30 +172,16 @@ pub fn load_fonts_for_family(family: &str) -> (FontStack, Vec<PathBuf>) {
     load_fonts_for_pair(family, "")
 }
 
-/// Resolve ordered system font paths honoring `(ui_family, cjk_family)` without
-/// loading or discarding any `FontStack` bytes (used by `m0-xconsoler` and
-/// `load_fonts_for_pair`).
+/// Resolve ordered system font paths honoring `(ui_family, cjk_family)` purely
+/// in-process (zero `fc-list` subprocess forks — safe for Wayfire's compositor
+/// thread and sub-millisecond panel/settings startup), strictly capped to <= 3
+/// files with deduplicated CJK `.ttc` collections.
 pub fn resolve_font_paths_for_pair(ui_family: &str, cjk_family: &str) -> Vec<PathBuf> {
-    let mut paths: Vec<PathBuf> = Vec::new();
-    for fam in [ui_family, cjk_family] {
-        if !fam.trim().is_empty() {
-            if let Some(p) = crate::font_catalog::resolve_font_file(fam) {
-                if !paths.contains(&p) {
-                    paths.push(p);
-                }
-            }
-        }
-    }
-    for p in pick_fonts_for_pair(&text_core::system_font_dirs(), ui_family, cjk_family) {
-        if !paths.contains(&p) {
-            paths.push(p);
-        }
-    }
-    paths
+    pick_fonts_for_pair(&text_core::system_font_dirs(), ui_family, cjk_family)
 }
 
-/// Load a system [`FontStack`] honoring exact `(ui_family, cjk_family)` via fontconfig
-/// lookup first, followed by filesystem tier fallbacks so CJK + Latin glyphs never tofu.
+/// Load a system [`FontStack`] honoring `(ui_family, cjk_family)` via pure-Rust
+/// filesystem tier selection (zero `fc-list` subprocess forks, capped to <= 3 files).
 pub fn load_fonts_for_pair(ui_family: &str, cjk_family: &str) -> (FontStack, Vec<PathBuf>) {
     let paths = resolve_font_paths_for_pair(ui_family, cjk_family);
     let refs: Vec<&Path> = paths.iter().map(PathBuf::as_path).collect();

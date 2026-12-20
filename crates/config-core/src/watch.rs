@@ -111,9 +111,10 @@ impl Watcher {
         unsafe { BorrowedFd::borrow_raw(self.fd) }
     }
 
-    /// Drain queued events (nonblocking) and report whether a change
-    /// burst began: `true` once per burst, `false` while coalescing.
-    pub fn poll_change(&mut self, now: Instant) -> bool {
+    /// Drain queued events (nonblocking) and report whether any relevant change
+    /// occurred, without leading-edge suppression. Ideal for event-driven
+    /// (`calloop`/`epoll`) loops where a trailing save would otherwise be dropped.
+    pub fn poll_change_raw(&mut self) -> bool {
         let mut relevant = false;
         let mut buf = [0u8; BUF_LEN];
         loop {
@@ -152,6 +153,13 @@ impl Watcher {
                 off += EVENT_SIZE + name_len;
             }
         }
+        relevant
+    }
+
+    /// Drain queued events (nonblocking) and report whether a change
+    /// burst began: `true` once per burst, `false` while coalescing.
+    pub fn poll_change(&mut self, now: Instant) -> bool {
+        let relevant = self.poll_change_raw();
         let (fire, deadline) = coalesce_step(relevant, self.coalesce_until, now);
         self.coalesce_until = deadline;
         fire

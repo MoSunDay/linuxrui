@@ -235,7 +235,7 @@ fn blank_blink_burst_latches_continuously_until_window_activated_or_tray_clicked
     ));
     // Must stay latched after WeChat restores normal icon and stops emitting!
     assert!(m.has_attention_item());
-    assert_eq!(m.items()[0].last_visible_icon_pixmap.as_ref(), Some(&green));
+    assert_eq!(m.items()[0].last_visible_icon_pixmap.as_deref(), Some(&green));
 
     // Activating the WeChat window clears the latch immediately.
     assert!(m.sync_active_windows(vec![("wechat".into(), "微信".into())], 8_000));
