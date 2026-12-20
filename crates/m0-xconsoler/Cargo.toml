@@ -13,6 +13,8 @@ xconsoler-wayland = { workspace = true }
 config-core = { path = "../config-core" }
 desktop-entry = { path = "../desktop-entry" }
 glass-ui = { path = "../glass-ui" }
+launch-core = { path = "../launch-core" }
+wayland-client = { workspace = true, default-features = false }
 calloop = "=0.13.0"
 
 [dev-dependencies]

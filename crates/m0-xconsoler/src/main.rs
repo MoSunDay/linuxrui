@@ -1,22 +1,23 @@
 //! `m0-xconsoler`: LinuxRUI's zero-Slint self-drawn pure-CUI unified launcher
 //! backed directly by `xconsoler-core`, `xconsoler-cui`, and `xconsoler-wayland`.
 
+mod activation;
+mod app_provider;
 mod blur_bridge;
 mod cli;
+mod hooks_impl;
 mod reload;
-mod scan;
 mod theme_bridge;
+#[cfg(test)]
+mod launch_tests;
 #[cfg(test)]
 mod theme_render_tests;
 
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, RwLock};
 
 use calloop::channel;
-use xconsoler_core::matcher::Candidate;
-use xconsoler_core::matcher_app;
 use xconsoler_wayland::singleton::{self, Acquisition, Intent, IpcRequest};
 use xconsoler_wayland::{default_runtime_config, run_overlay, HostSignal};
 
@@ -49,6 +50,14 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+fn current_locale() -> Option<String> {
+    std::env::var("LC_ALL")
+        .or_else(|_| std::env::var("LC_MESSAGES"))
+        .or_else(|_| std::env::var("LANG"))
+        .ok()
+        .filter(|s| !s.trim().is_empty())
 }
 
 fn run_ui(cli: &Cli) -> Result<i32, String> {
@@ -93,13 +102,19 @@ fn run_ui(cli: &Cli) -> Result<i32, String> {
 
     let cfg_path = config_core::io::default_path();
     let lr_cfg = theme_bridge::load_config_safe(cfg_path.as_deref());
-    let _locale = theme_bridge::detect_locale(
-        std::env::var("LC_ALL")
-            .or_else(|_| std::env::var("LC_MESSAGES"))
-            .or_else(|_| std::env::var("LANG"))
-            .ok()
-            .as_deref(),
-    );
+    let raw_locale = current_locale();
+    let _ui_locale = theme_bridge::detect_locale(raw_locale.as_deref());
+
+    let app_dirs = match cli.apps_dir.clone() {
+        Some(dir) => vec![dir],
+        None => app_provider::default_app_dirs(),
+    };
+    let catalog = Arc::new(RwLock::new(app_provider::scan_catalog(
+        &app_dirs,
+        raw_locale.as_deref(),
+    )));
+    let reaper = activation::new_reaper();
+    let vault = activation::new_vault(token);
 
     let (host_tx, host_rx) = channel::channel::<HostSignal>();
     let _reload_guard = cfg_path
@@ -118,22 +133,23 @@ fn run_ui(cli: &Cli) -> Result<i32, String> {
     cfg.surface.blur = lr_cfg.appearance.blur;
     cfg.theme = theme_bridge::cui_theme_from_config(&lr_cfg);
     cfg.fonts = Some(theme_bridge::font_stack_from_config(&lr_cfg));
+    cfg.hooks = hooks_impl::build_platform_hooks(catalog, reaper.clone());
     cfg.surface_hooks = blur_bridge::make_surface_hooks(blur_policy);
+    cfg.on_activation = Some(activation::make_activation_callback(vault));
     cfg.host_rx = Some(host_rx);
     cfg.close_on_focus_loss = cli.close_on_focus_loss;
     cfg.initial_settings = cli.settings;
-    cfg.initial_token = token;
+    // Initial env token lives in the one-shot `vault` above; keep
+    // `WaylandState.forwarded_token` exclusively for subsequent IPC requests.
+    cfg.initial_token = None;
     cfg.singleton_owner = singleton_owner;
     cfg.inject_keys = cli.inject_keys.clone();
     cfg.inject_text = cli.inject_text.clone();
     cfg.inject_delay_ms = cli.inject_delay_ms;
 
-    if let Some(apps_dir) = cli.apps_dir.clone() {
-        let apps = scan::scan_apps_in_dirs(&[apps_dir]);
-        cfg.hooks.list_apps = Arc::new(move || apps.clone());
-    }
-
-    run_overlay(cfg)
+    let result = run_overlay(cfg);
+    activation::reap_exited(&reaper);
+    result
 }
 
 /// Headless `--query` compatibility with `m0-launcher`: prints
@@ -141,32 +157,11 @@ fn run_ui(cli: &Cli) -> Result<i32, String> {
 fn run_headless_query(cli: &Cli, query: &str) {
     let dirs = match cli.apps_dir.clone() {
         Some(dir) => vec![dir],
-        None => scan::default_app_dirs(),
+        None => app_provider::default_app_dirs(),
     };
-    let apps = scan::scan_apps_in_dirs(&dirs);
-    let mut boost_counts: HashMap<&str, usize> = HashMap::new();
-    for id in &cli.boost {
-        *boost_counts.entry(id.as_str()).or_insert(0) += 1;
-    }
-
-    let mut ranked = matcher_app::rank_apps_scored(&apps, query, 50, query.trim().is_empty());
-    ranked.sort_by(|(sa, ca), (sb, cb)| {
-        let id_a = match ca {
-            Candidate::App { id, .. } => id.as_str(),
-            _ => "",
-        };
-        let id_b = match cb {
-            Candidate::App { id, .. } => id.as_str(),
-            _ => "",
-        };
-        let ba = boost_counts.get(id_a).copied().unwrap_or(0);
-        let bb = boost_counts.get(id_b).copied().unwrap_or(0);
-        sb.cmp(sa).then(bb.cmp(&ba)).then(id_a.cmp(id_b))
-    });
-
-    for (_, cand) in ranked {
-        if let Candidate::App { id, name, .. } = cand {
-            println!("{id}\t{name}");
-        }
+    let locale = current_locale();
+    let catalog = app_provider::scan_catalog(&dirs, locale.as_deref());
+    for (id, name) in app_provider::rank_query_with_boost(&catalog, query, &cli.boost, 50) {
+        println!("{id}\t{name}");
     }
 }
