@@ -63,6 +63,7 @@ pub struct PanelState {
     pub pending_size: Option<(u32, u32)>,
     pub closed: bool,
     pub dirty: bool,
+    pub frame_pending: bool,
     pub popup_scale_dirty: bool,
     /// T4.2: wlr-foreign-toplevel tasklist (hidden+diagnosed when the
     /// compositor lacks the protocol; see tasklist.rs).
@@ -207,6 +208,7 @@ impl PanelState {
             pending_size: None,
             closed: false,
             dirty: true,
+            frame_pending: false,
             popup_scale_dirty: false,
             tasklist: TasklistState::bind(globals, qh),
             seat_state,
@@ -248,6 +250,19 @@ impl PanelState {
             }
             self.dirty = true;
         }
+    }
+
+    fn popup_mut_for(&mut self, surface: &wl_surface::WlSurface) -> Option<&mut crate::popup::PopupSurface> {
+        if let Some(p) = self.popup.as_mut().filter(|p| p.surface == *surface) {
+            return Some(p);
+        }
+        if let Some(p) = self.notify_popup.as_mut().filter(|p| p.surface == *surface) {
+            return Some(p);
+        }
+        if let Some(p) = self.power_popup.as_mut().filter(|p| p.surface == *surface) {
+            return Some(p);
+        }
+        self.popover_popup.as_mut().filter(|p| p.surface == *surface)
     }
 
     fn reset_buffers(&mut self, size: (u32, u32), scale: u32) {
@@ -402,23 +417,7 @@ impl CompositorHandler for PanelState {
             if factor != self.scale {
                 self.reset_buffers(self.size, factor);
             }
-        } else if let Some(p) = self.popup.as_mut().filter(|p| p.surface == *surface) {
-            if p.set_scale(factor) {
-                self.popup_scale_dirty = true;
-            }
-        } else if let Some(p) = self.notify_popup.as_mut().filter(|p| p.surface == *surface) {
-            if p.set_scale(factor) {
-                self.popup_scale_dirty = true;
-            }
-        } else if let Some(p) = self.power_popup.as_mut().filter(|p| p.surface == *surface) {
-            if p.set_scale(factor) {
-                self.popup_scale_dirty = true;
-            }
-        } else if let Some(p) = self
-            .popover_popup
-            .as_mut()
-            .filter(|p| p.surface == *surface)
-        {
+        } else if let Some(p) = self.popup_mut_for(surface) {
             if p.set_scale(factor) {
                 self.popup_scale_dirty = true;
             }
@@ -432,17 +431,20 @@ impl CompositorHandler for PanelState {
         _surface: &wl_surface::WlSurface,
         _new_transform: wl_output::Transform,
     ) {
-        // Transforms are likewise ignored for the M0 prototype bar.
     }
 
     fn frame(
         &mut self,
         _conn: &Connection,
         _qh: &QueueHandle<Self>,
-        _surface: &wl_surface::WlSurface,
+        surface: &wl_surface::WlSurface,
         _time: u32,
     ) {
-        // Frame callbacks are never requested; keep the trait satisfied.
+        if *surface == self.surface {
+            self.frame_pending = false;
+        } else if let Some(p) = self.popup_mut_for(surface) {
+            p.frame_pending = false;
+        }
     }
 
     fn surface_enter(

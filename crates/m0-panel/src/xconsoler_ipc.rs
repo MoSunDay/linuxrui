@@ -157,31 +157,57 @@ pub fn resolve_xconsoler_command(
     "m0-xconsoler".to_string()
 }
 
+fn cached_xconsoler_command() -> &'static str {
+    static CMD: OnceLock<String> = OnceLock::new();
+    CMD.get_or_init(|| {
+        let override_bin = std::env::var("M0_XCONSOLER_BIN").ok();
+        let exe_dir = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(Path::to_path_buf));
+        let path_env = std::env::var("PATH").ok();
+        resolve_xconsoler_command(
+            override_bin.as_deref(),
+            exe_dir.as_deref(),
+            path_env.as_deref(),
+        )
+    })
+}
+
 /// Toggle `xconsoler`: dismiss via IPC when running (`false`), else cold-start (`true`).
 pub fn toggle_xconsoler() -> bool {
     let _ = dismiss_legacy_launcher();
-    let (rt, disp) = env_session();
-    if let Some(sock) = xconsoler_socket_path(rt, disp.as_deref()) {
-        if send_xconsoler_intent(&sock, "toggle") {
+    if let Some(sock) = cached_xconsoler_socket() {
+        if send_xconsoler_intent(sock, "toggle") {
             return false;
         }
     }
-    let override_bin = std::env::var("M0_XCONSOLER_BIN").ok();
-    let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf));
-    let path_env = std::env::var("PATH").ok();
-    let cmd = resolve_xconsoler_command(override_bin.as_deref(), exe_dir.as_deref(), path_env.as_deref());
-    power_menu::spawn_detached(&cmd, LAUNCH_ARGS);
+    power_menu::spawn_detached(cached_xconsoler_command(), LAUNCH_ARGS);
     true
+}
+
+/// Non-blocking toggle for the Wayland event loop: predicts open/close state
+/// immediately from the cached socket file stat and offloads Unix socket I/O
+/// + fallback cold-start to a detached thread so bar clicks never block.
+pub fn toggle_xconsoler_async() -> bool {
+    let likely_open = has_active_socket();
+    std::thread::spawn(|| {
+        let _ = toggle_xconsoler();
+    });
+    !likely_open
 }
 
 /// Dismiss a running `xconsoler` (and legacy `m0-launcher`) without spawning.
 pub fn dismiss_xconsoler() -> bool {
     let legacy = dismiss_legacy_launcher();
-    let (rt, disp) = env_session();
-    let live = xconsoler_socket_path(rt, disp.as_deref())
-        .as_deref()
-        .is_some_and(|p| send_xconsoler_intent(p, "dismiss"));
+    let live = cached_xconsoler_socket().is_some_and(|p| send_xconsoler_intent(p, "dismiss"));
     live || legacy
+}
+
+/// Non-blocking dismissal for the Wayland event loop.
+pub fn dismiss_xconsoler_async() {
+    std::thread::spawn(|| {
+        let _ = dismiss_xconsoler();
+    });
 }
 
 pub fn mark_toggled(state: &mut LauncherState, opened: bool, dirty: &mut bool) {

@@ -56,7 +56,7 @@ fn title_ink(theme: DecorTheme, active: bool) -> Rgba {
     }
 }
 
-fn resolve_icon(icons: &mut IconCache, app_id: &str, px: u32) -> Option<RgbaIcon> {
+fn resolve_icon(icons: &mut IconCache, app_id: &str, px: u32) -> Option<std::sync::Arc<RgbaIcon>> {
     let lower = app_id.trim().to_ascii_lowercase();
     let stripped = lower.strip_suffix(".desktop").unwrap_or(&lower);
     let tail = stripped.rsplit('.').next().unwrap_or(stripped);
@@ -80,8 +80,8 @@ fn resolve_icon(icons: &mut IconCache, app_id: &str, px: u32) -> Option<RgbaIcon
         .chain((stripped == "foot").then_some("utilities-terminal"))
     {
         if !name.is_empty() {
-            if let Some(ic) = icons.get(name, px) {
-                return Some(ic.clone());
+            if let Some(ic) = icons.get_arc(name, px) {
+                return Some(ic);
             }
         }
     }
@@ -110,7 +110,6 @@ pub fn render_titlebar(
     let bh = logical_h.max(1) * s;
     let mut buf = vec![0u8; (bw * bh * 4) as usize];
     let mut c = Canvas::new(&mut buf, bw, bh);
-    c.clear_transparent();
 
     let bg = bg_color(theme, active);
     c.fill_rect(0, 0, bw, bh, bg);

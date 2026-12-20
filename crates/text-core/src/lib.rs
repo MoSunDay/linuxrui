@@ -47,6 +47,8 @@
 //! }
 //! ```
 
+use std::sync::Arc;
+
 mod stack;
 #[cfg(test)]
 mod tests;
@@ -67,7 +69,7 @@ pub struct PositionedGlyph {
     pub h: u32,
     /// 8-bit alpha coverage, row-major, `w * h` bytes. 0 = uncovered,
     /// 255 = fully covered (anti-aliased edges get intermediate values).
-    pub coverage: Vec<u8>,
+    pub coverage: Arc<[u8]>,
 }
 
 impl PositionedGlyph {

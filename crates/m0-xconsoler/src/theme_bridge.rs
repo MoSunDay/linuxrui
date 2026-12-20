@@ -132,8 +132,21 @@ pub fn cui_theme_from_appearance(ap: &AppearanceConfig) -> CuiTheme {
 pub fn font_stack_from_config(cfg: &Config) -> CuiFontStack {
     let ap = &cfg.appearance;
     let dirs = system_font_dirs();
-    let (sys_mono, sys_ui) = discover_font_paths(&dirs);
-    let glass_ui_paths = pick_fonts_for_pair(&dirs, &ap.font_family, &ap.font_cjk_family);
+    let (mono_paths, ui_paths) = crate::app_cache::load_or_discover_font_paths(
+        &dirs,
+        &ap.font_family,
+        &ap.font_cjk_family,
+        &ap.font_mono_family,
+        || resolve_font_paths(&dirs, ap),
+    );
+    let mono_refs: Vec<&Path> = mono_paths.iter().map(PathBuf::as_path).collect();
+    let ui_refs: Vec<&Path> = ui_paths.iter().map(PathBuf::as_path).collect();
+    from_font_paths(&mono_refs, &ui_refs)
+}
+
+fn resolve_font_paths(dirs: &[PathBuf], ap: &AppearanceConfig) -> (Vec<PathBuf>, Vec<PathBuf>) {
+    let (sys_mono, sys_ui) = discover_font_paths(dirs);
+    let glass_ui_paths = pick_fonts_for_pair(dirs, &ap.font_family, &ap.font_cjk_family);
 
     let mut mono_paths: Vec<PathBuf> = Vec::with_capacity(3);
     let mono_needle: String = ap
@@ -193,9 +206,7 @@ pub fn font_stack_from_config(cfg: &Config) -> CuiFontStack {
         }
     }
 
-    let mono_refs: Vec<&Path> = mono_paths.iter().map(PathBuf::as_path).collect();
-    let ui_refs: Vec<&Path> = ui_paths.iter().map(PathBuf::as_path).collect();
-    from_font_paths(&mono_refs, &ui_refs)
+    (mono_paths, ui_paths)
 }
 
 /// Compare whether two `AppearanceConfig` snapshots require rebuilding fonts.

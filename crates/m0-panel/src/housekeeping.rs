@@ -144,6 +144,40 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
                     state.popover_dirty = true;
                 }
             }
+            SysReply::Battery(next_bat_detail) => {
+                let next_status = next_bat_detail.as_ref().map(|d| d.status);
+                if next_status != state.sys.battery {
+                    state.sys.battery = next_status;
+                    state.panel.dirty = true;
+                }
+                if next_bat_detail != state.battery_detail {
+                    state.battery_detail = next_bat_detail;
+                    if matches!(state.popover, Some(PopoverKind::Battery)) {
+                        state.popover_dirty = true;
+                    }
+                }
+            }
+            SysReply::Assets { fonts, icons } => {
+                if let Some(f) = fonts {
+                    state.fonts = f;
+                }
+                if let Some(ic) = icons {
+                    state.icons = ic;
+                }
+                state.panel.dirty = true;
+                if state.panel.popup.is_some() {
+                    state.popup_dirty = true;
+                }
+                if state.panel.notify_popup.is_some() {
+                    state.notify_popup_dirty = true;
+                }
+                if state.panel.power_popup.is_some() {
+                    state.power_popup_dirty = true;
+                }
+                if state.panel.popover_popup.is_some() {
+                    state.popover_dirty = true;
+                }
+            }
             SysReply::Network(detail) => {
                 if detail.status != state.sys.net {
                     state.sys.net = detail.status.clone();
@@ -208,24 +242,16 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
         let poll_bat = state.battery_detail.is_none()
             || matches!(state.popover, Some(PopoverKind::Battery))
             || (crate::unix_now() / 2).is_multiple_of(5);
-        let next_bat_detail = if poll_bat {
-            sysinfo::read_battery_detail()
-        } else {
-            state.battery_detail.clone()
-        };
+        if poll_bat {
+            state.sys_worker.request_battery_refresh();
+        }
         let next_sys = sysinfo::SysStatus {
             net: sysinfo::read_network(),
-            battery: next_bat_detail.as_ref().map(|d| d.status),
+            battery: state.sys.battery,
             volume: state.sys.volume,
             load,
             brightness: sysinfo::read_brightness(),
         };
-        if next_bat_detail != state.battery_detail {
-            state.battery_detail = next_bat_detail;
-            if matches!(state.popover, Some(PopoverKind::Battery)) {
-                state.popover_dirty = true;
-            }
-        }
         if next_sys != state.sys {
             let brightness_changed = next_sys.brightness != state.sys.brightness;
             state.sys = next_sys;
@@ -244,9 +270,16 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
     if matches!(state.popover, Some(PopoverKind::SysLoad))
         && state.last_sys_detail_poll.elapsed() >= SYS_DETAIL_LIVE_INTERVAL
     {
-        state.sys.load = sysinfo::sample_sys_load(&mut state.cpu_prev);
+        let prev_net = state.sys.load.map(|l| l.net_pct).unwrap_or(0);
+        let mut next_load = sysinfo::sample_sys_load(&mut state.cpu_prev);
+        if let Some(l) = next_load.as_mut() {
+            l.net_pct = prev_net;
+        }
+        if next_load != state.sys.load {
+            state.sys.load = next_load;
+            state.panel.dirty = true;
+        }
         refresh_sys_detail(state);
-        state.panel.dirty = true;
     }
 
     // Keep Notification Bell badge / DND icon in sync with notifyd state.
@@ -346,7 +379,7 @@ pub(crate) fn housekeeping(state: &mut PanelLoop) -> Result<(), String> {
     let clock =
         glass_ui::time::format_panel_clock(now, state.runtime.hour12, &state.runtime.timezone);
     let clock_changed = clock != state.drawn_clock;
-    let buffer_free = crate::has_free_slot(&state.panel);
+    let buffer_free = crate::has_free_slot(&state.panel) && !state.panel.frame_pending;
     if crate::redraw_due(state.panel.dirty, clock_changed, buffer_free) && state.panel.size.0 > 0 {
         state.bar_zones = crate::draw_glass(state, &clock)?;
         state.drawn_clock = clock;

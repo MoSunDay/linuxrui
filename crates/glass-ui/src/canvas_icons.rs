@@ -316,13 +316,13 @@ impl<'a> Canvas<'a> {
         let max_y = (y0.max(y1) + width + 1.0).ceil() as i32;
         let vx = x1 - x0;
         let vy = y1 - y0;
-        let len2 = (vx * vx + vy * vy).max(1e-6);
+        let inv_len2 = 1.0 / (vx * vx + vy * vy).max(1e-6);
         let half = width * 0.5;
         for py in min_y.max(0)..max_y.min(self.height as i32) {
             for px in min_x.max(0)..max_x.min(self.width as i32) {
                 let wx = px as f32 + 0.5 - x0;
                 let wy = py as f32 + 0.5 - y0;
-                let t = ((wx * vx + wy * vy) / len2).clamp(0.0, 1.0);
+                let t = ((wx * vx + wy * vy) * inv_len2).clamp(0.0, 1.0);
                 let dx = wx - vx * t;
                 let dy = wy - vy * t;
                 let dist = (dx * dx + dy * dy).sqrt() - half;

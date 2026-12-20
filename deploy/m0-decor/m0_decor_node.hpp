@@ -97,6 +97,11 @@ static inline wf::color_t border_glass_color(const decor_config_t& cfg, bool act
     return active ? wf::color_t(0.05, 0.07, 0.11, 0.24) : wf::color_t(0.03, 0.04, 0.07, 0.14);
 }
 
+static inline uint32_t visual_hover_hit(uint32_t hit)
+{
+    return (hit == HIT_MINIMIZE || hit == HIT_MAXIMIZE || hit == HIT_CLOSE) ? hit : HIT_NONE;
+}
+
 #ifdef M0_DECOR_WF_RENDER_PASS
 static inline void upload_bgra_texture(
     std::shared_ptr<wf::texture_t>& dst, const uint8_t *pixels, int bw, int bh)
@@ -116,17 +121,25 @@ static inline void upload_bgra_texture(
 static inline void upload_bgra_texture(
     wf::simple_texture_t& dst, const uint8_t *pixels, int bw, int bh)
 {
+    bool reuse = (dst.tex != (GLuint)-1 && dst.width == bw && dst.height == bh);
     if (dst.tex == (GLuint)-1) GL_CALL(glGenTextures(1, &dst.tex));
     dst.width = bw;
     dst.height = bh;
     GL_CALL(glBindTexture(GL_TEXTURE_2D, dst.tex));
-    GL_CALL(glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR));
-    GL_CALL(glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR));
-    GL_CALL(glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE));
-    GL_CALL(glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE));
-    GL_CALL(glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, GL_BLUE));
-    GL_CALL(glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, GL_RED));
-    GL_CALL(glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, bw, bh, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels));
+    if (reuse)
+    {
+        GL_CALL(glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, bw, bh, GL_RGBA, GL_UNSIGNED_BYTE, pixels));
+    }
+    else
+    {
+        GL_CALL(glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR));
+        GL_CALL(glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR));
+        GL_CALL(glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE));
+        GL_CALL(glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE));
+        GL_CALL(glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, GL_BLUE));
+        GL_CALL(glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, GL_RED));
+        GL_CALL(glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, bw, bh, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels));
+    }
     GL_CALL(glBindTexture(GL_TEXTURE_2D, 0));
 }
 #endif
@@ -159,12 +172,13 @@ struct decor_node_t : wf::scene::node_t, wf::pointer_interaction_t
         : wf::scene::node_t(false), view_ref(v->weak_from_this()), cfg(std::move(config))
     {
         auto dmg = [this]() { wf::scene::damage_node(shared_from_this(), get_bounding_box()); };
+        auto dmg_title = [this]() { wf::scene::damage_node(shared_from_this(), get_titlebar_box()); };
         auto relayout = [this]()
         {
             wf::scene::update(shared_from_this(), wf::scene::update_flag::GEOMETRY);
             wf::scene::damage_node(shared_from_this(), get_bounding_box());
         };
-        on_title = [dmg](wf::view_title_changed_signal *) { dmg(); };
+        on_title = [dmg_title](wf::view_title_changed_signal *) { dmg_title(); };
         on_active = [dmg](wf::view_activated_state_signal *) { dmg(); };
         on_geom = [relayout](wf::view_geometry_changed_signal *) { relayout(); };
         on_tiled = [relayout](wf::view_tiled_signal *) { relayout(); };
@@ -178,6 +192,16 @@ struct decor_node_t : wf::scene::node_t, wf::pointer_interaction_t
 
     wf::pointer_interaction_t& pointer_interaction() override { return *this; }
     std::string stringify() const override { return "m0-decor"; }
+
+    wf::geometry_t get_titlebar_box() const
+    {
+        auto v = view_ref.lock();
+        if (!v) return {0, 0, 0, 0};
+        auto m = v->toplevel()->current().margins;
+        auto g = v->get_geometry();
+        if (m.top <= 0 || g.width <= 0 || g.height <= 0) return {0, 0, 0, 0};
+        return {-m.left, -m.top, g.width, m.top};
+    }
 
     wf::geometry_t get_bounding_box() override
     {
@@ -219,6 +243,12 @@ struct decor_node_t : wf::scene::node_t, wf::pointer_interaction_t
 
     void update_hover(uint32_t hit)
     {
+        if (hit == hover_hit)
+        {
+            return;
+        }
+        uint32_t prev_visual = visual_hover_hit(hover_hit);
+        hover_hit = hit;
         if (hit >= HIT_RESIZE_BASE)
         {
             wf::get_core().set_cursor(
@@ -228,10 +258,9 @@ struct decor_node_t : wf::scene::node_t, wf::pointer_interaction_t
         {
             wf::get_core().set_cursor("default");
         }
-        if (hit != hover_hit)
+        if (visual_hover_hit(hit) != prev_visual)
         {
-            hover_hit = hit;
-            wf::scene::damage_node(shared_from_this(), get_bounding_box());
+            wf::scene::damage_node(shared_from_this(), get_titlebar_box());
         }
     }
 
@@ -243,8 +272,12 @@ struct decor_node_t : wf::scene::node_t, wf::pointer_interaction_t
         pressed_hit = HIT_NONE;
         if (hover_hit != HIT_NONE)
         {
+            uint32_t prev_visual = visual_hover_hit(hover_hit);
             hover_hit = HIT_NONE;
-            wf::scene::damage_node(shared_from_this(), get_bounding_box());
+            if (prev_visual != HIT_NONE)
+            {
+                wf::scene::damage_node(shared_from_this(), get_titlebar_box());
+            }
         }
     }
 
@@ -323,9 +356,10 @@ static inline void refresh_titlebar_tex(
     std::string title = view->get_title();
     std::string app_id = view->get_app_id();
     bool active = view->activated;
+    uint32_t vhover = visual_hover_hit(node.hover_hit);
     if (has_title_tex(node) && node.tex_w == width && node.tex_th == title_h &&
         node.tex_b == border && node.tex_scale == scale && node.tex_active == active &&
-        node.tex_hover == node.hover_hit && node.tex_gen == node.cfg->gen &&
+        node.tex_hover == vhover && node.tex_gen == node.cfg->gen &&
         node.tex_title == title && node.tex_app_id == app_id)
     {
         return;
@@ -335,7 +369,7 @@ static inline void refresh_titlebar_tex(
     uint8_t *pixels = m0_decor_render_titlebar(
         title.c_str(), app_id.c_str(), node.cfg->icon_theme.c_str(),
         static_cast<uint32_t>(width), static_cast<uint32_t>(title_h),
-        static_cast<uint32_t>(border), scale, active ? 1 : 0, node.hover_hit,
+        static_cast<uint32_t>(border), scale, active ? 1 : 0, vhover,
         node.cfg->dark ? 1 : 0,
         static_cast<uint8_t>(std::clamp(node.cfg->opacity, 55, 95)),
         node.cfg->blur ? 1 : 0,
@@ -349,7 +383,7 @@ static inline void refresh_titlebar_tex(
     node.tex_b = border;
     node.tex_scale = scale;
     node.tex_active = active;
-    node.tex_hover = node.hover_hit;
+    node.tex_hover = vhover;
     node.tex_gen = node.cfg->gen;
     node.tex_title = std::move(title);
     node.tex_app_id = std::move(app_id);

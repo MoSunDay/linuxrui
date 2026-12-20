@@ -3,11 +3,16 @@
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// Max icon file size we will read (1 MiB safety bound).
 const MAX_ICON_BYTES: u64 = 1024 * 1024;
-/// Max cached icons in memory per process.
+/// Max cached disk-theme icons in memory per process.
 const MAX_CACHE_ENTRIES: usize = 256;
+/// Max cached resized SNI tray icons (kept separate from disk-theme icons so
+/// animated tray icons never evict theme icons).
+const MAX_SNI_CACHE_ENTRIES: usize = 64;
+const INV_255: f32 = 1.0 / 255.0;
 
 /// Decoded straight-RGBA8888 icon at a target square pixel size.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,7 +46,7 @@ pub fn resize_icon(src: &RgbaIcon, target_px: u32) -> RgbaIcon {
                 if i + 3 >= src.rgba.len() {
                     return [0.0; 4];
                 }
-                let a = src.rgba[i + 3] as f32 / 255.0;
+                let a = src.rgba[i + 3] as f32 * INV_255;
                 [
                     src.rgba[i] as f32 * a,
                     src.rgba[i + 1] as f32 * a,
@@ -60,13 +65,14 @@ pub fn resize_icon(src: &RgbaIcon, target_px: u32) -> RgbaIcon {
             let a = (c00[3] * w00 + c10[3] * w10 + c01[3] * w01 + c11[3] * w11).clamp(0.0, 1.0);
             let di = ((dy * target + dx) * 4) as usize;
             if a > 1e-4 {
-                out[di] = ((c00[0] * w00 + c10[0] * w10 + c01[0] * w01 + c11[0] * w11) / a)
+                let inv_a = 1.0 / a;
+                out[di] = ((c00[0] * w00 + c10[0] * w10 + c01[0] * w01 + c11[0] * w11) * inv_a)
                     .round()
                     .clamp(0.0, 255.0) as u8;
-                out[di + 1] = ((c00[1] * w00 + c10[1] * w10 + c01[1] * w01 + c11[1] * w11) / a)
+                out[di + 1] = ((c00[1] * w00 + c10[1] * w10 + c01[1] * w01 + c11[1] * w11) * inv_a)
                     .round()
                     .clamp(0.0, 255.0) as u8;
-                out[di + 2] = ((c00[2] * w00 + c10[2] * w10 + c01[2] * w01 + c11[2] * w11) / a)
+                out[di + 2] = ((c00[2] * w00 + c10[2] * w10 + c01[2] * w01 + c11[2] * w11) * inv_a)
                     .round()
                     .clamp(0.0, 255.0) as u8;
                 out[di + 3] = (a * 255.0).round().clamp(0.0, 255.0) as u8;
@@ -84,7 +90,8 @@ pub fn resize_icon(src: &RgbaIcon, target_px: u32) -> RgbaIcon {
 pub struct IconCache {
     small_dirs: Vec<PathBuf>,
     large_dirs: Vec<PathBuf>,
-    cache: HashMap<(String, u32), Option<RgbaIcon>>,
+    cache: HashMap<(String, u32), Option<Arc<RgbaIcon>>>,
+    sni_cache: HashMap<(String, u32), (u64, Arc<RgbaIcon>)>,
 }
 
 impl IconCache {
@@ -123,6 +130,7 @@ impl IconCache {
             small_dirs,
             large_dirs,
             cache: HashMap::new(),
+            sni_cache: HashMap::new(),
         }
     }
 
@@ -139,36 +147,56 @@ impl IconCache {
             }
             let decoded = self
                 .find_icon_path(key_name, size)
-                .and_then(|p| decode_icon(&p, size));
+                .and_then(|p| decode_icon(&p, size))
+                .map(Arc::new);
             self.cache.insert(key.clone(), decoded);
         }
-        self.cache.get(&key).and_then(Option::as_ref)
+        self.cache.get(&key).and_then(|o| o.as_deref())
     }
 
-    /// Resize `raw` to `size × size` once and cache the scaled bitmap under
-    /// `cache_key` so SNI tray pixmaps avoid repeating bilinear resampling on
-    /// every panel redraw.
-    pub fn resize_cached(&mut self, cache_key: &str, raw: &RgbaIcon, size: u32) -> RgbaIcon {
+    /// Resolve and decode `icon_name` returning a cheap shared `Arc<RgbaIcon>`
+    /// (zero pixel-buffer clone on cache hit).
+    pub fn get_arc(&mut self, icon_name: &str, size: u32) -> Option<Arc<RgbaIcon>> {
+        let key_name = icon_name.trim();
+        if key_name.is_empty() || size == 0 || size > 128 {
+            return None;
+        }
+        let key = (key_name.to_string(), size);
+        if !self.cache.contains_key(&key) {
+            if self.cache.len() >= MAX_CACHE_ENTRIES {
+                self.cache.clear();
+            }
+            let decoded = self
+                .find_icon_path(key_name, size)
+                .and_then(|p| decode_icon(&p, size))
+                .map(Arc::new);
+            self.cache.insert(key.clone(), decoded);
+        }
+        self.cache.get(&key).and_then(|o| o.as_ref().map(Arc::clone))
+    }
+
+    /// Resize `raw` to `size × size` once and cache the scaled bitmap in a
+    /// dedicated SNI slot keyed by `(cache_key, size)` so animated tray icons
+    /// overwrite in place and never evict disk-theme icons.
+    pub fn resize_cached(&mut self, cache_key: &str, raw: &RgbaIcon, size: u32) -> Arc<RgbaIcon> {
         let target = size.clamp(8, 128);
-        if raw.width == target && raw.height == target {
-            return raw.clone();
+        let fp = icon_fingerprint(raw);
+        let key = (cache_key.to_string(), target);
+        if let Some((saved_fp, hit)) = self.sni_cache.get(&key) {
+            if *saved_fp == fp {
+                return Arc::clone(hit);
+            }
         }
-        let sample = raw.rgba.first().copied().unwrap_or(0) as u32
-            | ((raw.rgba.get(raw.rgba.len() / 2).copied().unwrap_or(0) as u32) << 8)
-            | ((raw.rgba.last().copied().unwrap_or(0) as u32) << 16);
-        let key = (
-            format!("__sni:{cache_key}:{}x{}:{}:{sample:x}", raw.width, raw.height, raw.rgba.len()),
-            target,
-        );
-        if let Some(Some(hit)) = self.cache.get(&key) {
-            return hit.clone();
+        if self.sni_cache.len() >= MAX_SNI_CACHE_ENTRIES && !self.sni_cache.contains_key(&key) {
+            self.sni_cache.clear();
         }
-        if self.cache.len() >= MAX_CACHE_ENTRIES {
-            self.cache.clear();
-        }
-        let resized = resize_icon(raw, target);
-        self.cache.insert(key, Some(resized.clone()));
-        resized
+        let scaled = if raw.width == target && raw.height == target {
+            Arc::new(raw.clone())
+        } else {
+            Arc::new(resize_icon(raw, target))
+        };
+        self.sni_cache.insert(key, (fp, Arc::clone(&scaled)));
+        scaled
     }
 
     fn find_icon_path(&self, name: &str, size: u32) -> Option<PathBuf> {
@@ -389,6 +417,29 @@ fn resize_rgba(src: &[u8], sw: u32, sh: u32, dw: u32, dh: u32) -> RgbaIcon {
         height: dh,
         rgba: dst,
     }
+}
+
+/// Fast 64-bit content fingerprint for SNI tray icon resize cache invalidation.
+fn icon_fingerprint(raw: &RgbaIcon) -> u64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    let mix = |h: &mut u64, v: u64| {
+        *h ^= v;
+        *h = h.wrapping_mul(0x100000001b3);
+    };
+    mix(&mut h, u64::from(raw.width));
+    mix(&mut h, u64::from(raw.height));
+    mix(&mut h, raw.rgba.len() as u64);
+    if !raw.rgba.is_empty() {
+        let len = raw.rgba.len();
+        let step = (len / 16).max(1);
+        let mut i = 0;
+        while i < len {
+            mix(&mut h, u64::from(raw.rgba[i]));
+            i += step;
+        }
+        mix(&mut h, u64::from(raw.rgba[len - 1]));
+    }
+    h
 }
 
 #[cfg(test)]

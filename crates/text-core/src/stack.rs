@@ -33,7 +33,7 @@ struct CachedGlyph {
     w: u32,
     h: u32,
     advance: f32,
-    coverage: Vec<u8>,
+    coverage: Arc<[u8]>,
 }
 
 /// Load one face of a font file as an `ab_glyph` handle.
@@ -86,6 +86,16 @@ impl FontStack {
                 Ok(bytes) => Arc::new(bytes),
                 Err(_) => continue,
             };
+            let is_ttc = path
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| e.eq_ignore_ascii_case("ttc") || e.eq_ignore_ascii_case("otc"));
+            if !is_ttc {
+                if let Some(loaded) = load_face(data, 0) {
+                    faces.push(loaded);
+                }
+                continue;
+            }
             let mut db = Database::new();
             // Shared-Arc binary source: fontdb parses face info (and thus
             // validates the face + exposes its collection index) without
@@ -126,6 +136,17 @@ impl FontStack {
         self.faces.len()
     }
 
+    fn insert_advance(&self, key: (char, u32), adv: f32) {
+        let mut cache = self.advances.borrow_mut();
+        if cache.len() >= MAX_CACHED_ADVANCES {
+            cache.retain(|&(c, _), _| c.is_ascii());
+            if cache.len() >= MAX_CACHED_ADVANCES / 2 {
+                cache.clear();
+            }
+        }
+        cache.insert(key, adv);
+    }
+
     /// Horizontal advance width (in pixels) of one character at `px`, without
     /// extracting outlines or rasterizing any bitmap.
     pub fn char_advance(&self, ch: char, px: u32) -> f32 {
@@ -144,11 +165,7 @@ impl FontStack {
                     .then(|| face.font.as_scaled(em_to_ab_scale(&face.font, px_f)).h_advance(id))
             })
             .unwrap_or_else(|| (px_f * 0.8).round().max(1.0));
-        let mut cache = self.advances.borrow_mut();
-        if cache.len() >= MAX_CACHED_ADVANCES {
-            cache.retain(|&(c, _), _| c.is_ascii());
-        }
-        cache.insert(key, adv);
+        self.insert_advance(key, adv);
         adv
     }
 
@@ -172,13 +189,17 @@ impl FontStack {
             return hit.clone();
         }
         let built = self.rasterize_char(ch, px);
-        let mut cache = self.glyphs.borrow_mut();
-        if cache.len() >= MAX_CACHED_GLYPHS {
-            cache.retain(|&(c, _), _| c.is_ascii());
+        {
+            let mut cache = self.glyphs.borrow_mut();
+            if cache.len() >= MAX_CACHED_GLYPHS {
+                cache.retain(|&(c, _), _| c.is_ascii());
+                if cache.len() >= MAX_CACHED_GLYPHS / 2 {
+                    cache.clear();
+                }
+            }
+            cache.insert(key, built.clone());
         }
-        cache.insert(key, built.clone());
-        drop(cache);
-        self.advances.borrow_mut().insert(key, built.advance);
+        self.insert_advance(key, built.advance);
         built
     }
 
@@ -199,7 +220,7 @@ impl FontStack {
                         w,
                         h,
                         advance,
-                        coverage,
+                        coverage: coverage.into(),
                     },
                     None => CachedGlyph {
                         dx: 0,
@@ -207,7 +228,7 @@ impl FontStack {
                         w: 0,
                         h: 0,
                         advance,
-                        coverage: Vec::new(),
+                        coverage: Arc::from([]),
                     },
                 }
             }
@@ -335,6 +356,6 @@ fn tofu_cached(px: u32) -> CachedGlyph {
         w,
         h,
         advance: w as f32,
-        coverage,
+        coverage: coverage.into(),
     }
 }

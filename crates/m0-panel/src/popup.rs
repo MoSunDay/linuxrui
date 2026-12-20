@@ -60,6 +60,7 @@ pub struct PopupSurface {
     pub(crate) pending_size: Option<(u32, u32)>,
     configured: bool,
     pub closed: bool,
+    pub(crate) frame_pending: bool,
 }
 
 impl PopupSurface {
@@ -143,6 +144,7 @@ impl PopupSurface {
             pending_size: None,
             configured: false,
             closed: false,
+            frame_pending: false,
         })
     }
 
@@ -209,12 +211,12 @@ impl PopupSurface {
         true
     }
 
-    /// True when the popup is configured and has a free SHM slot, allowing
-    /// callers to skip expensive software rasterization when a frame would be
-    /// discarded.
+    /// True when the popup is configured, not waiting on a compositor vsync
+    /// frame callback, and has a free SHM slot.
     pub fn can_draw(&self) -> bool {
         !self.closed
             && self.configured
+            && !self.frame_pending
             && (self.slots.is_empty()
                 || (0..self.slots.len())
                     .any(|i| i != self.attached && self.slots[i].free.load(Ordering::SeqCst)))
@@ -268,6 +270,8 @@ impl PopupSurface {
         self.surface.set_buffer_scale(s as i32);
         self.surface.attach(Some(&buffer), 0, 0);
         self.surface.damage_buffer(0, 0, bw as i32, bh as i32);
+        self.surface.frame(qh, self.surface.clone());
+        self.frame_pending = true;
         self.surface.commit();
         Ok(true)
     }

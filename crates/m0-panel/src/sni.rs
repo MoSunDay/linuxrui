@@ -316,6 +316,7 @@ pub(crate) struct Shared {
     dirty: Arc<AtomicBool>,
     host_registered: Arc<AtomicBool>,
     is_watcher: Arc<AtomicBool>,
+    watcher_signals_started: Arc<AtomicBool>,
     /// T6.5: every publication wakes the panel loop (it sleeps in poll(2)
     /// on the Wayland socket, not on a 50 ms tick).
     wake: Waker,
@@ -601,13 +602,15 @@ fn bind_host_to_watcher(conn: &Connection, shared: &Arc<Shared>) {
     {
         shared.host_registered.store(true, Ordering::SeqCst);
     }
-    spawn_watcher_signal_watcher(conn, shared.clone(), "StatusNotifierItemRegistered", true);
-    spawn_watcher_signal_watcher(
-        conn,
-        shared.clone(),
-        "StatusNotifierItemUnregistered",
-        false,
-    );
+    if !shared.watcher_signals_started.swap(true, Ordering::SeqCst) {
+        spawn_watcher_signal_watcher(conn, shared.clone(), "StatusNotifierItemRegistered", true);
+        spawn_watcher_signal_watcher(
+            conn,
+            shared.clone(),
+            "StatusNotifierItemUnregistered",
+            false,
+        );
+    }
 }
 
 fn spawn_watcher_signal_watcher(
@@ -658,6 +661,7 @@ fn run(tx: Sender<String>, model: Arc<Mutex<SniModel>>, dirty: Arc<AtomicBool>, 
         dirty,
         host_registered: Arc::new(AtomicBool::new(false)),
         is_watcher: Arc::new(AtomicBool::new(false)),
+        watcher_signals_started: Arc::new(AtomicBool::new(false)),
         wake,
     });
     let conn = match Connection::session() {

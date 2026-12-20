@@ -38,20 +38,40 @@ pub struct AppCatalog {
     by_id: HashMap<String, usize>,
 }
 
-/// Default XDG `applications` search roots in spec priority order.
+/// Default XDG `applications` search roots in spec priority order (deduped).
 pub fn default_app_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
+    let mut push_unique = |p: PathBuf| {
+        if !dirs.contains(&p) {
+            dirs.push(p);
+        }
+    };
     if let Some(home) = std::env::var_os("XDG_DATA_HOME").filter(|v| !v.is_empty()) {
-        dirs.push(PathBuf::from(home).join("applications"));
+        push_unique(PathBuf::from(home).join("applications"));
     } else if let Some(home) = std::env::var_os("HOME").filter(|v| !v.is_empty()) {
-        dirs.push(PathBuf::from(home).join(".local/share/applications"));
+        push_unique(PathBuf::from(home).join(".local/share/applications"));
     }
     let data_dirs = std::env::var("XDG_DATA_DIRS")
         .unwrap_or_else(|_| "/usr/local/share:/usr/share".to_string());
     for part in data_dirs.split(':').filter(|s| !s.is_empty()) {
-        dirs.push(PathBuf::from(part).join("applications"));
+        push_unique(PathBuf::from(part).join("applications"));
     }
     dirs
+}
+
+/// Build an indexed [`AppCatalog`] directly from pre-scanned/cached records.
+pub fn from_records(records: Vec<DesktopAppRecord>) -> AppCatalog {
+    let mut by_key = HashMap::with_capacity(records.len());
+    let mut by_id = HashMap::with_capacity(records.len());
+    for (idx, rec) in records.iter().enumerate() {
+        by_key.insert((rec.desktop_id.clone(), rec.meta.source.clone()), idx);
+        by_id.entry(rec.desktop_id.clone()).or_insert(idx);
+    }
+    AppCatalog {
+        records,
+        by_key,
+        by_id,
+    }
 }
 
 /// Scan `.desktop` files across `roots` using `desktop-entry` filtering
@@ -230,10 +250,11 @@ fn collect_dir(
         let Ok(meta) = fs::symlink_metadata(&path) else {
             continue;
         };
-        if meta.file_type().is_symlink() && path.is_dir() {
+        let ft = meta.file_type();
+        if ft.is_symlink() && path.is_dir() {
             continue;
         }
-        if path.is_dir() {
+        if ft.is_dir() {
             collect_dir(root, &path, priority, depth + 1, seen_files, out);
         } else if path.extension().and_then(|e| e.to_str()) == Some("desktop") {
             *seen_files += 1;

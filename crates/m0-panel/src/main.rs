@@ -485,6 +485,11 @@ pub(crate) fn draw_glass(
         .panel
         .surface
         .damage_buffer(0, 0, bw as i32, bh as i32);
+    state
+        .panel
+        .surface
+        .frame(&state.qh, state.panel.surface.clone());
+    state.panel.frame_pending = true;
     state.panel.surface.commit();
     state
         .conn

@@ -307,7 +307,10 @@ fn handle_bar_sample(
                 match zone.hit {
                     BarHit::Volume => {
                         let delta = if scroll_y < 0.0 { 5 } else { -5 };
-                        state.sys_worker.send(SysCmd::StepVolume(delta));
+                        state.sys_worker.send(SysCmd::StepVolume {
+                            delta,
+                            include_sinks: false,
+                        });
                     }
                     BarHit::Brightness => {
                         let delta = if scroll_y < 0.0 { 5 } else { -5 };
@@ -326,7 +329,7 @@ fn handle_bar_sample(
             if !matches!(hit, Some(BarHit::Launcher))
                 && (state.launcher_state.active || xconsoler_ipc::has_active_socket())
             {
-                let _ = xconsoler_ipc::dismiss_xconsoler();
+                xconsoler_ipc::dismiss_xconsoler_async();
                 xconsoler_ipc::mark_dismissed(&mut state.launcher_state, &mut state.panel.dirty);
             }
             match hit {
@@ -334,7 +337,7 @@ fn handle_bar_sample(
                     state.menu.close();
                     close_power_menu(state);
                     close_popover(state);
-                    let opened = xconsoler_ipc::toggle_xconsoler();
+                    let opened = xconsoler_ipc::toggle_xconsoler_async();
                     xconsoler_ipc::mark_toggled(
                         &mut state.launcher_state,
                         opened,
@@ -407,7 +410,9 @@ fn handle_bar_sample(
                     state.menu.close();
                     close_power_menu(state);
                     if button == BTN_RIGHT {
-                        state.sys_worker.send(SysCmd::ToggleMute);
+                        state.sys_worker.send(SysCmd::ToggleMute {
+                            include_sinks: false,
+                        });
                     } else if matches!(state.popover, Some(PopoverKind::Volume)) {
                         close_popover(state);
                     } else {
@@ -442,10 +447,8 @@ fn handle_bar_sample(
                     if matches!(state.popover, Some(PopoverKind::Battery)) {
                         close_popover(state);
                     } else {
-                        let detail = sysinfo::read_battery_detail();
-                        state.sys.battery = detail.as_ref().map(|d| d.status);
-                        state.battery_detail = detail;
                         open_popover(state, PopoverKind::Battery);
+                        state.sys_worker.request_battery_refresh();
                     }
                 }
                 Some(BarHit::NotifyBell) => {

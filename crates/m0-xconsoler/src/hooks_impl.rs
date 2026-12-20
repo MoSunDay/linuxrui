@@ -15,9 +15,22 @@ use crate::app_provider::{self, AppCatalog};
 
 /// Assemble the pure-functional [`PlatformHooks`] table injected into
 /// `xconsoler-wayland::RuntimeConfig`.
+#[cfg(test)]
 pub fn build_platform_hooks(
     catalog: Arc<RwLock<AppCatalog>>,
     reaper: ChildReaper,
+) -> PlatformHooks {
+    build_platform_hooks_with_scan(catalog, reaper, Vec::new(), None)
+}
+
+/// Assemble [`PlatformHooks`] whose `list_apps` closure lazily populates
+/// `catalog` via `app_cache::load_or_scan_catalog` on `run_overlay`'s single
+/// background scan thread (avoiding a redundant second startup thread).
+pub fn build_platform_hooks_with_scan(
+    catalog: Arc<RwLock<AppCatalog>>,
+    reaper: ChildReaper,
+    app_dirs: Vec<std::path::PathBuf>,
+    locale: Option<String>,
 ) -> PlatformHooks {
     let list_cat = catalog.clone();
     let launch_cat = catalog;
@@ -26,10 +39,20 @@ pub fn build_platform_hooks(
 
     PlatformHooks {
         list_apps: Arc::new(move || {
-            list_cat
-                .read()
-                .map(|guard| app_provider::metas(&guard))
-                .unwrap_or_default()
+            if let Ok(guard) = list_cat.read() {
+                if !guard.records.is_empty() {
+                    return app_provider::metas(&guard);
+                }
+            }
+            if app_dirs.is_empty() {
+                return Vec::new();
+            }
+            let scanned = crate::app_cache::load_or_scan_catalog(&app_dirs, locale.as_deref());
+            let metas = app_provider::metas(&scanned);
+            if let Ok(mut guard) = list_cat.write() {
+                *guard = scanned;
+            }
+            metas
         }),
         launch_app: Arc::new(move |meta, activation_token| {
             launch_desktop_app(&launch_cat, &launch_reaper, meta, activation_token)

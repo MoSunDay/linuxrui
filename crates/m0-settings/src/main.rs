@@ -19,6 +19,7 @@ use text_core::FontStack;
 use wayland_client::Connection;
 
 mod apply;
+mod font_worker;
 mod input;
 mod messages;
 mod model;
@@ -342,6 +343,7 @@ fn wait_wayland_events(
     conn: &Connection,
     event_queue: &mut wayland_client::EventQueue<App>,
     app: &mut App,
+    wake_fd: Option<std::os::unix::io::RawFd>,
     timeout_ms: i32,
 ) -> Result<(), String> {
     let _ = conn.flush();
@@ -351,13 +353,21 @@ fn wait_wayland_events(
             .map_err(|e| format!("dispatch failed ({e})"))?;
         return Ok(());
     };
-    let mut pfd = libc::pollfd {
-        fd: guard.connection_fd().as_raw_fd(),
-        events: libc::POLLIN,
-        revents: 0,
-    };
-    let rc = unsafe { libc::poll(&mut pfd, 1, timeout_ms) };
-    if rc > 0 && (pfd.revents & (libc::POLLIN | libc::POLLHUP | libc::POLLERR)) != 0 {
+    let mut pfds = [
+        libc::pollfd {
+            fd: guard.connection_fd().as_raw_fd(),
+            events: libc::POLLIN,
+            revents: 0,
+        },
+        libc::pollfd {
+            fd: wake_fd.unwrap_or(-1),
+            events: libc::POLLIN,
+            revents: 0,
+        },
+    ];
+    let nfds = if wake_fd.is_some() { 2 } else { 1 };
+    let rc = unsafe { libc::poll(pfds.as_mut_ptr(), nfds, timeout_ms) };
+    if rc > 0 && (pfds[0].revents & (libc::POLLIN | libc::POLLHUP | libc::POLLERR)) != 0 {
         match guard.read() {
             Ok(_) => {}
             Err(wayland_client::backend::WaylandError::Io(e))
@@ -381,6 +391,9 @@ fn run_window(
     base: &Config,
     save_path: Option<PathBuf>,
 ) -> Result<i32, String> {
+    // Declare `save_worker` before `app` so `app` (Wayland toplevel) unmaps
+    // immediately on return while `save_worker` finishes flushing off-screen.
+    let save_worker = SaveWorker::spawn(save_path.clone(), base.clone());
     let conn = Connection::connect_to_env()
         .map_err(|e| format!("could not connect to a Wayland compositor ({e})"))?;
     let (globals, mut event_queue) =
@@ -402,21 +415,24 @@ fn run_window(
         );
     }
 
-    let catalog = glass_ui::font_catalog::discover_catalog(
+    // Seed with fast built-in catalog so Frame 1 maps immediately, then
+    // discover installed fonts & load font-pair switches off-thread.
+    let catalog = glass_ui::font_catalog::default_catalog(
         &base.appearance.font_family,
         &base.appearance.font_cjk_family,
         &base.appearance.font_mono_family,
     );
     let mut model = model::from_config_with_catalog(base, catalog);
-    let mut loaded_font_pair = (
+    let font_worker = font_worker::FontWorker::spawn(
+        base.appearance.font_family.clone(),
+        base.appearance.font_cjk_family.clone(),
+        base.appearance.font_mono_family.clone(),
+    );
+    let mut requested_font_pair = (
         model.edits.font_family.clone(),
         model.edits.font_cjk_family.clone(),
     );
-    // T5.5 diagnostics page: a fresh registry snapshot off the same
-    // connection, classified by wayland-probe's pure functions. Paths
-    // only — file content never enters the model or the log.
     model.diag = diag_rows_for(&globals, save_path.as_deref(), base, model.dirty);
-    let save_worker = SaveWorker::spawn(save_path, base.clone());
     let mut flash_from: Option<Instant> = None;
     let mut injector: Option<input::Injector> = None;
     let mut dragging_slider: Option<usize> = None;
@@ -426,26 +442,36 @@ fn run_window(
         .roundtrip(&mut app)
         .map_err(|e| format!("initial roundtrip failed ({e})"))?;
 
-    loop {
+    let exit_code = loop {
         if let Some(code) = app.quit {
-            return Ok(code);
+            break code;
         }
         if app.closed {
-            return Ok(0);
+            break 0;
         }
-        if model.edits.font_family != loaded_font_pair.0
-            || model.edits.font_cjk_family != loaded_font_pair.1
+        font_worker.drain_wake();
+        for reply in font_worker.drain_replies() {
+            match reply {
+                font_worker::FontReply::Catalog(cat) => {
+                    model.fonts = cat;
+                    app.dirty = true;
+                }
+                font_worker::FontReply::Fonts { ui, cjk, stack } => {
+                    if ui == model.edits.font_family && cjk == model.edits.font_cjk_family {
+                        fonts = stack;
+                        app.dirty = true;
+                    }
+                }
+            }
+        }
+        if model.edits.font_family != requested_font_pair.0
+            || model.edits.font_cjk_family != requested_font_pair.1
         {
-            fonts = glass_ui::fonts::load_fonts_for_pair(
-                &model.edits.font_family,
-                &model.edits.font_cjk_family,
-            )
-            .0;
-            loaded_font_pair = (
+            requested_font_pair = (
                 model.edits.font_family.clone(),
                 model.edits.font_cjk_family.clone(),
             );
-            app.dirty = true;
+            font_worker.request_pair(requested_font_pair.0.clone(), requested_font_pair.1.clone());
         }
         event_queue
             .dispatch_pending(&mut app)
@@ -478,9 +504,11 @@ fn run_window(
 
         for key in app.take_keys() {
             let (next, effects) = model::key_action(&model, key);
-            model = next;
-            app.dirty = true;
-            run_effects(effects, &save_worker, &model.edits, &mut app, &mut flash_from);
+            if next != model || !effects.is_empty() {
+                model = next;
+                app.dirty = true;
+                run_effects(effects, &save_worker, &model.edits, &mut app, &mut flash_from);
+            }
         }
         for ev in app.take_pointer() {
             match ev {
@@ -594,6 +622,7 @@ fn run_window(
                     if let Some(view::HitTarget::Row { index, .. }) =
                         view::hit_test(app.size.0, x, y, &model)
                     {
+                        let prev_focus = model.focus;
                         model.focus = index;
                         let key = if dy < 0.0 {
                             model::Key::Right
@@ -601,15 +630,17 @@ fn run_window(
                             model::Key::Left
                         };
                         let (next, effects) = model::key_action(&model, key);
-                        model = next;
-                        app.dirty = true;
-                        run_effects(
-                            effects,
-                            &save_worker,
-                            &model.edits,
-                            &mut app,
-                            &mut flash_from,
-                        );
+                        if next != model || prev_focus != index || !effects.is_empty() {
+                            model = next;
+                            app.dirty = true;
+                            run_effects(
+                                effects,
+                                &save_worker,
+                                &model.edits,
+                                &mut app,
+                                &mut flash_from,
+                            );
+                        }
                     }
                 }
             }
@@ -633,13 +664,30 @@ fn run_window(
                 eprintln!("m0-settings: SETTINGS_READY");
             }
         }
-        let timeout_ms = if injector.is_some() || model.saved_flash {
+        let timeout_ms = if injector.is_some() {
             16
+        } else if model.saved_flash {
+            flash_from
+                .map(|t| {
+                    view::FLASH_MS
+                        .saturating_sub(t.elapsed().as_millis() as u64)
+                        .clamp(1, view::FLASH_MS) as i32
+                })
+                .unwrap_or(1)
         } else {
             -1
         };
-        wait_wayland_events(&conn, &mut event_queue, &mut app, timeout_ms)?;
-    }
+        wait_wayland_events(
+            &conn,
+            &mut event_queue,
+            &mut app,
+            font_worker.wake_fd(),
+            timeout_ms,
+        )?;
+    };
+    drop(app);
+    let _ = conn.flush();
+    Ok(exit_code)
 }
 
 fn run_effects(
@@ -656,31 +704,7 @@ fn run_effects(
                 save_worker.enqueue(edits.clone());
                 *flash_from = Some(Instant::now());
             }
-            Effect::Launch("m0-sysmon") => {
-                // Toggle m0-panel's native frosted-glass System Monitor popover (zero XFCE).
-                let ok = std::process::Command::new("pkill")
-                    .args(["-USR1", "-x", "m0-panel"])
-                    .stdin(std::process::Stdio::null())
-                    .stdout(std::process::Stdio::null())
-                    .stderr(std::process::Stdio::null())
-                    .status()
-                    .is_ok_and(|s| s.success());
-                if !ok {
-                    let _ = std::process::Command::new("foot")
-                        .args(["-T", "System Monitor", "top"])
-                        .stdin(std::process::Stdio::null())
-                        .stdout(std::process::Stdio::null())
-                        .stderr(std::process::Stdio::null())
-                        .spawn();
-                }
-            }
-            Effect::Launch(program) => {
-                let _ = std::process::Command::new(program)
-                    .stdin(std::process::Stdio::null())
-                    .stdout(std::process::Stdio::null())
-                    .stderr(std::process::Stdio::null())
-                    .spawn();
-            }
+            Effect::Launch(program) => font_worker::spawn_launch_detached(program),
             Effect::Quit => app.request_quit(0),
         }
     }

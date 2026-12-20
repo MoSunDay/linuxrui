@@ -32,6 +32,11 @@ struct SharedAssets {
 static ASSETS: OnceLock<Mutex<SharedAssets>> = OnceLock::new();
 
 fn with_assets<R>(icon_theme: &str, f: impl FnOnce(&FontStack, &mut IconCache) -> R) -> R {
+    let initial_theme = if icon_theme.is_empty() {
+        "Papirus-Dark"
+    } else {
+        icon_theme
+    };
     let cell = ASSETS.get_or_init(|| {
         let cfg = config_core::io::default_path()
             .and_then(|p| config_core::io::load(&p).ok())
@@ -44,8 +49,8 @@ fn with_assets<R>(icon_theme: &str, f: impl FnOnce(&FontStack, &mut IconCache) -
         let (fonts, _) = load_fonts_for_pair(ui, &cfg.appearance.font_cjk_family);
         Mutex::new(SharedAssets {
             fonts,
-            icons: IconCache::new("Papirus-Dark"),
-            icon_theme: "Papirus-Dark".to_string(),
+            icons: IconCache::new(initial_theme),
+            icon_theme: initial_theme.to_string(),
         })
     });
     let mut guard = cell.lock().unwrap();

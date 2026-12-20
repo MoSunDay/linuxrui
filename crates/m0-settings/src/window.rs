@@ -95,6 +95,7 @@ pub struct App {
     pub surface_blur: Option<SurfaceBlur>,
     pub blur_key: Option<(u32, u32, bool)>,
     pub dirty: bool,
+    pub frame_pending: bool,
     pub first_frame: Option<Instant>,
 }
 
@@ -151,6 +152,7 @@ impl App {
             surface_blur: None,
             blur_key: None,
             dirty: true,
+            frame_pending: false,
             first_frame: None,
         })
     }
@@ -189,9 +191,10 @@ impl App {
     }
 
     pub fn buffer_free(&self) -> bool {
-        self.slots.is_empty()
-            || (0..self.slots.len())
-                .any(|i| i != self.attached && self.slots[i].free.load(Ordering::SeqCst))
+        !self.frame_pending
+            && (self.slots.is_empty()
+                || (0..self.slots.len())
+                    .any(|i| i != self.attached && self.slots[i].free.load(Ordering::SeqCst)))
     }
 
     pub fn draw(
@@ -263,6 +266,8 @@ impl App {
         self.surface.set_buffer_scale(s as i32);
         self.surface.attach(Some(&buffer), 0, 0);
         self.surface.damage_buffer(0, 0, bw as i32, bh as i32);
+        self.surface.frame(qh, self.surface.clone());
+        self.frame_pending = true;
         self.surface.commit();
         self.conn
             .flush()
@@ -322,6 +327,7 @@ impl CompositorHandler for App {
         _surface: &wl_surface::WlSurface,
         _time: u32,
     ) {
+        self.frame_pending = false;
     }
 }
 

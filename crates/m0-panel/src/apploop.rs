@@ -29,7 +29,7 @@ use crate::hw_watch::{
 use crate::lifecycle::Phase;
 use crate::menu_model::{MenuAnchor, MenuModel};
 use crate::notify_model::NotifyView;
-use crate::popover_worker::SysWorkerHandle;
+use crate::popover_worker::{SysCmd, SysWorkerHandle};
 use crate::popovers::{PopoverAction, PopoverKind};
 use crate::reload::{ConfigWatch, PanelRuntime};
 use crate::state::PanelState;
@@ -201,17 +201,21 @@ fn install_sources(
                         }
                     }
                     if state.panel.dirty {
-                        if state.runtime.font_family != prev_family
-                            || state.runtime.font_cjk_family != prev_cjk
-                        {
-                            state.fonts = glass_ui::fonts::load_fonts_for_pair(
-                                &state.runtime.font_family,
-                                &state.runtime.font_cjk_family,
-                            )
-                            .0;
-                        }
-                        if state.runtime.icon_theme != prev_icon_theme {
-                            state.icons = IconCache::new(&state.runtime.icon_theme);
+                        let font_pair = (state.runtime.font_family != prev_family
+                            || state.runtime.font_cjk_family != prev_cjk)
+                            .then(|| {
+                                (
+                                    state.runtime.font_family.clone(),
+                                    state.runtime.font_cjk_family.clone(),
+                                )
+                            });
+                        let icon_theme = (state.runtime.icon_theme != prev_icon_theme)
+                            .then(|| state.runtime.icon_theme.clone());
+                        if font_pair.is_some() || icon_theme.is_some() {
+                            state.sys_worker.send(SysCmd::ReloadAssets {
+                                font_pair,
+                                icon_theme,
+                            });
                         }
                         if state.panel.popup.is_some() {
                             state.popup_dirty = true;

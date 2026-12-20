@@ -394,32 +394,138 @@ impl<'a> Canvas<'a> {
     }
 
     /// Render a [`ShapedText`] run at `(x, y)` (top-left of line box).
+    /// Pre-clips each glyph rectangle once against the canvas bounds and
+    /// operates on contiguous destination row slices.
     pub fn draw_shaped(&mut self, x: i32, y: i32, shaped: &ShapedText, color: Rgba) {
+        if color.a == 0 || self.width == 0 || self.height == 0 {
+            return;
+        }
+        let cw = self.width as i32;
+        let ch = self.height as i32;
+        let stride = self.width as usize;
+        let ca = u32::from(color.a);
+        let cr = u32::from(color.r);
+        let cg = u32::from(color.g);
+        let cb = u32::from(color.b);
         for glyph in &shaped.glyphs {
+            let gw = glyph.w as i32;
+            let gh = glyph.h as i32;
+            if gw <= 0 || gh <= 0 {
+                continue;
+            }
             let gx = x + glyph.x;
             let gy = y + glyph.y;
-            for py in 0..glyph.h {
-                for px in 0..glyph.w {
-                    let cov = glyph.coverage[(py * glyph.w + px) as usize];
-                    if cov > 0 {
-                        self.blend_px(gx + px as i32, gy + py as i32, color, cov);
+            let x0 = gx.max(0);
+            let y0 = gy.max(0);
+            let x1 = (gx + gw).min(cw);
+            let y1 = (gy + gh).min(ch);
+            if x0 >= x1 || y0 >= y1 {
+                continue;
+            }
+            let src_x0 = (x0 - gx) as usize;
+            let span = (x1 - x0) as usize;
+            let gw_u = glyph.w as usize;
+            for py in y0..y1 {
+                let sy = (py - gy) as usize;
+                let cov_start = sy * gw_u + src_x0;
+                let dst_start = (py as usize * stride + x0 as usize) * 4;
+                let dst_end = dst_start + span * 4;
+                if cov_start + span > glyph.coverage.len() || dst_end > self.buf.len() {
+                    continue;
+                }
+                let cov_row = &glyph.coverage[cov_start..cov_start + span];
+                let dst_row = &mut self.buf[dst_start..dst_end];
+                for (&cov, dst) in cov_row.iter().zip(dst_row.as_chunks_mut::<4>().0) {
+                    if cov == 0 {
+                        continue;
+                    }
+                    let sa = if cov == 255 {
+                        ca
+                    } else {
+                        div255(ca * u32::from(cov))
+                    };
+                    if sa == 0 {
+                        continue;
+                    }
+                    if sa == 255 {
+                        *dst = [color.b, color.g, color.r, 255];
+                        continue;
+                    }
+                    let sr = div255(cr * sa);
+                    let sg = div255(cg * sa);
+                    let sb = div255(cb * sa);
+                    let da = u32::from(dst[3]);
+                    if da == 0 {
+                        *dst = [sb as u8, sg as u8, sr as u8, sa as u8];
+                    } else {
+                        let inv = 255 - sa;
+                        dst[0] = (sb + div255(u32::from(dst[0]) * inv)).min(255) as u8;
+                        dst[1] = (sg + div255(u32::from(dst[1]) * inv)).min(255) as u8;
+                        dst[2] = (sr + div255(u32::from(dst[2]) * inv)).min(255) as u8;
+                        dst[3] = (sa + div255(da * inv)).min(255) as u8;
                     }
                 }
             }
         }
     }
 
-    /// Blit a straight-RGBA [`RgbaIcon`] centered/placed at `(x, y)`.
+    /// Blit a straight-RGBA [`RgbaIcon`] placed at `(x, y)` using pre-clipped
+    /// contiguous row slices.
     pub fn blit_icon(&mut self, x: i32, y: i32, icon: &RgbaIcon) {
-        for py in 0..icon.height {
-            for px in 0..icon.width {
-                let idx = ((py * icon.width + px) * 4) as usize;
-                let a = icon.rgba[idx + 3];
-                if a == 0 {
+        let iw = icon.width as i32;
+        let ih = icon.height as i32;
+        if iw <= 0 || ih <= 0 || self.width == 0 || self.height == 0 {
+            return;
+        }
+        let x0 = x.max(0);
+        let y0 = y.max(0);
+        let x1 = (x + iw).min(self.width as i32);
+        let y1 = (y + ih).min(self.height as i32);
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
+        let src_x0 = (x0 - x) as usize;
+        let span = (x1 - x0) as usize;
+        let iw_u = icon.width as usize;
+        let stride = self.width as usize;
+        for py in y0..y1 {
+            let sy = (py - y) as usize;
+            let src_start = (sy * iw_u + src_x0) * 4;
+            let src_end = src_start + span * 4;
+            let dst_start = (py as usize * stride + x0 as usize) * 4;
+            let dst_end = dst_start + span * 4;
+            if src_end > icon.rgba.len() || dst_end > self.buf.len() {
+                continue;
+            }
+            let src_row = &icon.rgba[src_start..src_end];
+            let dst_row = &mut self.buf[dst_start..dst_end];
+            for (src, dst) in src_row
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(dst_row.as_chunks_mut::<4>().0)
+            {
+                let sa = u32::from(src[3]);
+                if sa == 0 {
                     continue;
                 }
-                let c = Rgba::new(icon.rgba[idx], icon.rgba[idx + 1], icon.rgba[idx + 2], a);
-                self.blend_px(x + px as i32, y + py as i32, c, 255);
+                if sa == 255 {
+                    *dst = [src[2], src[1], src[0], 255];
+                    continue;
+                }
+                let sr = div255(u32::from(src[0]) * sa);
+                let sg = div255(u32::from(src[1]) * sa);
+                let sb = div255(u32::from(src[2]) * sa);
+                let da = u32::from(dst[3]);
+                if da == 0 {
+                    *dst = [sb as u8, sg as u8, sr as u8, sa as u8];
+                } else {
+                    let inv = 255 - sa;
+                    dst[0] = (sb + div255(u32::from(dst[0]) * inv)).min(255) as u8;
+                    dst[1] = (sg + div255(u32::from(dst[1]) * inv)).min(255) as u8;
+                    dst[2] = (sr + div255(u32::from(dst[2]) * inv)).min(255) as u8;
+                    dst[3] = (sa + div255(da * inv)).min(255) as u8;
+                }
             }
         }
     }

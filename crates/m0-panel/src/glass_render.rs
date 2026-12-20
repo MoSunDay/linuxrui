@@ -459,9 +459,9 @@ pub fn paint_glass_bar_into(
 
     // SNI Tray items (placed right-to-left before system load)
     let resolve_tray_icon =
-        |icons: &mut IconCache, id: &str, name: &str, pixmap: &Option<RgbaIcon>| -> Option<RgbaIcon> {
+        |icons: &mut IconCache, id: &str, name: &str, pixmap: &Option<RgbaIcon>| -> Option<std::sync::Arc<RgbaIcon>> {
             if !name.is_empty() {
-                icons.get(name, icon_sz).cloned()
+                icons.get_arc(name, icon_sz)
             } else {
                 None
             }

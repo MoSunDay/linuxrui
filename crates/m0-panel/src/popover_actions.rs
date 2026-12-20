@@ -1,7 +1,6 @@
 //! Popover pointer/scroll/click interaction and action execution.
 
 use glass_ui::sysinfo;
-use glass_ui::sysinfo_extra;
 
 use crate::apploop::PanelLoop;
 use crate::housekeeping::{close_popover, refresh_sys_detail};
@@ -35,7 +34,7 @@ pub(crate) fn handle_popover_sample(
     match kind {
         SampleKind::Enter | SampleKind::Motion => {
             if let (Some(pkind), Some(p)) = (state.popover, state.panel.popover_popup.as_ref()) {
-                let hover = popovers::hit_test(
+                let raw_hover = popovers::hit_test(
                     pkind,
                     p.size,
                     state.runtime.font_scale,
@@ -45,6 +44,15 @@ pub(crate) fn handle_popover_sample(
                     x,
                     y,
                 );
+                // Slider tracks have no hover visual; normalize away continuous
+                // pct changes so moving the pointer across a slider never
+                // triggers identical full-popover software repaints.
+                let hover = match raw_hover {
+                    Some(PopoverAction::BrightnessSet(_)) | Some(PopoverAction::VolumeSet(_)) => {
+                        None
+                    }
+                    other => other,
+                };
                 if hover != state.popover_hover {
                     state.popover_hover = hover;
                     state.popover_dirty = true;
@@ -63,7 +71,10 @@ pub(crate) fn handle_popover_sample(
             }
             Some(PopoverKind::Volume) => {
                 let delta = if scroll_y < 0.0 { 5 } else { -5 };
-                state.sys_worker.send(SysCmd::StepVolume(delta));
+                state.sys_worker.send(SysCmd::StepVolume {
+                    delta,
+                    include_sinks: false,
+                });
             }
             Some(PopoverKind::Calendar { year, month }) => {
                 let delta = if scroll_y < 0.0 { -1 } else { 1 };
@@ -170,7 +181,7 @@ fn execute_popover_action(
         PopoverAction::SelectNetIface(idx) => {
             if let Some(iface) = state.sys_detail.net_ifaces.get(idx).cloned() {
                 state.net_selected_iface = iface.clone();
-                sysinfo_extra::save_selected_iface(&iface);
+                state.sys_worker.send(SysCmd::PersistNetIface(iface));
                 state.net_prev = None;
                 refresh_sys_detail(state);
             }
@@ -186,13 +197,21 @@ fn execute_popover_action(
             });
             state.popover_dirty = true;
             state.panel.dirty = true;
-            state.sys_worker.send(SysCmd::SetVolume(pct));
+            state.sys_worker.send(SysCmd::SetVolume {
+                pct,
+                include_sinks: false,
+            });
         }
         PopoverAction::VolumeStep(delta) => {
-            state.sys_worker.send(SysCmd::StepVolume(delta));
+            state.sys_worker.send(SysCmd::StepVolume {
+                delta,
+                include_sinks: false,
+            });
         }
         PopoverAction::VolumeToggleMute => {
-            state.sys_worker.send(SysCmd::ToggleMute);
+            state.sys_worker.send(SysCmd::ToggleMute {
+                include_sinks: false,
+            });
         }
         PopoverAction::SelectSink(idx) => {
             if let Some(sink) = state.audio_sinks.get(idx) {

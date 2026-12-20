@@ -2,6 +2,7 @@
 //! backed directly by `xconsoler-core`, `xconsoler-cui`, and `xconsoler-wayland`.
 
 mod activation;
+mod app_cache;
 mod app_provider;
 mod blur_bridge;
 mod cli;
@@ -121,19 +122,6 @@ fn run_ui(cli: &Cli) -> Result<i32, String> {
     let vault = activation::new_vault(token);
 
     let (host_tx, host_rx) = channel::channel::<HostSignal>();
-    if !isolated_test {
-        let bg_catalog = Arc::clone(&catalog);
-        let bg_tx = host_tx.clone();
-        let bg_locale = raw_locale.clone();
-        std::thread::spawn(move || {
-            let scanned = app_provider::scan_catalog(&app_dirs, bg_locale.as_deref());
-            let metas = scanned.records.iter().map(|r| r.meta.clone()).collect();
-            if let Ok(mut guard) = bg_catalog.write() {
-                *guard = scanned;
-            }
-            let _ = bg_tx.send(HostSignal::UpdateApps(metas));
-        });
-    }
     let _reload_guard = cfg_path
         .filter(|_| !isolated_test)
         .and_then(|p| reload::start_config_watcher(p, lr_cfg.clone(), host_tx));
@@ -150,7 +138,12 @@ fn run_ui(cli: &Cli) -> Result<i32, String> {
     cfg.surface.blur = lr_cfg.appearance.blur;
     cfg.theme = theme_bridge::cui_theme_from_config(&lr_cfg);
     cfg.fonts = Some(theme_bridge::font_stack_from_config(&lr_cfg));
-    cfg.hooks = hooks_impl::build_platform_hooks(catalog, reaper.clone());
+    cfg.hooks = hooks_impl::build_platform_hooks_with_scan(
+        catalog,
+        reaper.clone(),
+        app_dirs,
+        raw_locale,
+    );
     cfg.surface_hooks = blur_bridge::make_surface_hooks(blur_policy);
     cfg.on_activation = Some(activation::make_activation_callback(vault));
     cfg.host_rx = Some(host_rx);
@@ -177,7 +170,7 @@ fn run_headless_query(cli: &Cli, query: &str) {
         None => app_provider::default_app_dirs(),
     };
     let locale = current_locale();
-    let catalog = app_provider::scan_catalog(&dirs, locale.as_deref());
+    let catalog = app_cache::load_or_scan_catalog(&dirs, locale.as_deref());
     for (id, name) in app_provider::rank_query_with_boost(&catalog, query, &cli.boost, 50) {
         println!("{id}\t{name}");
     }
