@@ -97,6 +97,9 @@ pub fn read_battery_detail_from(root: &Path) -> Option<BatteryDetail> {
             continue;
         };
         if is_external_power_type(&kind) {
+            if is_device_scoped(&base) {
+                continue;
+            }
             if read_trimmed(&base.join("online")).as_deref() == Some("1") {
                 ac_online = true;
             }
@@ -181,14 +184,17 @@ fn is_peripheral_battery_name(name: &str) -> bool {
     PREFIXES.iter().any(|p| lower.starts_with(p))
 }
 
+fn is_device_scoped(base: &Path) -> bool {
+    read_trimmed(&base.join("scope"))
+        .is_some_and(|scope| !scope.eq_ignore_ascii_case("system"))
+}
+
 fn is_builtin_battery(name: &str, base: &Path) -> bool {
     if is_peripheral_battery_name(name) {
         return false;
     }
-    if let Some(scope) = read_trimmed(&base.join("scope")) {
-        if !scope.eq_ignore_ascii_case("system") {
-            return false;
-        }
+    if is_device_scoped(base) {
+        return false;
     }
     read_trimmed(&base.join("present")).as_deref() != Some("0")
 }
@@ -303,15 +309,24 @@ fn aggregate_battery(units: Vec<BatteryUnit>, mut ac_online: bool) -> Option<Bat
 
     let state = if units.iter().any(|u| u.state == BatteryState::Charging) {
         BatteryState::Charging
-    } else if units.iter().any(|u| u.state == BatteryState::Discharging) {
-        BatteryState::Discharging
     } else if units.iter().all(|u| u.state == BatteryState::Full) {
         BatteryState::Full
-    } else if units.iter().any(|u| u.state == BatteryState::NotCharging) {
-        BatteryState::NotCharging
-    } else if ac_online && percent >= 99 {
-        BatteryState::Full
     } else if ac_online {
+        // When external AC power is online (e.g. holding charge at an 80%
+        // smart-charging threshold), EC firmware may transiently report
+        // `Unknown` or `Discharging` during brief trickle/hybrid draws.
+        // External power is still supplying the system, so never flip to
+        // `Discharging` ("On Battery") while AC is online.
+        if units.iter().any(|u| u.state == BatteryState::NotCharging) {
+            BatteryState::NotCharging
+        } else if percent >= 99 {
+            BatteryState::Full
+        } else {
+            BatteryState::NotCharging
+        }
+    } else if units.iter().any(|u| u.state == BatteryState::Discharging) {
+        BatteryState::Discharging
+    } else if units.iter().any(|u| u.state == BatteryState::NotCharging) {
         BatteryState::NotCharging
     } else {
         BatteryState::Unknown

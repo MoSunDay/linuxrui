@@ -198,6 +198,72 @@ fn surface_smart_charging_not_charging_on_ac() {
 }
 
 #[test]
+fn ac_online_overrides_transient_discharging_and_unknown_at_charge_threshold() {
+    // Reproduces Surface / laptop 80% smart-charging threshold behavior:
+    // ADP1 remains online=1 while BAT1 transiently reports Discharging or Unknown.
+    for raw_status in ["Discharging", "Unknown"] {
+        let root = make_temp_sysfs(&format!("ac-threshold-{raw_status}"));
+        write_supply(&root, "ADP1", &[("type", "Mains"), ("online", "1")]);
+        write_supply(
+            &root,
+            "BAT1",
+            &[
+                ("type", "Battery"),
+                ("present", "1"),
+                ("status", raw_status),
+                ("capacity", "78"),
+                ("energy_now", "39330000"),
+                ("energy_full", "50170000"),
+                ("power_now", "1446000"),
+            ],
+        );
+
+        let detail = read_battery_detail_from(&root).expect("battery detected");
+        assert_eq!(detail.status.percent, 78);
+        assert_eq!(detail.status.state, BatteryState::NotCharging);
+        assert!(detail.status.ac_online);
+        assert!(detail.status.is_plugged_in());
+        assert!(!detail.status.is_charging());
+        assert_eq!(
+            detail.time_remaining_mins, None,
+            "must not estimate time-to-empty while AC is online"
+        );
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    // Once AC is actually unplugged (online=0), Discharging reports normally.
+    let root = make_temp_sysfs("ac-offline-discharging");
+    write_supply(&root, "ADP1", &[("type", "Mains"), ("online", "0")]);
+    write_supply(
+        &root,
+        "usb-peripheral",
+        &[("type", "USB"), ("scope", "Device"), ("online", "1")],
+    );
+    write_supply(
+        &root,
+        "BAT1",
+        &[
+            ("type", "Battery"),
+            ("present", "1"),
+            ("status", "Discharging"),
+            ("capacity", "78"),
+            ("energy_now", "39330000"),
+            ("energy_full", "50170000"),
+            ("power_now", "10000000"),
+        ],
+    );
+
+    let detail = read_battery_detail_from(&root).expect("battery detected");
+    assert_eq!(detail.status.state, BatteryState::Discharging);
+    assert!(!detail.status.ac_online);
+    assert!(!detail.status.is_plugged_in());
+    assert_eq!(detail.time_remaining_mins, Some(236));
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
 fn formats_durations_cleanly_in_zh_and_en() {
     assert_eq!(format_duration(74, true), "1 小时 14 分钟");
     assert_eq!(format_duration(120, true), "2 小时");

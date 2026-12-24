@@ -60,25 +60,30 @@ fn build_rows(detail: &BatteryDetail, zh: bool) -> Vec<(String, String, RowTone)
         rows.push((lbl.to_string(), format_duration(mins, zh), RowTone::Accent));
     }
 
-    if let Some(uw) = detail.power_uw.filter(|&uw| uw >= 100_000) {
-        let watts = uw as f64 / 1_000_000.0;
-        let lbl = match (detail.status.is_charging(), zh) {
-            (true, true) => "充电功率",
-            (true, false) => "Charge Power",
-            (false, true) => "当前功耗",
-            (false, false) => "Power Draw",
-        };
-        let val = if detail.status.is_charging() {
-            format!("+{watts:.1} W")
-        } else {
-            format!("{watts:.1} W")
-        };
-        let tone = if detail.status.is_charging() {
-            RowTone::Success
-        } else {
-            RowTone::Normal
-        };
-        rows.push((lbl.to_string(), val, tone));
+    if matches!(
+        detail.status.state,
+        BatteryState::Charging | BatteryState::Discharging
+    ) {
+        if let Some(uw) = detail.power_uw.filter(|&uw| uw >= 100_000) {
+            let watts = uw as f64 / 1_000_000.0;
+            let lbl = match (detail.status.is_charging(), zh) {
+                (true, true) => "充电功率",
+                (true, false) => "Charge Power",
+                (false, true) => "当前功耗",
+                (false, false) => "Power Draw",
+            };
+            let val = if detail.status.is_charging() {
+                format!("+{watts:.1} W")
+            } else {
+                format!("{watts:.1} W")
+            };
+            let tone = if detail.status.is_charging() {
+                RowTone::Success
+            } else {
+                RowTone::Normal
+            };
+            rows.push((lbl.to_string(), val, tone));
+        }
     }
 
     if let (Some(now), Some(full)) = (detail.energy_now_uwh, detail.energy_full_uwh) {
@@ -130,9 +135,18 @@ fn build_rows(detail: &BatteryDetail, zh: bool) -> Vec<(String, String, RowTone)
 
     if detail.units.len() > 1 {
         for unit in &detail.units {
+            let unit_state = if detail.status.ac_online
+                && matches!(
+                    unit.state,
+                    BatteryState::Discharging | BatteryState::Unknown
+                ) {
+                BatteryState::NotCharging
+            } else {
+                unit.state
+            };
             rows.push((
                 unit.name.clone(),
-                format!("{}% · {}", unit.percent, state_label(unit.state, zh)),
+                format!("{}% · {}", unit.percent, state_label(unit_state, zh)),
                 RowTone::Normal,
             ));
         }
@@ -308,5 +322,55 @@ pub(crate) fn paint_battery(
         c.draw_shaped((PAD * s + inner_pad) as i32, ly, &lsh, pal.text_muted);
         let vx = PAD * s + inner_pad + inner_w.saturating_sub(vsh.width_px);
         c.draw_shaped(vx as i32, vy, &vsh, tone_color(*tone, pal));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glass_ui::sysinfo::{BatteryStatus, BatteryUnit};
+
+    #[test]
+    fn not_charging_on_ac_hides_spurious_battery_draw_and_keeps_ac_labels() {
+        let detail = BatteryDetail {
+            status: BatteryStatus {
+                percent: 78,
+                state: BatteryState::NotCharging,
+                ac_online: true,
+            },
+            power_uw: Some(1_446_000),
+            energy_now_uwh: Some(39_330_000),
+            energy_full_uwh: Some(50_170_000),
+            energy_design_uwh: Some(46_530_000),
+            time_remaining_mins: None,
+            health_pct: Some(100),
+            cycle_count: Some(2),
+            units: vec![
+                BatteryUnit {
+                    name: "BAT1".into(),
+                    percent: 78,
+                    state: BatteryState::Discharging,
+                    energy_now_uwh: Some(39_330_000),
+                    energy_full_uwh: Some(50_170_000),
+                    energy_design_uwh: Some(46_530_000),
+                    power_now_uw: Some(1_446_000),
+                    cycle_count: Some(2),
+                },
+                BatteryUnit {
+                    name: "BAT2".into(),
+                    percent: 80,
+                    state: BatteryState::NotCharging,
+                    energy_now_uwh: None,
+                    energy_full_uwh: None,
+                    energy_design_uwh: None,
+                    power_now_uw: None,
+                    cycle_count: None,
+                },
+            ],
+        };
+        let rows = build_rows(&detail, true);
+        assert_eq!(rows[0].1, "电源适配器 (AC)");
+        assert!(!rows.iter().any(|(k, _, _)| k == "当前功耗"));
+        assert!(!rows.iter().any(|(_, v, _)| v.contains("使用电池")));
     }
 }
